@@ -12,7 +12,7 @@ base="${display%%-rc.*}"
 if [ "${display}" != "${base}" ]; then
   echo "Release candidate of ${base}, for testing."
   echo
-  printf '%s\n' "${DRAFT}"
+  printf '%s\n' "${DRAFT}" | awk '/^## \[/ { n++ } n == 1'
   exit 0
 fi
 
