@@ -12,7 +12,7 @@ cask "bilby" do
 
   url "https://github.com/Cassidy321/bilby/releases/download/v#{version}/Bilby-#{version}.dmg"
   name "Bilby"
-  desc "Record video calls and transcribe them with the engine you choose"
+  desc "Record your calls and transcribe them with the engine you choose"
   homepage "https://github.com/Cassidy321/bilby"
 
   livecheck do
