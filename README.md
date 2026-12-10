@@ -1,6 +1,6 @@
 # Bilby
 
-A free, open-source macOS app that records your video calls, has them transcribed and summarized by the engine you choose, and lets you replay any moment with an editable transcript in sync.
+A free, open-source macOS app that records the audio of your calls, in any app, has it transcribed and summarized by the engine you choose, and lets you replay any moment with an editable transcript in sync.
 
 Bring your own engine: any service that speaks the OpenAI audio and chat formats, with your URL, API key and model. Local models included.
 

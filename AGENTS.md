@@ -1,6 +1,6 @@
 # Bilby
 
-Native macOS app (SwiftUI, Swift 6) that records video calls, sends audio to a user-configured transcription and summary engine (OpenAI-compatible URL, API key, model), and replays meetings with an editable, synced transcript.
+Native macOS app (SwiftUI, Swift 6) that records the audio of calls in any app (microphone and system audio, kept separate), sends it to a user-configured transcription and summary engine (OpenAI-compatible URL, API key, model), and replays meetings with an editable, synced transcript.
 
 ## Commands
 
