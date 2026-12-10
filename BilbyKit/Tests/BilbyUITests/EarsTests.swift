@@ -30,7 +30,7 @@ struct EarsTests {
         #expect(EarMotion.animation(from: 0.2, to: 0.8, reduceMotion: true) == nil)
     }
 
-    @Test(arguments: [(0.0, EarLevel.absent), (0.2, .low), (0.5, .medium), (0.9, .high)])
+    @Test(arguments: [(0.0, EarLevel.absent), (0.2, .low), (0.5, .medium), (0.9, .high), (.nan, .absent)])
     func levelWords(level: Double, expected: EarLevel) {
         #expect(EarLevel(level) == expected)
     }

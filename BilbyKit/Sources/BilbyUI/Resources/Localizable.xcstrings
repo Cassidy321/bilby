@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Actions from your meeting summaries show up here.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les actions des résumés de tes réunions s'affichent ici."
+          }
+        }
+      }
+    },
     "Levels": {
       "localizations": {
         "fr": {
@@ -11,52 +21,112 @@
         }
       }
     },
-    "absent": {
+    "Meetings": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "absent"
+            "value": "Réunions"
           }
         }
       }
     },
-    "high": {
+    "No engine": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "fort"
+            "value": "Aucun moteur"
           }
         }
       }
     },
-    "low": {
+    "No meetings yet": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "faible"
+            "value": "Aucune réunion pour l'instant"
           }
         }
       }
     },
-    "medium": {
+    "No open actions": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "moyen"
+            "value": "Aucune action ouverte"
           }
         }
       }
     },
-    "your voice %@, the call %@": {
+    "Open actions": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ta voix %1$@, l'appel %2$@"
+            "value": "Actions ouvertes"
+          }
+        }
+      }
+    },
+    "Your recorded calls and imported audio files show up here.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes appels enregistrés et tes fichiers audio importés s'affichent ici."
+          }
+        }
+      }
+    },
+    "high level": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "niveau fort"
+          }
+        }
+      }
+    },
+    "low level": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "niveau faible"
+          }
+        }
+      }
+    },
+    "medium level": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "niveau moyen"
+          }
+        }
+      }
+    },
+    "no sound": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aucun son"
+          }
+        }
+      }
+    },
+    "your voice: %@, the call: %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ta voix : %1$@, l'appel : %2$@"
           }
         }
       }
