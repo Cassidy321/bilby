@@ -8,7 +8,7 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds, signs and no
 ## Release candidate
 
 1. `main` is green.
-2. `git cliff --latest --tag vX.Y.Z-rc.N --strip header` lists what the release brings.
+2. `git cliff --tag vX.Y.Z-rc.N --strip header | awk '/^## \[/{n++} n==1'` lists what the release brings.
 3. `git tag vX.Y.Z-rc.N && git push origin vX.Y.Z-rc.N`
 4. The Release workflow is green. A job cancelled because no `xcode-27` runner picked it up is re-run with `gh run rerun <run-id> --failed`.
 5. The pre-release has `Bilby-X.Y.Z-rc.N.dmg` and `appcast-item.xml`, and `https://cassidy321.github.io/bilby/appcast.xml` lists the new item.
@@ -20,11 +20,11 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds, signs and no
 - [ ] Drag Bilby to Applications and open it: macOS shows only its first-open prompt.
 - [ ] About Bilby shows the version and the build number.
 - [ ] The window opens in English and French, in light and dark appearance.
-- [ ] With `defaults write io.github.cassidy321.bilby IncludeTestVersions -bool YES`, Check for Updates… finds the next release candidate, installs it and relaunches.
+- [ ] Install the previous release candidate in /Applications, open it with `open -a /Applications/Bilby.app --args -IncludeTestVersions YES`, then Check for Updates… finds the next release candidate, installs it and relaunches.
 
 ## Stable release
 
-1. Pull request `chore(release): X.Y.Z`: `git cliff --latest --tag vX.Y.Z --strip header` gives a draft, then the `## [X.Y.Z] - YYYY-MM-DD` section of `CHANGELOG.md` is written by hand for users: what they can do now, what was fixed, in plain words, without pull request numbers or internal changes.
+1. Pull request `chore(release): X.Y.Z`: `git cliff --tag vX.Y.Z --strip header | awk '/^## \[/{n++} n==1'` gives a draft, then the `## [X.Y.Z] - YYYY-MM-DD` section of `CHANGELOG.md` is written by hand for users: what they can do now, what was fixed, in plain words, without pull request numbers or internal changes.
 2. The section is reviewed in the pull request. The release notes on GitHub are this section, word for word; the workflow fails if it is missing.
 3. After the merge: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. The release is public, the appcast lists it, and the cask has the new version and checksum.
