@@ -10,6 +10,12 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "BilbyKit",
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "Bilby", "target-membership": [ "Bilby" ] },
     {
@@ -30,6 +36,13 @@
         "compile-sources",
         "frameworks",
         "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "BilbyKit",
+          "product-name": "BilbyUI",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "CODE_SIGN_STYLE": "Automatic",

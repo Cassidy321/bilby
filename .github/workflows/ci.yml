@@ -19,9 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Lint
-        run: xcrun swift-format lint --strict --recursive Bilby
+        run: xcrun swift-format lint --strict --recursive Bilby BilbyKit
       - name: Build
         run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Test
+        working-directory: BilbyKit
+        run: xcodebuild -scheme BilbyKit -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
 
   pr-title:
     name: PR title
