@@ -5,9 +5,10 @@ import Testing
 
 struct StringTests {
     @Test(arguments: [
-        ("Levels", "Niveaux"),
-        ("your voice %@, the call %@", "ta voix %1$@, l'appel %2$@"),
-        ("medium", "moyen"),
+        ("Meetings", "Réunions"),
+        ("No engine", "Aucun moteur"),
+        ("medium level", "niveau moyen"),
+        ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l'appel\u{00A0}: %2$@"),
     ])
     func frenchTranslation(key: String, expected: String) throws {
         let path = try #require(Bundle.module.path(forResource: "fr", ofType: "lproj"))

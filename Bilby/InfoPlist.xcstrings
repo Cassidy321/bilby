@@ -1,0 +1,12 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "CFBundleName": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Bilby" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Bilby" } }
+      }
+    }
+  },
+  "version": "1.0"
+}

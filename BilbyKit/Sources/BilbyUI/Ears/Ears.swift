@@ -20,7 +20,9 @@ public struct Ears: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Levels", bundle: .module))
         .accessibilityValue(
-            Text("your voice \(EarLevel(voice).name), the call \(EarLevel(call).name)", bundle: .module))
+            Text("your voice: \(EarLevel(voice).name), the call: \(EarLevel(call).name)", bundle: .module)
+        )
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }
 
