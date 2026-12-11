@@ -3,6 +3,7 @@ import BilbyEngines
 import BilbyTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import BilbyUI
 
@@ -24,9 +25,10 @@ struct EnginesModelTests {
         Account(name: "Mistral", baseURL: URL(string: "https://\(host)/v1") ?? URL(filePath: "/"))
     }
 
-    private func makeModel(file: String = "engines.json") -> EnginesModel {
+    private func makeModel(file: String = "engines.json", keys: (any KeyStore)? = nil) -> EnginesModel {
         EnginesModel(
-            registry: EngineRegistry(store: EngineSettingsStore(file: folder.appending(path: file)), keys: keys),
+            registry: EngineRegistry(
+                store: EngineSettingsStore(file: folder.appending(path: file)), keys: keys ?? self.keys),
             tester: EngineTester(client: EngineClient(session: StubProtocol.session()), workFolder: folder),
             defaults: defaults,
             sample: folder.appending(path: "sample.m4a"))
@@ -116,6 +118,75 @@ struct EnginesModelTests {
         #expect(model.tests[mini.id] != nil)
     }
 
+    @Test func aKeyChangedWhileATestRunsIsTestedWithTheNewKey() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let answer = #"{"text":"Hello","segments":[{"start":0,"end":1.2,"text":"Hello"}]}"#
+        StubProtocol.register(host: host) { request in
+            guard request.value(forHTTPHeaderField: "Authorization") == "Bearer sk-old" else {
+                return (401, [:], Data(#"{"message":"Unauthorized"}"#.utf8))
+            }
+            gate.wait()
+            return (200, [:], Data(answer.utf8))
+        }
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let engine = model.add(
+            Engine(name: "Mini", accountID: account.id, model: "mini"), account: account, key: "sk-old")
+        let deadline = Date.now.addingTimeInterval(10)
+        while StubProtocol.requests(for: host).isEmpty, Date.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        model.changeKey("sk-new", testing: engine)
+        try await Task.sleep(for: .milliseconds(200))
+        gate.signal()
+        try await settle(model)
+
+        let sent = StubProtocol.requests(for: host).map { $0.value(forHTTPHeaderField: "Authorization") }
+        #expect(sent.contains("Bearer sk-new"))
+        #expect(model.tests[engine.id]?.outcome == .failed(.unauthorized, status: 401))
+    }
+
+    @Test func aKeyThatCouldNotBeSavedIsNotShown() async throws {
+        let flaky = FlakyKeyStore()
+        let model = makeModel(keys: flaky)
+        await model.load()
+        let account = account
+        let engine = model.add(
+            Engine(name: "Mini", accountID: account.id, model: "mini"), account: account, key: "sk-old-AAAA")
+        try await settle(model)
+
+        flaky.failWrites()
+        model.changeKey("sk-new-BBBB", testing: engine)
+        try await settle(model)
+
+        #expect(model.failure != nil)
+        #expect(try flaky.key(for: account.id) == "sk-old-AAAA")
+        #expect(model.keyEndings[account.id] == "AAAA")
+    }
+
+    @Test func aRemovalThatCouldNotBeSavedKeepsTheKeyAndTheResult() async throws {
+        let model = makeModel(file: "locked/engines.json")
+        await model.load()
+        let account = account
+        let engine = model.add(
+            Engine(name: "Mini", accountID: account.id, model: "mini"), account: account, key: "sk-AAAA")
+        try await settle(model)
+        let locked = folder.appending(path: "locked")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+
+        model.remove(engine)
+        try await settle(model)
+
+        #expect(model.failure != nil)
+        #expect(model.settings.engines == [engine])
+        #expect(model.keyEndings[account.id] == "AAAA")
+        #expect(model.removalDeletesKey(engine))
+        #expect(model.tests[engine.id] != nil)
+    }
+
     @Test func anUnreadableKeyDoesNotStopTheEnginesFromLoading() async throws {
         let account = account
         let engine = Engine(name: "Mini", accountID: account.id, model: "mini")
@@ -165,3 +236,21 @@ private struct LockedKeyStore: KeyStore {
 }
 
 private struct Locked: Error {}
+
+private final class FlakyKeyStore: KeyStore {
+    private let memory = MemoryKeyStore()
+    private let failing = OSAllocatedUnfairLock(initialState: false)
+
+    func failWrites() { failing.withLock { $0 = true } }
+
+    func key(for account: UUID) throws -> String? { try memory.key(for: account) }
+
+    func setKey(_ key: String, for account: UUID) throws {
+        if failing.withLock({ $0 }) { throw Locked() }
+        try memory.setKey(key, for: account)
+    }
+
+    func removeKey(for account: UUID) throws { try memory.removeKey(for: account) }
+
+    func accounts() throws -> [UUID] { try memory.accounts() }
+}

@@ -12,7 +12,7 @@ public final class EnginesModel {
     public private(set) var isLoaded = false
     private(set) var keyEndings: [UUID: String] = [:]
     private(set) var tests: [UUID: EngineTestResult] = [:]
-    private(set) var testing: Set<UUID> = []
+    private var runs: [UUID: UUID] = [:]
     var failure: String?
     let presets: [Preset]
 
@@ -40,6 +40,8 @@ public final class EnginesModel {
 
     public var defaultEngine: Engine? { settings.defaultEngine }
 
+    var testing: Set<UUID> { Set(runs.keys) }
+
     public func load() async {
         defer { isLoaded = true }
         do {
@@ -52,6 +54,15 @@ public final class EnginesModel {
         }
         let known = Set(settings.engines.map(\.id))
         tests = savedTests().filter { known.contains($0.key) }
+        keyEndings = await readKeyEndings()
+        do {
+            try await registry.pruneOrphanKeys()
+        } catch {
+            logger.error("Orphan keys not pruned: \(error)")
+        }
+    }
+
+    private func readKeyEndings() async -> [UUID: String] {
         var endings: [UUID: String] = [:]
         for account in settings.accounts {
             do {
@@ -62,12 +73,7 @@ public final class EnginesModel {
                 logger.error("Key of account \(account.id, privacy: .public) unreadable: \(error)")
             }
         }
-        keyEndings = endings
-        do {
-            try await registry.pruneOrphanKeys()
-        } catch {
-            logger.error("Orphan keys not pruned: \(error)")
-        }
+        return endings
     }
 
     func account(for engine: Engine) -> Account? {
@@ -118,8 +124,8 @@ public final class EnginesModel {
         if let orphan = settings.remove(engine) {
             keyEndings.removeValue(forKey: orphan.id)
         }
-        forget(engine.id)
-        persist { try await $0.remove(engine) }
+        runs.removeValue(forKey: engine.id)
+        persist({ try await $0.remove(engine) }, then: { [weak self] in self?.forget(engine.id) })
     }
 
     func changeKey(_ key: String, testing engine: Engine) {
@@ -137,20 +143,21 @@ public final class EnginesModel {
     }
 
     func test(_ engine: Engine) {
-        guard !testing.contains(engine.id) else { return }
-        testing.insert(engine.id)
+        let run = UUID()
+        runs[engine.id] = run
         let saved = pending
         Task {
             await saved?.value
-            let result = await run(engine)
-            testing.remove(engine.id)
+            let result = await perform(engine)
+            guard runs[engine.id] == run else { return }
+            runs.removeValue(forKey: engine.id)
             guard settings.engines.contains(where: { $0.id == engine.id }) else { return }
             tests[engine.id] = result
             saveTests()
         }
     }
 
-    private func run(_ engine: Engine) async -> EngineTestResult {
+    private func perform(_ engine: Engine) async -> EngineTestResult {
         let host = account(for: engine)?.host ?? ""
         do {
             let endpoint = try await registry.endpoint(for: engine.id)
@@ -171,13 +178,17 @@ public final class EnginesModel {
         try await SpeechSample.write(text, language: language, to: sample)
     }
 
-    private func persist(_ operation: @escaping @Sendable (EngineRegistry) async throws -> EngineSettings?) {
+    private func persist(
+        _ operation: @escaping @Sendable (EngineRegistry) async throws -> EngineSettings?,
+        then succeeded: (@MainActor () -> Void)? = nil
+    ) {
         let previous = pending
         let registry = registry
         pending = Task {
             await previous?.value
             do {
                 _ = try await operation(registry)
+                succeeded?()
             } catch {
                 report(error)
                 await reload()
@@ -189,6 +200,7 @@ public final class EnginesModel {
         if let fresh = try? await registry.settings() {
             settings = fresh
         }
+        keyEndings = await readKeyEndings()
     }
 
     func waitForSaves() async {
@@ -197,6 +209,7 @@ public final class EnginesModel {
 
     private func forget(_ id: UUID) {
         tests.removeValue(forKey: id)
+        runs.removeValue(forKey: id)
         saveTests()
     }
 
