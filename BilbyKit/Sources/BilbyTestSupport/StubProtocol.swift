@@ -1,0 +1,57 @@
+import Foundation
+import os
+
+public final class StubProtocol: URLProtocol {
+    public typealias Handler = @Sendable (URLRequest) -> (status: Int, headers: [String: String], body: Data)
+
+    private static let handlers = OSAllocatedUnfairLock(initialState: [String: Handler]())
+    private static let seen = OSAllocatedUnfairLock(initialState: [String: [URLRequest]]())
+
+    public static func register(host: String, _ handler: @escaping Handler) {
+        handlers.withLock { $0[host] = handler }
+    }
+
+    public static func requests(for host: String) -> [URLRequest] {
+        seen.withLock { $0[host] ?? [] }
+    }
+
+    public static func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        return URLSession(configuration: configuration)
+    }
+
+    override public class func canInit(with request: URLRequest) -> Bool { true }
+    override public class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override public func startLoading() {
+        let request = self.request
+        let host = request.url?.host() ?? ""
+        Self.seen.withLock { $0[host, default: []].append(request) }
+        guard let handler = Self.handlers.withLock({ $0[host] }), let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
+        let result = handler(request)
+        let response = HTTPURLResponse(
+            url: url, statusCode: result.status, httpVersion: "HTTP/1.1", headerFields: result.headers)
+        if let response, (300..<400).contains(result.status), let location = result.headers["Location"],
+            let target = URL(string: location)
+        {
+            var redirected = request
+            redirected.url = target
+            client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data())
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        if let response {
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        }
+        client?.urlProtocol(self, didLoad: result.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override public func stopLoading() {}
+}

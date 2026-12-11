@@ -7,6 +7,7 @@ public struct Preset: Codable, Hashable, Identifiable, Sendable {
     public var needsKey: Bool
     public var keyPage: URL?
     public var models: [String]
+    public var names: [String: String]?
     public var parameters: [Parameter]
     public var uploadLimit: Int?
 
@@ -15,10 +16,18 @@ public struct Preset: Codable, Hashable, Identifiable, Sendable {
         return try JSONDecoder().decode([Preset].self, from: Data(contentsOf: url))
     }
 
+    public static func matching(_ account: Account, in presets: [Preset]) -> Preset? {
+        presets.first { account.serves($0.baseURL) }
+    }
+
+    public func name(for model: String) -> String {
+        names?[model] ?? model
+    }
+
     public func makeEngine(name: String? = nil, model: String? = nil, account: Account) -> Engine {
         let chosen = model ?? models.first ?? ""
         return Engine(
-            name: name ?? chosen,
+            name: name ?? self.name(for: chosen),
             accountID: account.id,
             model: chosen,
             parameters: parameters,

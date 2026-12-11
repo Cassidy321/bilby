@@ -6,6 +6,7 @@
     "needsKey": true,
     "keyPage": "https://console.mistral.ai/api-keys",
     "models": ["voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"],
+    "names": { "voxtral-mini-transcribe-3": "Voxtral mini", "voxtral-small-transcribe-3": "Voxtral small" },
     "parameters": [
       { "name": "timestamp_granularities", "value": "segment" },
       { "name": "diarize", "value": "true" }
@@ -18,6 +19,7 @@
     "needsKey": true,
     "keyPage": "https://console.groq.com/keys",
     "models": ["whisper-large-v3-turbo", "whisper-large-v3"],
+    "names": { "whisper-large-v3-turbo": "Groq turbo", "whisper-large-v3": "Groq large" },
     "parameters": [
       { "name": "response_format", "value": "verbose_json" },
       { "name": "timestamp_granularities[]", "value": "segment" },

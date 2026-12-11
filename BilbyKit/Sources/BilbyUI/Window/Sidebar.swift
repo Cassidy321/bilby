@@ -2,6 +2,8 @@ import SwiftUI
 
 struct Sidebar: View {
     @Binding var selection: SidebarSection
+    let engines: EnginesModel
+    let navigation: AppNavigation
 
     var body: some View {
         List(selection: $selection) {
@@ -17,11 +19,9 @@ struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
-            Text("No engine", bundle: .module)
-                .font(.bilbyBody)
-                .foregroundStyle(Color(.text2))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Spacing.space4)
+            EngineMenu(engines: engines, navigation: navigation)
+                .padding(.horizontal, Spacing.space2)
+                .padding(.bottom, Spacing.space3)
         }
     }
 }

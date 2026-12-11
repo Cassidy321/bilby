@@ -46,6 +46,14 @@ public actor EngineRegistry {
     }
 
     @discardableResult
+    public func update(_ engine: Engine) async throws -> EngineSettings {
+        var settings = try await store.load()
+        settings.update(engine)
+        try await store.save(settings)
+        return settings
+    }
+
+    @discardableResult
     public func makeDefault(_ engine: Engine) async throws -> EngineSettings {
         var settings = try await store.load()
         settings.makeDefault(engine)

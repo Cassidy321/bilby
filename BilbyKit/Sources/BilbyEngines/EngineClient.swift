@@ -8,7 +8,7 @@ public struct EngineClient: Sendable {
         self.session = session
     }
 
-    static func mayCarryKey(_ url: URL) -> Bool {
+    public static func mayCarryKey(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" || ["localhost", "127.0.0.1", "::1"].contains(url.host()?.lowercased())
     }
 
@@ -16,6 +16,7 @@ public struct EngineClient: Sendable {
         file: URL,
         with endpoint: Endpoint,
         workFolder: URL,
+        timeout: TimeInterval = 60 * 30,
         onUpload: @escaping @Sendable (Int64, Int64) -> Void = { _, _ in }
     ) async throws -> (response: TranscriptionResponse, body: Data) {
         let host = endpoint.account.host
@@ -28,7 +29,7 @@ public struct EngineClient: Sendable {
 
         var request = URLRequest(url: endpoint.account.baseURL.appending(path: "audio/transcriptions"))
         request.httpMethod = "POST"
-        request.timeoutInterval = 60 * 30
+        request.timeoutInterval = timeout
         request.setValue(MultipartBody.contentType(boundary: boundary), forHTTPHeaderField: "Content-Type")
         if let key = endpoint.key, !key.isEmpty {
             guard Self.mayCarryKey(endpoint.account.baseURL) else {

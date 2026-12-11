@@ -14,6 +14,18 @@ public struct Account: Codable, Hashable, Identifiable, Sendable {
     public var host: String {
         baseURL.host() ?? baseURL.absoluteString
     }
+
+    public func serves(_ url: URL) -> Bool {
+        Self.normalized(baseURL) == Self.normalized(url)
+    }
+
+    static func normalized(_ url: URL) -> String? {
+        guard let scheme = url.scheme?.lowercased(), let host = url.host()?.lowercased() else { return nil }
+        let port = url.port ?? (scheme == "https" ? 443 : scheme == "http" ? 80 : 0)
+        var path = url.path()
+        while path.hasSuffix("/") { path.removeLast() }
+        return "\(scheme)://\(host):\(port)\(path)"
+    }
 }
 
 public struct Parameter: Codable, Hashable, Sendable {
@@ -114,6 +126,11 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         if defaultEngineID == nil {
             defaultEngineID = engine.id
         }
+    }
+
+    public mutating func update(_ engine: Engine) {
+        guard let index = engines.firstIndex(where: { $0.id == engine.id }) else { return }
+        engines[index] = engine
     }
 
     public mutating func makeDefault(_ engine: Engine) {

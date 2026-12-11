@@ -82,6 +82,21 @@ struct EngineRegistryTests {
         #expect(try keys.key(for: groq.id) == "sk-groq")
     }
 
+    @Test func anEditedEngineIsSavedInPlace() async throws {
+        let mini = engine("Mini", mistral)
+        try await registry.add(mini, account: mistral, key: "k")
+        try await registry.add(engine("Small", mistral), account: mistral, key: nil)
+
+        var renamed = mini
+        renamed.name = "Voxtral mini"
+        renamed.parameters = [Parameter("diarize", "true")]
+        let settings = try await registry.update(renamed)
+
+        #expect(settings.engines.map(\.name) == ["Voxtral mini", "Small"])
+        #expect(try await registry.settings().engines.first == renamed)
+        #expect(settings.defaultEngineID == mini.id)
+    }
+
     @Test func anyEngineCanBecomeTheDefault() async throws {
         let mini = engine("Voxtral mini", mistral)
         let turbo = engine("Groq turbo", groq)

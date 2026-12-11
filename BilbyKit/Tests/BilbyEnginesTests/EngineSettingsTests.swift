@@ -93,6 +93,31 @@ struct EngineSettingsTests {
         #expect(presets[2].needsKey == false)
     }
 
+    @Test func presetsNameTheirModelsAndRecogniseTheirAccounts() throws {
+        let presets = try Preset.bundled()
+        let groq = try #require(presets.first { $0.id == "groq" })
+
+        #expect(groq.makeEngine(account: groq.makeAccount()).name == "Groq turbo")
+        #expect(groq.name(for: "some-new-model") == "some-new-model")
+        #expect(Preset.matching(groq.makeAccount(), in: presets)?.id == "groq")
+        let lan = Account(
+            name: "Serveur maison", baseURL: URL(string: "http://192.168.1.40:8000/v1") ?? URL(filePath: "/"))
+        #expect(Preset.matching(lan, in: presets) == nil)
+    }
+
+    @Test(arguments: [
+        ("https://api.example.com/v1", true),
+        ("HTTPS://API.example.com:443/v1/", true),
+        ("http://api.example.com/v1", false),
+        ("https://api.example.com:8443/v1", false),
+        ("https://api.example.com/v2", false),
+        ("https://other.example.com/v1", false),
+    ])
+    func anAccountServesOnlyItsExactAddress(address: String, expected: Bool) throws {
+        let account = Account(name: "Example", baseURL: try #require(URL(string: "https://api.example.com/v1")))
+        #expect(account.serves(try #require(URL(string: address))) == expected)
+    }
+
     @Test func memoryKeyStoreKeepsOneKeyPerAccount() throws {
         let keys = MemoryKeyStore()
         try keys.setKey("first", for: mistral.id)
