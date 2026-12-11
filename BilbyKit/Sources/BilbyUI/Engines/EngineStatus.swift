@@ -132,11 +132,12 @@ extension EnginesModel {
 
 struct StatusSymbol: View {
     let status: EngineStatus
+    var plain = false
 
     var body: some View {
         if let symbol = status.symbol {
             Image(systemName: symbol)
-                .foregroundStyle(status.tint)
+                .foregroundStyle(plain ? AnyShapeStyle(.primary) : AnyShapeStyle(status.tint))
                 .accessibilityHidden(true)
         }
     }

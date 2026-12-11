@@ -1,62 +1,19 @@
+import AppKit
 import BilbyEngines
 import SwiftUI
 
 struct EngineMenu: View {
     let engines: EnginesModel
     let navigation: AppNavigation
+    @State private var anchor = MenuAnchor()
 
     var body: some View {
-        Menu {
-            if !engines.settings.engines.isEmpty {
-                Picker(selection: defaultBinding) {
-                    ForEach(engines.settings.engines) { engine in
-                        if engines.lacksTimes(engine) {
-                            Text("\(engine.name)  ·  no times", bundle: .module).tag(Optional(engine.id))
-                        } else {
-                            Text(engine.name).tag(Optional(engine.id))
-                        }
-                    }
-                } label: {
-                    Text("Default engine", bundle: .module)
-                }
-                .pickerStyle(.inline)
-                Divider()
-            }
-            Button {
-                navigation.addEngine()
-            } label: {
-                Text("Add an Engine…", bundle: .module)
-            }
-            if !engines.settings.engines.isEmpty {
-                Button {
-                    navigation.openSettings(.engines)
-                } label: {
-                    Text("Engine Settings…", bundle: .module)
-                }
-            }
-            Divider()
-            Button {
-                navigation.openSettings()
-            } label: {
-                Text("Settings…", bundle: .module)
-            }
-        } label: {
+        Button(action: showMenu) {
             label
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
+        .background(MenuAnchorView(anchor: anchor))
         .accessibilityLabel(accessibilityLabel)
-    }
-
-    private var defaultBinding: Binding<UUID?> {
-        Binding {
-            engines.defaultEngine?.id
-        } set: { id in
-            if let engine = engines.settings.engines.first(where: { $0.id == id }) {
-                engines.makeDefault(engine)
-            }
-        }
     }
 
     private var label: some View {
@@ -102,5 +59,75 @@ struct EngineMenu: View {
             return Text("No transcription engine", bundle: .module)
         }
         return Text("Default engine: \(engine.name), \(engine.model)", bundle: .module)
+    }
+
+    private func showMenu() {
+        guard let view = anchor.view else { return }
+        let actions = MenuActions()
+        let menu = NSMenu()
+        let list = engines.settings.engines
+        if !list.isEmpty {
+            menu.addItem(.sectionHeader(title: String(localized: "Default engine", bundle: .module)))
+            for engine in list {
+                let title =
+                    engines.lacksTimes(engine)
+                    ? String(localized: "\(engine.name)  ·  no times", bundle: .module) : engine.name
+                let item = actions.item(title) { engines.makeDefault(engine) }
+                item.state = engines.defaultEngine?.id == engine.id ? .on : .off
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
+        menu.addItem(actions.item(String(localized: "Add an Engine…", bundle: .module)) { navigation.addEngine() })
+        if !list.isEmpty {
+            menu.addItem(
+                actions.item(String(localized: "Engine Settings…", bundle: .module)) {
+                    navigation.openSettings(.engines)
+                })
+        }
+        menu.addItem(.separator())
+        menu.addItem(
+            actions.item(String(localized: "Settings…", bundle: .module), key: ",") { navigation.openSettings() })
+        let gap: CGFloat = 4
+        let top = view.isFlipped ? -(menu.size.height + gap) : view.bounds.height + menu.size.height + gap
+        withExtendedLifetime(actions) {
+            _ = menu.popUp(positioning: nil, at: NSPoint(x: 0, y: top), in: view)
+        }
+    }
+}
+
+@MainActor
+private final class MenuActions: NSObject {
+    private var handlers: [() -> Void] = []
+
+    func item(_ title: String, key: String = "", handler: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(run(_:)), keyEquivalent: key)
+        item.target = self
+        item.tag = handlers.count
+        handlers.append(handler)
+        return item
+    }
+
+    @objc private func run(_ sender: NSMenuItem) {
+        handlers[sender.tag]()
+    }
+}
+
+@MainActor
+final class MenuAnchor {
+    weak var view: NSView?
+}
+
+private struct MenuAnchorView: NSViewRepresentable {
+    let anchor: MenuAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        anchor.view = view
     }
 }

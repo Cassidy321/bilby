@@ -17,7 +17,7 @@ public struct Preset: Codable, Hashable, Identifiable, Sendable {
     }
 
     public static func matching(_ account: Account, in presets: [Preset]) -> Preset? {
-        presets.first { $0.baseURL.host() == account.baseURL.host() && $0.baseURL.port == account.baseURL.port }
+        presets.first { account.serves($0.baseURL) }
     }
 
     public func name(for model: String) -> String {

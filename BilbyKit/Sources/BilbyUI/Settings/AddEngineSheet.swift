@@ -63,9 +63,7 @@ struct AddEngineSheet: View {
 
     private var existingAccounts: [Account] {
         guard let baseURL else { return [] }
-        return engines.settings.accounts.filter {
-            $0.baseURL.host() == baseURL.host() && $0.baseURL.port == baseURL.port
-        }
+        return engines.settings.accounts.filter { $0.serves(baseURL) }
     }
 
     private var existingAccount: Account? {
@@ -73,7 +71,9 @@ struct AddEngineSheet: View {
     }
 
     private var asksForKey: Bool {
-        existingAccount == nil && service != .network
+        guard service != .network else { return false }
+        guard let existingAccount else { return true }
+        return engines.keyEndings[existingAccount.id] == nil
     }
 
     private var keyRequired: Bool {
@@ -108,10 +108,9 @@ struct AddEngineSheet: View {
                         Text("Service", bundle: .module)
                     }
                     .labelsHidden()
-                    .pickerStyle(.segmented)
                     .fixedSize()
                 } label: {
-                    Text("Service:", bundle: .module)
+                    FieldLabel("Service:")
                 }
                 if service == .network || service == .other {
                     LabeledContent {
@@ -124,7 +123,7 @@ struct AddEngineSheet: View {
                             }
                         }
                     } label: {
-                        Text("Address:", bundle: .module)
+                        FieldLabel("Address:")
                     }
                 }
                 if !existingAccounts.isEmpty {
@@ -140,7 +139,7 @@ struct AddEngineSheet: View {
                         .labelsHidden()
                         .fixedSize()
                     } label: {
-                        Text("Account:", bundle: .module)
+                        FieldLabel("Account:")
                     }
                 }
                 if asksForKey {
@@ -152,21 +151,21 @@ struct AddEngineSheet: View {
                             keyCaption
                         }
                     } label: {
-                        Text("API key:", bundle: .module)
+                        FieldLabel("API key:")
                     }
                 }
                 LabeledContent {
-                    ModelField(model: $model, suggestions: preset?.models ?? [])
+                    ModelField(model: $model, suggestions: preset?.models ?? [], prompt: "whisper-large-v3")
                         .focused($focus, equals: .model)
                 } label: {
-                    Text("Model:", bundle: .module)
+                    FieldLabel("Model:")
                 }
                 LabeledContent {
                     TextField(text: $name) { Text("Name", bundle: .module) }
                         .labelsHidden()
                         .frame(maxWidth: 260)
                 } label: {
-                    Text("Name:", bundle: .module)
+                    FieldLabel("Name:")
                 }
             }
             .formStyle(.columns)
@@ -188,10 +187,14 @@ struct AddEngineSheet: View {
             }
         }
         .padding(Spacing.space5)
-        .frame(width: 520)
+        .frame(width: 480)
         .onAppear { choose(service) }
         .onChange(of: service) { _, service in choose(service) }
         .onChange(of: address) { accountID = existingAccounts.first?.id }
+        .onChange(of: accountID) {
+            key = ""
+            if asksForKey { focus = .key }
+        }
         .onChange(of: model) { _, model in
             if !nameEdited { name = preset?.name(for: model) ?? model }
         }
@@ -210,11 +213,12 @@ struct AddEngineSheet: View {
         if keyWouldLeakInClear {
             Caption("A key is only sent over HTTPS or to this Mac.")
         } else if let page = preset?.keyPage {
-            HStack(spacing: Spacing.space1) {
-                Caption("Stored in your Mac's Keychain.")
-                Link(destination: page) {
-                    Text("Where to find my \(preset?.name ?? "") key ↗", bundle: .module)
-                        .font(.bilbySmall)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.space1) {
+                    keyStorage(page)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    keyStorage(page)
                 }
             }
         } else if service == .other {
@@ -222,6 +226,19 @@ struct AddEngineSheet: View {
         } else {
             Caption("Stored in your Mac's Keychain.")
         }
+    }
+
+    @ViewBuilder
+    private func keyStorage(_ page: URL) -> some View {
+        Text("Stored in your Mac's Keychain.", bundle: .module)
+            .font(.bilbySmall)
+            .foregroundStyle(Color(.text2))
+            .fixedSize()
+        Link(destination: page) {
+            Text("Where to find my \(preset?.name ?? "") key ↗", bundle: .module)
+                .font(.bilbySmall)
+        }
+        .fixedSize()
     }
 
     private func accountTitle(_ account: Account) -> String {

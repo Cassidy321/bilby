@@ -30,35 +30,35 @@ struct EngineDetail: View {
                     Text(account.map { "\($0.name) · \($0.host)" } ?? "")
                         .textSelection(.enabled)
                 } label: {
-                    Text("Account:", bundle: .module)
+                    FieldLabel("Account:")
                 }
                 LabeledContent {
                     keyRow
                 } label: {
-                    Text("API key:", bundle: .module)
+                    FieldLabel("API key:")
                 }
                 LabeledContent {
                     ModelField(model: $model, suggestions: account.flatMap(engines.preset)?.models ?? [])
                 } label: {
-                    Text("Model:", bundle: .module)
+                    FieldLabel("Model:")
                 }
                 LabeledContent {
                     TextField(text: $name) { Text("Name", bundle: .module) }
                         .labelsHidden()
                         .frame(maxWidth: 260)
                 } label: {
-                    Text("Name:", bundle: .module)
+                    FieldLabel("Name:")
                 }
                 LabeledContent {
                     statusRow
                 } label: {
-                    Text("Status:", bundle: .module)
+                    FieldLabel("Status:")
                 }
                 .padding(.top, Spacing.space3)
                 LabeledContent {
                     defaultRow
                 } label: {
-                    Text(verbatim: "")
+                    FieldLabel(nil)
                 }
                 LabeledContent {
                     Button {
@@ -75,19 +75,19 @@ struct EngineDetail: View {
                     .foregroundStyle(Color(.text2))
                     .accessibilityValue(Text(showsAdvanced ? "Shown" : "Hidden", bundle: .module))
                 } label: {
-                    Text(verbatim: "")
+                    FieldLabel(nil)
                 }
                 .padding(.top, Spacing.space3)
                 if showsAdvanced {
                     LabeledContent {
                         ParametersEditor(parameters: $parameters)
                     } label: {
-                        Text("Parameters:", bundle: .module)
+                        FieldLabel("Parameters:")
                     }
                     LabeledContent {
                         uploadLimitRow
                     } label: {
-                        Text("Upload limit:", bundle: .module)
+                        FieldLabel("Upload limit:")
                     }
                 }
             }
@@ -164,7 +164,7 @@ struct EngineDetail: View {
                     EmptyView()
                 }
             }
-            .frame(maxWidth: 300, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button {
                 engines.test(engine)
@@ -262,7 +262,7 @@ struct ParametersEditor: View {
                 HStack(spacing: Spacing.space1) {
                     TextField(text: $parameter.name) { Text("Name", bundle: .module) }
                         .labelsHidden()
-                        .frame(width: 170)
+                        .frame(width: 200)
                     TextField(text: $parameter.value) { Text("Value", bundle: .module) }
                         .labelsHidden()
                         .frame(width: 110)
@@ -294,10 +294,11 @@ struct ParametersEditor: View {
 struct ModelField: View {
     @Binding var model: String
     let suggestions: [String]
+    var prompt: String?
 
     var body: some View {
         HStack(spacing: Spacing.space1) {
-            TextField(text: $model) { Text("Model", bundle: .module) }
+            TextField(text: $model, prompt: prompt.map { Text(verbatim: $0) }) { Text("Model", bundle: .module) }
                 .labelsHidden()
                 .frame(maxWidth: 260)
             if !suggestions.isEmpty {
@@ -307,12 +308,12 @@ struct ModelField: View {
                     }
                 } label: {
                     Image(systemName: "chevron.down")
+                        .accessibilityLabel(Text("Models of this service", bundle: .module))
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help(Text("Models of this service", bundle: .module))
-                .accessibilityLabel(Text("Models of this service", bundle: .module))
             }
         }
     }

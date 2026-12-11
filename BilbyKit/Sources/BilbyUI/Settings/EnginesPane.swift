@@ -19,7 +19,7 @@ struct EnginesPane: View {
             }
             HStack(alignment: .top, spacing: Spacing.space5) {
                 list
-                    .frame(width: 230)
+                    .frame(width: 210)
                 Group {
                     if let engine = selected {
                         EngineDetail(engines: engines, engine: engine)
@@ -134,6 +134,7 @@ struct EnginesPane: View {
 struct EngineRow: View {
     let engines: EnginesModel
     let engine: Engine
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         let status = engines.status(of: engine)
@@ -152,14 +153,18 @@ struct EngineRow: View {
             }
             HStack(spacing: Spacing.space1) {
                 if let short = status.shortText {
-                    StatusSymbol(status: status)
-                    short
+                    StatusSymbol(status: status, plain: prominence == .increased)
+                    if case .warning = status {
+                        Text("\(short) · \(engine.model)")
+                    } else {
+                        short
+                    }
                 } else {
                     Text(verbatim: "\(engines.account(for: engine)?.name ?? "") · \(engine.model)")
                 }
             }
             .font(.bilbySmall)
-            .foregroundStyle(Color(.text2))
+            .foregroundStyle(prominence == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color(.text2)))
             .lineLimit(1)
         }
         .padding(.vertical, 2)

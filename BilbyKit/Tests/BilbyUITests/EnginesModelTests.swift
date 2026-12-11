@@ -116,6 +116,24 @@ struct EnginesModelTests {
         #expect(model.tests[mini.id] != nil)
     }
 
+    @Test func anUnreadableKeyDoesNotStopTheEnginesFromLoading() async throws {
+        let account = account
+        let engine = Engine(name: "Mini", accountID: account.id, model: "mini")
+        let file = folder.appending(path: "locked.json")
+        let writer = EngineRegistry(store: EngineSettingsStore(file: file), keys: keys)
+        try await writer.add(engine, account: account, key: "sk-1")
+        let model = EnginesModel(
+            registry: EngineRegistry(store: EngineSettingsStore(file: file), keys: LockedKeyStore()),
+            defaults: defaults, sample: folder.appending(path: "sample.m4a"))
+
+        await model.load()
+
+        #expect(model.isLoaded)
+        #expect(model.settings.engines == [engine])
+        #expect(model.failure == nil)
+        #expect(model.keyEndings.isEmpty)
+    }
+
     @Test func settingsFromANewerBilbyAreShownButNotChanged() async throws {
         let file = folder.appending(path: "newer.json")
         let account = account
@@ -138,3 +156,12 @@ struct EnginesModelTests {
         #expect(model.settings.engines.map(\.name) == ["Mini"])
     }
 }
+
+private struct LockedKeyStore: KeyStore {
+    func key(for account: UUID) throws -> String? { throw Locked() }
+    func setKey(_ key: String, for account: UUID) throws { throw Locked() }
+    func removeKey(for account: UUID) throws { throw Locked() }
+    func accounts() throws -> [UUID] { throw Locked() }
+}
+
+private struct Locked: Error {}

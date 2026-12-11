@@ -14,6 +14,18 @@ public struct Account: Codable, Hashable, Identifiable, Sendable {
     public var host: String {
         baseURL.host() ?? baseURL.absoluteString
     }
+
+    public func serves(_ url: URL) -> Bool {
+        Self.normalized(baseURL) == Self.normalized(url)
+    }
+
+    static func normalized(_ url: URL) -> String? {
+        guard let scheme = url.scheme?.lowercased(), let host = url.host()?.lowercased() else { return nil }
+        let port = url.port ?? (scheme == "https" ? 443 : scheme == "http" ? 80 : 0)
+        var path = url.path()
+        while path.hasSuffix("/") { path.removeLast() }
+        return "\(scheme)://\(host):\(port)\(path)"
+    }
 }
 
 public struct Parameter: Codable, Hashable, Sendable {

@@ -48,6 +48,25 @@ struct GeneralSettings: View {
     }
 }
 
+struct FieldLabel: View {
+    let text: LocalizedStringKey?
+
+    init(_ text: LocalizedStringKey?) {
+        self.text = text
+    }
+
+    var body: some View {
+        Group {
+            if let text {
+                Text(text, bundle: .module)
+            } else {
+                Text(verbatim: "")
+            }
+        }
+        .frame(minWidth: 84, alignment: .trailing)
+    }
+}
+
 struct Caption: View {
     let text: LocalizedStringKey
 

@@ -251,6 +251,16 @@
         }
       }
     },
+    "Bilby couldn't read your engines: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n'a pas pu lire tes moteurs : %@"
+          }
+        }
+      }
+    },
     "Bilby couldn't save your engines: %@" : {
       "localizations" : {
         "fr" : {

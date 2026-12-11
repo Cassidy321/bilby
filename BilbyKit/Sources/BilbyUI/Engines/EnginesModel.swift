@@ -41,22 +41,33 @@ public final class EnginesModel {
     public var defaultEngine: Engine? { settings.defaultEngine }
 
     public func load() async {
+        defer { isLoaded = true }
         do {
             settings = try await registry.settings()
-            var endings: [UUID: String] = [:]
-            for account in settings.accounts {
+        } catch {
+            logger.error("Engine settings unreadable: \(error)")
+            failure = String(
+                localized: "Bilby couldn't read your engines: \(error.localizedDescription)", bundle: .module)
+            return
+        }
+        let known = Set(settings.engines.map(\.id))
+        tests = savedTests().filter { known.contains($0.key) }
+        var endings: [UUID: String] = [:]
+        for account in settings.accounts {
+            do {
                 if let key = try await registry.key(for: account) {
                     endings[account.id] = String(key.suffix(4))
                 }
+            } catch {
+                logger.error("Key of account \(account.id, privacy: .public) unreadable: \(error)")
             }
-            keyEndings = endings
-            let known = Set(settings.engines.map(\.id))
-            tests = savedTests().filter { known.contains($0.key) }
+        }
+        keyEndings = endings
+        do {
             try await registry.pruneOrphanKeys()
         } catch {
-            report(error)
+            logger.error("Orphan keys not pruned: \(error)")
         }
-        isLoaded = true
     }
 
     func account(for engine: Engine) -> Account? {

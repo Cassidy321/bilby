@@ -105,6 +105,19 @@ struct EngineSettingsTests {
         #expect(Preset.matching(lan, in: presets) == nil)
     }
 
+    @Test(arguments: [
+        ("https://api.example.com/v1", true),
+        ("HTTPS://API.example.com:443/v1/", true),
+        ("http://api.example.com/v1", false),
+        ("https://api.example.com:8443/v1", false),
+        ("https://api.example.com/v2", false),
+        ("https://other.example.com/v1", false),
+    ])
+    func anAccountServesOnlyItsExactAddress(address: String, expected: Bool) throws {
+        let account = Account(name: "Example", baseURL: try #require(URL(string: "https://api.example.com/v1")))
+        #expect(account.serves(try #require(URL(string: address))) == expected)
+    }
+
     @Test func memoryKeyStoreKeepsOneKeyPerAccount() throws {
         let keys = MemoryKeyStore()
         try keys.setKey("first", for: mistral.id)
