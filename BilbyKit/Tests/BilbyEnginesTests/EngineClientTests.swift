@@ -59,6 +59,40 @@ struct EngineClientTests {
         }
     }
 
+    @Test func aKeyIsNeverSentInClearToAnotherMachine() async throws {
+        let lan = Account(
+            name: "Serveur maison", baseURL: URL(string: "http://192.168.1.40:8000/v1") ?? URL(filePath: "/"))
+        let engine = Engine(name: "Local", accountID: lan.id, model: "whisper")
+
+        await #expect(throws: EngineError.self) {
+            _ = try await stub.client.transcribe(
+                file: try audioFile(), with: Endpoint(engine: engine, account: lan, key: "sk-secret"),
+                workFolder: folder)
+        }
+        #expect(StubProtocol.requests(for: "192.168.1.40").isEmpty)
+    }
+
+    @Test func aKeyMayGoToThisMacOverHTTP() {
+        #expect(EngineClient.mayCarryKey(URL(string: "http://localhost:8000/v1") ?? URL(filePath: "/")))
+        #expect(EngineClient.mayCarryKey(URL(string: "http://127.0.0.1:8000/v1") ?? URL(filePath: "/")))
+        #expect(EngineClient.mayCarryKey(URL(string: "https://api.mistral.ai/v1") ?? URL(filePath: "/")))
+        #expect(!EngineClient.mayCarryKey(URL(string: "http://192.168.1.40:8000/v1") ?? URL(filePath: "/")))
+    }
+
+    @Test func aRedirectToAnotherHostIsNotFollowed() async throws {
+        let elsewhere = "\(UUID().uuidString.lowercased()).test"
+        StubProtocol.register(host: stub.host) { _ in
+            (302, ["Location": "https://\(elsewhere)/v1/audio/transcriptions"], Data())
+        }
+        StubProtocol.respond(host: elsewhere, fixture: "mistral-diarize")
+
+        await #expect(throws: EngineError.self) {
+            _ = try await stub.client.transcribe(
+                file: try audioFile(), with: stub.endpoint(key: "sk-secret"), workFolder: folder)
+        }
+        #expect(StubProtocol.requests(for: elsewhere).isEmpty)
+    }
+
     @Test func multipartBodyStreamsTheFileAndRepeatsArrayParameters() throws {
         let body = folder.appending(path: "body")
         try MultipartBody.write(

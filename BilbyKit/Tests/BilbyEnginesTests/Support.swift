@@ -50,6 +50,17 @@ final class StubProtocol: URLProtocol {
         let result = handler(request)
         let response = HTTPURLResponse(
             url: url, statusCode: result.status, httpVersion: "HTTP/1.1", headerFields: result.headers)
+        if let response, (300..<400).contains(result.status), let location = result.headers["Location"],
+            let target = URL(string: location)
+        {
+            var redirected = request
+            redirected.url = target
+            client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data())
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         if let response {
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         }
