@@ -6,7 +6,7 @@ Native macOS app (SwiftUI, Swift 6) that records the audio of calls in any app (
 
 ```sh
 xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' build
-(cd BilbyKit && xcodebuild -scheme BilbyKit -destination 'platform=macOS' test)
+(cd BilbyKit && xcodebuild -scheme BilbyKit-Package -destination 'platform=macOS' test)
 xcrun swift-format format --in-place --recursive Bilby BilbyKit
 xcrun swift-format lint --strict --recursive Bilby BilbyKit
 ```
@@ -17,7 +17,7 @@ Run the lint before every commit. CI fails on any lint warning.
 
 - `Bilby.xcodeproj/project.xcproj` is the Xcode 27 project file, readable JSON. The `Bilby/` folder is synchronized: adding a file on disk adds it to the target.
 - Minimum macOS 14.2. Swift 6 language mode, main-actor isolation by default.
-- `BilbyKit/` is a local Swift package. `BilbyUI` holds the views; the app target stays a thin entry point. Manage the package link with `xcrun xcodeproj pkg`, never by editing `project.xcproj` by hand: unknown keys are silently ignored.
+- `BilbyKit/` is a local Swift package. `BilbyUI` holds the views; the app target stays a thin entry point. `BilbyCore` holds the meeting and transcript types, with no I/O. `BilbyStorage` reads and writes meeting folders (ADR 3) and converts audio. Manage the package link with `xcrun xcodeproj pkg`, never by editing `project.xcproj` by hand: unknown keys are silently ignored.
 - `BilbyKit` uses Swift 6 without default main-actor isolation: views are main-actor through `View`, pure logic stays nonisolated so tests call it directly.
 - Tests use Swift Testing and live in `BilbyKit/Tests`.
 

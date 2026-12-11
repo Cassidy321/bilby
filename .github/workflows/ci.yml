@@ -24,7 +24,7 @@ jobs:
         run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
       - name: Test
         working-directory: BilbyKit
-        run: xcodebuild -scheme BilbyKit -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
+        run: xcodebuild -scheme BilbyKit-Package -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
 
   pr-title:
     name: PR title
