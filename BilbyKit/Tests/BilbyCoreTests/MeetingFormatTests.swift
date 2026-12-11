@@ -1,0 +1,119 @@
+import Foundation
+import Testing
+
+@testable import BilbyCore
+
+struct MeetingFormatTests {
+    private let date = Date(timeIntervalSince1970: 1_796_981_400)
+
+    @Test func meetingUsesTheKeysOfTheADR() throws {
+        let id = try #require(UUID(uuidString: "8F1C2A4E-5B7D-4C1E-9A3F-2D6B8E0C1F47"))
+        let engine = try #require(UUID(uuidString: "E2B1D3C4-0000-4000-8000-000000000001"))
+        let meeting = Meeting(
+            id: id,
+            title: "Weekly sync",
+            createdAt: date,
+            origin: .imported("weekly-sync.mp3"),
+            duration: 2537.4,
+            transcription: TranscriptionStatus(state: .failed, error: .unauthorized, engineID: engine)
+        )
+        let json = try #require(String(data: BilbyJSON.encoder().encode(meeting), encoding: .utf8))
+
+        #expect(json.contains("\"formatVersion\" : 1"))
+        #expect(json.contains("\"engineId\" : \"E2B1D3C4-0000-4000-8000-000000000001\""))
+        #expect(json.contains("\"error\" : \"unauthorized\""))
+        #expect(json.contains("\"kind\" : \"imported\""))
+        #expect(json.contains("\"createdAt\" : \"2026-12-11T"))
+    }
+
+    @Test func meetingRoundTrips() throws {
+        let meeting = Meeting(title: "Point produit", createdAt: date, origin: .imported("point.m4a"), duration: 12)
+        let data = try BilbyJSON.encoder().encode(meeting)
+        #expect(try BilbyJSON.decoder().decode(Meeting.self, from: data) == meeting)
+    }
+
+    @Test func transcriptWithoutTimesOmitsThem() throws {
+        let transcript = Transcript(
+            createdAt: date,
+            engine: EngineReference(
+                name: "Local", baseURL: try #require(URL(string: "http://192.168.1.40:8000/v1")), model: "whisper"),
+            timing: .none,
+            segments: [Segment(text: "Bonjour.")]
+        )
+        let json = try #require(String(data: BilbyJSON.encoder().encode(transcript), encoding: .utf8))
+
+        #expect(!json.contains("\"start\""))
+        #expect(json.contains("\"timing\" : \"none\""))
+        #expect(json.contains("http://192.168.1.40:8000/v1"))
+    }
+
+    @Test func readsTheTranscriptOfTheADR() throws {
+        let json = """
+            {
+              "formatVersion": 1,
+              "createdAt": "2026-12-11T09:41:12Z",
+              "engine": { "name": "Voxtral mini", "baseURL": "https://api.mistral.ai/v1", "model": "voxtral-mini-transcribe-3" },
+              "language": "fr",
+              "timing": "segment",
+              "segments": [
+                { "start": 0.0, "end": 4.2, "speaker": "speaker_1", "text": "On commence par le budget." },
+                { "start": 4.2, "end": 7.9, "speaker": "speaker_2", "text": "Oui, j'ai les chiffres.",
+                  "words": [{ "start": 4.2, "end": 4.5, "text": "Oui" }] }
+              ]
+            }
+            """
+        let transcript = try BilbyJSON.decoder().decode(Transcript.self, from: Data(json.utf8))
+
+        #expect(transcript.segments.count == 2)
+        #expect(transcript.segments[1].words?.first?.text == "Oui")
+        #expect(transcript.text == "On commence par le budget. Oui, j'ai les chiffres.")
+    }
+
+    @Test func datesKeepWholeSecondsSoTheyRoundTrip() throws {
+        let meeting = Meeting(
+            title: "Now", createdAt: Date(timeIntervalSince1970: 1_796_981_400.678), origin: .imported("a.m4a"))
+        let data = try BilbyJSON.encoder().encode(meeting)
+        #expect(meeting.createdAt == Date(timeIntervalSince1970: 1_796_981_400))
+        #expect(try BilbyJSON.decoder().decode(Meeting.self, from: data) == meeting)
+    }
+
+    @Test func readsDatesWithOrWithoutFractions() throws {
+        let json =
+            #"{"formatVersion":1,"id":"8F1C2A4E-5B7D-4C1E-9A3F-2D6B8E0C1F47","title":"A","createdAt":"2026-12-11T09:30:00.250Z","origin":{"kind":"imported"},"duration":0,"transcription":{"state":"none"}}"#
+        let meeting = try BilbyJSON.decoder().decode(Meeting.self, from: Data(json.utf8))
+        #expect(meeting.createdAt.timeIntervalSince1970.truncatingRemainder(dividingBy: 1) == 0.25)
+    }
+
+    @Test func aNewerFormatIsReadOnly() throws {
+        let json =
+            #"{"formatVersion":2,"id":"8F1C2A4E-5B7D-4C1E-9A3F-2D6B8E0C1F47","title":"A","createdAt":"2026-12-11T09:30:00Z","origin":{"kind":"imported"},"duration":0,"transcription":{"state":"none"},"somethingNew":true}"#
+        let meeting = try BilbyJSON.decoder().decode(Meeting.self, from: Data(json.utf8))
+        #expect(meeting.isReadOnly)
+        #expect(!Meeting(title: "B", createdAt: date, origin: .imported("b.m4a")).isReadOnly)
+    }
+
+    @Test func writingAlwaysStampsTheCurrentVersion() throws {
+        let older =
+            #"{"formatVersion":0,"id":"8F1C2A4E-5B7D-4C1E-9A3F-2D6B8E0C1F47","title":"A","createdAt":"2026-12-11T09:30:00Z","origin":{"kind":"imported"},"duration":0,"transcription":{"state":"none"}}"#
+        let meeting = try BilbyJSON.decoder().decode(Meeting.self, from: Data(older.utf8))
+        let written = try JSONSerialization.jsonObject(with: BilbyJSON.encoder().encode(meeting)) as? [String: Any]
+        #expect(written?["formatVersion"] as? Int == Meeting.currentFormatVersion)
+
+        let olderTranscript =
+            #"{"formatVersion":0,"createdAt":"2026-12-11T09:41:12Z","engine":{"name":"E","baseURL":"https://a.test/v1","model":"m"},"timing":"none","segments":[]}"#
+        let transcript = try BilbyJSON.decoder().decode(Transcript.self, from: Data(olderTranscript.utf8))
+        let writtenTranscript =
+            try JSONSerialization.jsonObject(with: BilbyJSON.encoder().encode(transcript)) as? [String: Any]
+        #expect(writtenTranscript?["formatVersion"] as? Int == Transcript.currentFormatVersion)
+    }
+
+    @Test(arguments: [
+        ("entretien-lina-designer.m4a", "Entretien lina designer"),
+        ("Point_produit.mp3", "Point produit"),
+        ("demo.client.v2.mp4", "Demo client v2"),
+        ("---.wav", "---.wav"),
+    ])
+    func titleFromFileName(fileName: String, title: String) {
+        #expect(MeetingTitle.fromFileName(fileName) == title)
+    }
+}
