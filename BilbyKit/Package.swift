@@ -11,13 +11,21 @@ let package = Package(
         .library(name: "BilbyUI", targets: ["BilbyUI"]),
         .library(name: "BilbyCore", targets: ["BilbyCore"]),
         .library(name: "BilbyStorage", targets: ["BilbyStorage"]),
+        .library(name: "BilbyEngines", targets: ["BilbyEngines"]),
     ],
     targets: [
         .target(name: "BilbyUI", resources: [.process("Resources")], swiftSettings: swiftSettings),
         .target(name: "BilbyCore", swiftSettings: swiftSettings),
         .target(name: "BilbyStorage", dependencies: ["BilbyCore"], swiftSettings: swiftSettings),
+        .target(
+            name: "BilbyEngines",
+            dependencies: ["BilbyCore", "BilbyStorage"],
+            resources: [.process("Resources")],
+            swiftSettings: swiftSettings
+        ),
         .testTarget(name: "BilbyUITests", dependencies: ["BilbyUI"]),
         .testTarget(name: "BilbyCoreTests", dependencies: ["BilbyCore"]),
         .testTarget(name: "BilbyStorageTests", dependencies: ["BilbyStorage"]),
+        .testTarget(name: "BilbyEnginesTests", dependencies: ["BilbyEngines"]),
     ]
 )

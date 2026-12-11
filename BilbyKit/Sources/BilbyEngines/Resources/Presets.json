@@ -1,0 +1,39 @@
+[
+  {
+    "id": "mistral",
+    "name": "Mistral",
+    "baseURL": "https://api.mistral.ai/v1",
+    "needsKey": true,
+    "keyPage": "https://console.mistral.ai/api-keys",
+    "models": ["voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"],
+    "parameters": [
+      { "name": "timestamp_granularities", "value": "segment" },
+      { "name": "diarize", "value": "true" }
+    ]
+  },
+  {
+    "id": "groq",
+    "name": "Groq",
+    "baseURL": "https://api.groq.com/openai/v1",
+    "needsKey": true,
+    "keyPage": "https://console.groq.com/keys",
+    "models": ["whisper-large-v3-turbo", "whisper-large-v3"],
+    "parameters": [
+      { "name": "response_format", "value": "verbose_json" },
+      { "name": "timestamp_granularities[]", "value": "segment" },
+      { "name": "timestamp_granularities[]", "value": "word" }
+    ],
+    "uploadLimit": 25000000
+  },
+  {
+    "id": "local",
+    "name": "Local server",
+    "baseURL": "http://localhost:8000/v1",
+    "needsKey": false,
+    "models": [],
+    "parameters": [
+      { "name": "response_format", "value": "verbose_json" },
+      { "name": "timestamp_granularities[]", "value": "segment" }
+    ]
+  }
+]

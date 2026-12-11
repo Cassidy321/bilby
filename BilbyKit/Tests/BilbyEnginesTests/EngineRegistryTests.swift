@@ -1,0 +1,96 @@
+import BilbyCore
+import Foundation
+import Testing
+
+@testable import BilbyEngines
+
+struct EngineRegistryTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-engines-\(UUID().uuidString)")
+    private let keys = MemoryKeyStore()
+    private let mistral = Account(name: "Mistral", baseURL: URL(filePath: "/mistral"))
+    private let groq = Account(name: "Groq", baseURL: URL(filePath: "/groq"))
+
+    private var file: URL { folder.appending(path: "engines.json") }
+    private var registry: EngineRegistry { EngineRegistry(store: EngineSettingsStore(file: file), keys: keys) }
+
+    private func engine(_ name: String, _ account: Account) -> Engine {
+        Engine(name: name, accountID: account.id, model: name.lowercased())
+    }
+
+    @Test func writingAlwaysStampsTheCurrentVersion() throws {
+        let older = #"{"formatVersion":0,"accounts":[],"engines":[]}"#
+        let settings = try BilbyJSON.decoder().decode(EngineSettings.self, from: Data(older.utf8))
+        let written = try JSONSerialization.jsonObject(with: BilbyJSON.encoder().encode(settings)) as? [String: Any]
+        #expect(written?["formatVersion"] as? Int == EngineSettings.currentFormatVersion)
+    }
+
+    @Test func settingsFromANewerBilbyAreNeverOverwritten() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"formatVersion":2,"accounts":[],"engines":[],"somethingNew":true}"#.utf8).write(to: file)
+        let store = EngineSettingsStore(file: file)
+
+        let settings = try await store.load()
+
+        #expect(settings.isReadOnly)
+        await #expect(throws: EngineSettingsError.newerFormat) { try await store.save(settings) }
+        #expect(try String(contentsOf: file, encoding: .utf8).contains("somethingNew"))
+    }
+
+    @Test func anUnreadableFileIsSetAsideNotOverwritten() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: file)
+
+        let settings = try await registry.settings()
+
+        #expect(settings == EngineSettings())
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        let aside = try #require(names.first { $0.hasPrefix("engines.corrupt-") })
+        #expect(try Data(contentsOf: folder.appending(path: aside)) == Data("not json".utf8))
+    }
+
+    @Test func addingAnEngineStoresItsKey() async throws {
+        let settings = try await registry.add(engine("Voxtral mini", mistral), account: mistral, key: "sk-mistral")
+
+        #expect(settings.engines.count == 1)
+        #expect(try keys.key(for: mistral.id) == "sk-mistral")
+        #expect(try await registry.settings() == settings)
+    }
+
+    @Test func removingTheLastEngineOfAnAccountDeletesItsKey() async throws {
+        let mini = engine("Voxtral mini", mistral)
+        let small = engine("Voxtral small", mistral)
+        try await registry.add(mini, account: mistral, key: "sk-mistral")
+        try await registry.add(small, account: mistral, key: nil)
+
+        try await registry.remove(mini)
+        #expect(try keys.key(for: mistral.id) == "sk-mistral")
+
+        try await registry.remove(small)
+        #expect(try keys.key(for: mistral.id) == nil)
+        #expect(try await registry.settings().accounts.isEmpty)
+    }
+
+    @Test func orphanKeysArePrunedAndKnownKeysKept() async throws {
+        try await registry.add(engine("Groq turbo", groq), account: groq, key: "sk-groq")
+        let forgotten = UUID()
+        try keys.setKey("sk-left-behind", for: forgotten)
+
+        let pruned = try await registry.pruneOrphanKeys()
+
+        #expect(pruned == [forgotten])
+        #expect(try keys.key(for: forgotten) == nil)
+        #expect(try keys.key(for: groq.id) == "sk-groq")
+    }
+
+    @Test func anyEngineCanBecomeTheDefault() async throws {
+        let mini = engine("Voxtral mini", mistral)
+        let turbo = engine("Groq turbo", groq)
+        try await registry.add(mini, account: mistral, key: nil)
+        try await registry.add(turbo, account: groq, key: nil)
+
+        let settings = try await registry.makeDefault(turbo)
+
+        #expect(settings.defaultEngine == turbo)
+        #expect(try await registry.settings().defaultEngine == turbo)
+    }
+}
