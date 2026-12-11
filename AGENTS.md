@@ -32,6 +32,16 @@ Run the lint before every commit. CI fails on any lint warning.
 - Colors come from `BilbyKit/Sources/BilbyUI/Resources/Colors.xcassets`, generated from the design tokens. Use the generated symbols (`Color(.text2)`), never a color literal or a name string. Do not edit a colorset by hand.
 - Engines are never hardcoded: no provider name in code paths, only the configured URL, key and model.
 
+## Responsiveness
+
+Every click, key press and menu command shows its effect within 100 ms, the limit under which a reaction feels instantaneous. This is a product requirement, not a polish item.
+
+- The main actor only updates state and views. File reads and writes, JSON coding, audio conversion, Keychain access and network calls run off the main actor.
+- Update the interface first, then do the work: a new meeting appears in the list as soon as the file is dropped, with its state, before conversion starts.
+- Anything longer than about one second shows progress and can be cancelled.
+- Launch shows the window at once and loads the meeting list after.
+- Slow paths are measured with `os_signpost` and Instruments, not guessed.
+
 ## Security
 
 - API keys live in the Keychain only.
