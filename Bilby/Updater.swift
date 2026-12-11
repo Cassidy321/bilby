@@ -5,7 +5,11 @@ import SwiftUI
 final class Updater: ObservableObject {
     @Published private(set) var canCheckForUpdates = false
     @Published var automaticallyChecks: Bool {
-        didSet { controller.updater.automaticallyChecksForUpdates = automaticallyChecks }
+        didSet {
+            if controller.updater.automaticallyChecksForUpdates != automaticallyChecks {
+                controller.updater.automaticallyChecksForUpdates = automaticallyChecks
+            }
+        }
     }
     private let delegate = UpdaterDelegate()
     private let controller: SPUStandardUpdaterController
@@ -15,6 +19,8 @@ final class Updater: ObservableObject {
             startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
         automaticallyChecks = controller.updater.automaticallyChecksForUpdates
         controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheckForUpdates)
+        controller.updater.publisher(for: \.automaticallyChecksForUpdates).removeDuplicates()
+            .assign(to: &$automaticallyChecks)
     }
 
     func checkForUpdates() {

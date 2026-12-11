@@ -117,6 +117,7 @@ struct AddEngineSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             TextField(text: $address, prompt: addressPrompt) { Text("Address", bundle: .module) }
                                 .labelsHidden()
+                                .frame(width: FieldWidth.regular)
                                 .focused($focus, equals: .address)
                             if !address.isEmpty, baseURL == nil {
                                 Caption("Enter the full address, starting with https:// or http://.")
@@ -147,6 +148,7 @@ struct AddEngineSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             SecureField(text: $key) { Text("API key", bundle: .module) }
                                 .labelsHidden()
+                                .frame(width: FieldWidth.regular)
                                 .focused($focus, equals: .key)
                             keyCaption
                         }
@@ -163,7 +165,7 @@ struct AddEngineSheet: View {
                 LabeledContent {
                     TextField(text: $name) { Text("Name", bundle: .module) }
                         .labelsHidden()
-                        .frame(maxWidth: 260)
+                        .frame(width: FieldWidth.regular)
                 } label: {
                     FieldLabel("Name:")
                 }
@@ -187,13 +189,12 @@ struct AddEngineSheet: View {
             }
         }
         .padding(Spacing.space5)
-        .frame(width: 480)
+        .frame(width: 460)
         .onAppear { choose(service) }
         .onChange(of: service) { _, service in choose(service) }
         .onChange(of: address) { accountID = existingAccounts.first?.id }
         .onChange(of: accountID) {
-            key = ""
-            if asksForKey { focus = .key }
+            if asksForKey, focus != .address { focus = .key }
         }
         .onChange(of: model) { _, model in
             if !nameEdited { name = preset?.name(for: model) ?? model }

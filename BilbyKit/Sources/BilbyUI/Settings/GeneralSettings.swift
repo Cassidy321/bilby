@@ -43,6 +43,7 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.columns)
+        .fixedSize(horizontal: true, vertical: false)
         .padding(Spacing.space5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

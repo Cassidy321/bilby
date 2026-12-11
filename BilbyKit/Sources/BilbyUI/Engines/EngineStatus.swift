@@ -61,8 +61,18 @@ enum EngineStatus: Equatable {
         }
     }
 
+    var summary: Text {
+        switch self {
+        case .untested: Text("Not tested yet", bundle: .module)
+        case .testing: Text("Testing…", bundle: .module)
+        case .ok: Text("Responds", bundle: .module)
+        case .warning, .failure: shortText ?? Text(verbatim: "")
+        }
+    }
+
     var shortText: Text? {
         switch self {
+        case .testing: Text("Testing…", bundle: .module)
         case .warning: Text("No times", bundle: .module)
         case .failure(let result):
             if case .failed(let failure, let status) = result.outcome {
@@ -70,7 +80,7 @@ enum EngineStatus: Equatable {
             } else {
                 nil
             }
-        case .untested, .testing, .ok: nil
+        case .untested, .ok: nil
         }
     }
 
@@ -136,9 +146,19 @@ struct StatusSymbol: View {
 
     var body: some View {
         if let symbol = status.symbol {
-            Image(systemName: symbol)
-                .foregroundStyle(plain ? AnyShapeStyle(.primary) : AnyShapeStyle(status.tint))
-                .accessibilityHidden(true)
+            if plain {
+                Image(systemName: symbol)
+                    .foregroundStyle(.primary)
+                    .accessibilityHidden(true)
+            } else if case .warning = status {
+                Image(systemName: symbol)
+                    .symbolRenderingMode(.multicolor)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: symbol)
+                    .foregroundStyle(status.tint)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }

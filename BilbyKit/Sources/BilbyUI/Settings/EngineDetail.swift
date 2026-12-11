@@ -29,6 +29,7 @@ struct EngineDetail: View {
                 LabeledContent {
                     Text(account.map { "\($0.name) · \($0.host)" } ?? "")
                         .textSelection(.enabled)
+                        .frame(minHeight: 22, alignment: .leading)
                 } label: {
                     FieldLabel("Account:")
                 }
@@ -45,7 +46,7 @@ struct EngineDetail: View {
                 LabeledContent {
                     TextField(text: $name) { Text("Name", bundle: .module) }
                         .labelsHidden()
-                        .frame(maxWidth: 260)
+                        .frame(width: FieldWidth.regular)
                 } label: {
                     FieldLabel("Name:")
                 }
@@ -61,6 +62,8 @@ struct EngineDetail: View {
                     FieldLabel(nil)
                 }
                 LabeledContent {
+                    EmptyView()
+                } label: {
                     Button {
                         withAnimation(.snappy(duration: 0.15)) { showsAdvanced.toggle() }
                     } label: {
@@ -74,8 +77,7 @@ struct EngineDetail: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Color(.text2))
                     .accessibilityValue(Text(showsAdvanced ? "Shown" : "Hidden", bundle: .module))
-                } label: {
-                    FieldLabel(nil)
+                    .frame(minWidth: 84, alignment: .trailing)
                 }
                 .padding(.top, Spacing.space3)
                 if showsAdvanced {
@@ -131,6 +133,7 @@ struct EngineDetail: View {
                         .foregroundStyle(Color(.text2))
                 }
             }
+            .frame(minHeight: 22, alignment: .leading)
             if ending != nil, !shared.isEmpty {
                 Caption("Shared with \(shared.map(\.name).formatted(.list(type: .and)))")
             }
@@ -164,13 +167,14 @@ struct EngineDetail: View {
                     EmptyView()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: FieldWidth.regular, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button {
                 engines.test(engine)
             } label: {
                 Text("Test", bundle: .module)
             }
+            .keyboardShortcut("t")
             .disabled(status == .testing(host: account?.host ?? ""))
         }
     }
@@ -184,6 +188,7 @@ struct EngineDetail: View {
                 } icon: {
                     Image(systemName: "checkmark")
                 }
+                .foregroundStyle(Color(.text2))
                 Caption("Used when you drop a file on Bilby.")
                     .padding(.leading, 22)
             }
@@ -260,12 +265,12 @@ struct ParametersEditor: View {
         VStack(alignment: .leading, spacing: Spacing.space1) {
             ForEach($parameters) { $parameter in
                 HStack(spacing: Spacing.space1) {
-                    TextField(text: $parameter.name) { Text("Name", bundle: .module) }
+                    TextField(text: $parameter.name) { Text("Parameter name", bundle: .module) }
                         .labelsHidden()
-                        .frame(width: 200)
-                    TextField(text: $parameter.value) { Text("Value", bundle: .module) }
+                        .frame(width: 180)
+                    TextField(text: $parameter.value) { Text("Parameter value", bundle: .module) }
                         .labelsHidden()
-                        .frame(width: 110)
+                        .frame(width: 96)
                     Button {
                         parameters.removeAll { $0.id == parameter.id }
                     } label: {
@@ -297,24 +302,14 @@ struct ModelField: View {
     var prompt: String?
 
     var body: some View {
-        HStack(spacing: Spacing.space1) {
-            TextField(text: $model, prompt: prompt.map { Text(verbatim: $0) }) { Text("Model", bundle: .module) }
-                .labelsHidden()
-                .frame(maxWidth: 260)
-            if !suggestions.isEmpty {
-                Menu {
-                    ForEach(suggestions, id: \.self) { suggestion in
-                        Button(suggestion) { model = suggestion }
-                    }
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .accessibilityLabel(Text("Models of this service", bundle: .module))
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help(Text("Models of this service", bundle: .module))
-            }
-        }
+        ComboField(
+            text: $model, suggestions: suggestions, placeholder: prompt,
+            label: String(localized: "Model", bundle: .module)
+        )
+        .frame(width: FieldWidth.regular)
     }
+}
+
+enum FieldWidth {
+    static let regular: CGFloat = 280
 }

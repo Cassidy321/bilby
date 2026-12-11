@@ -13,8 +13,8 @@ public final class AppNavigation {
 
     public init() {}
 
-    public func openSettings(_ tab: SettingsTab = .general) {
-        settings = tab
+    public func openSettings(_ tab: SettingsTab? = nil) {
+        settings = tab ?? settings ?? .general
     }
 
     func addEngine() {

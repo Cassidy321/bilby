@@ -24,8 +24,11 @@ struct EnginesPane: View {
                     if let engine = selected {
                         EngineDetail(engines: engines, engine: engine)
                             .id(engine.id)
-                    } else {
+                    } else if engines.settings.engines.isEmpty {
                         Caption("Add an engine to send your audio to a transcription service.")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        Caption("Choose an engine in the list.")
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
@@ -65,9 +68,16 @@ struct EnginesPane: View {
                 Text("Cancel", bundle: .module)
             }
         } message: { engine in
-            Text(
-                "It's the last engine of the \(engines.account(for: engine)?.name ?? "") account: its key will be removed from your Keychain.",
-                bundle: .module)
+            let next = engines.settings.engines.first { $0.id != engine.id }
+            if engines.defaultEngine?.id == engine.id, let next {
+                Text(
+                    "It's the last engine of the \(engines.account(for: engine)?.name ?? "") account: its key will be removed from your Keychain. \(next.name) will become the default engine.",
+                    bundle: .module)
+            } else {
+                Text(
+                    "It's the last engine of the \(engines.account(for: engine)?.name ?? "") account: its key will be removed from your Keychain.",
+                    bundle: .module)
+            }
         }
     }
 
@@ -81,6 +91,9 @@ struct EnginesPane: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .onDeleteCommand {
+                if let engine = selected, !engines.settings.isReadOnly { askToRemove(engine) }
+            }
             Divider()
             HStack(spacing: 0) {
                 Button {
@@ -168,7 +181,7 @@ struct EngineRow: View {
             .lineLimit(1)
         }
         .padding(.vertical, 2)
-        .help(engine.name)
+        .help(Text(verbatim: "\(engine.name) · \(engines.account(for: engine)?.name ?? "") · \(engine.model)"))
         .accessibilityElement(children: .combine)
     }
 }

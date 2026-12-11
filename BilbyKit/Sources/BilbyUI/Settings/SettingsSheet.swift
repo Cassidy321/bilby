@@ -26,8 +26,8 @@ struct SettingsSheet: View {
                     .font(.bilbySection)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: Spacing.space1) {
-                    tab(.general, symbol: "gearshape", title: "General")
-                    tab(.engines, symbol: "waveform", title: "Engines")
+                    tab(.general, symbol: "gearshape", title: "General", key: "1")
+                    tab(.engines, symbol: "waveform", title: "Engines", key: "2")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -35,8 +35,10 @@ struct SettingsSheet: View {
                 navigation.settings = nil
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 16))
-                    .foregroundStyle(Color(.text3))
+                    .font(.system(size: 18))
+                    .foregroundStyle(Color(.text2))
+                    .frame(width: 28, height: 28)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
@@ -48,7 +50,7 @@ struct SettingsSheet: View {
         .padding(.bottom, Spacing.space2)
     }
 
-    private func tab(_ tab: SettingsTab, symbol: String, title: LocalizedStringKey) -> some View {
+    private func tab(_ tab: SettingsTab, symbol: String, title: LocalizedStringKey, key: KeyEquivalent) -> some View {
         let selected = (navigation.settings ?? .general) == tab
         return Button {
             navigation.settings = tab
@@ -57,6 +59,7 @@ struct SettingsSheet: View {
                 Image(systemName: symbol)
                     .font(.system(size: 18))
                     .frame(height: 22)
+                    .accessibilityHidden(true)
                 Text(title, bundle: .module)
                     .font(.bilbySmall)
             }
@@ -67,6 +70,7 @@ struct SettingsSheet: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .keyboardShortcut(key, modifiers: .command)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

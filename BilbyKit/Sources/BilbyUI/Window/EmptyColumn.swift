@@ -19,7 +19,6 @@ struct EmptyColumn: View {
                     Text(action.title, bundle: .module)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Color(.button))
                 .padding(.top, Spacing.space3)
             }
         }

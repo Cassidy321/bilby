@@ -1,16 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@  ·  no times" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@  ·  sans heures"
-          }
-        }
-      }
-    },
     "%@ answered in an unknown format" : {
       "localizations" : {
         "fr" : {
@@ -56,7 +46,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "3 s de voix de synthèse envoyées à %@"
+            "value" : "3 s de voix de synthèse envoyées à %@"
           }
         }
       }
@@ -341,6 +331,16 @@
         }
       }
     },
+    "Choose an engine in the list." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis un moteur dans la liste."
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "fr" : {
@@ -501,6 +501,16 @@
         }
       }
     },
+    "It's the last engine of the %@ account: its key will be removed from your Keychain. %@ will become the default engine." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est le dernier moteur du compte %1$@ : sa clé sera retirée du Trousseau. %2$@ deviendra le moteur par défaut."
+          }
+        }
+      }
+    },
     "Key ending in %@" : {
       "localizations" : {
         "fr" : {
@@ -527,6 +537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clé refusée%@"
+          }
+        }
+      }
+    },
+    "key refused%@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "clé refusée%@"
           }
         }
       }
@@ -721,6 +741,16 @@
         }
       }
     },
+    "no times" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sans heures"
+          }
+        }
+      }
+    },
     "No transcription engine" : {
       "localizations" : {
         "fr" : {
@@ -791,6 +821,26 @@
         }
       }
     },
+    "Parameter name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du paramètre"
+          }
+        }
+      }
+    },
+    "Parameter value" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeur du paramètre"
+          }
+        }
+      }
+    },
     "Parameters:" : {
       "localizations" : {
         "fr" : {
@@ -846,7 +896,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer « %@ » ?"
+            "value" : "Supprimer « %@ » ?"
           }
         }
       }
@@ -857,6 +907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demande refusée%@"
+          }
+        }
+      }
+    },
+    "Responds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répond"
           }
         }
       }
@@ -1057,6 +1117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Échec du test"
+          }
+        }
+      }
+    },
+    "test failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "échec du test"
           }
         }
       }

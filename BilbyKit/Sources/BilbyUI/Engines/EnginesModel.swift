@@ -153,6 +153,11 @@ public final class EnginesModel {
             runs.removeValue(forKey: engine.id)
             guard settings.engines.contains(where: { $0.id == engine.id }) else { return }
             tests[engine.id] = result
+            if case .failed(.unauthorized, _) = result.outcome {
+                for other in sharing(engine) where runs[other.id] == nil {
+                    tests[other.id] = result
+                }
+            }
             saveTests()
         }
     }

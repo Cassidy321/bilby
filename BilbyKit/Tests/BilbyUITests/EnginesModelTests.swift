@@ -187,6 +187,22 @@ struct EnginesModelTests {
         #expect(model.tests[engine.id] != nil)
     }
 
+    @Test func aRefusedKeyIsShownOnEveryEngineSharingIt() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let mini = model.add(Engine(name: "Mini", accountID: account.id, model: "mini"), account: account, key: "sk-1")
+        let small = model.add(Engine(name: "Small", accountID: account.id, model: "small"), account: account, key: nil)
+        try await settle(model)
+        #expect(model.tests[small.id]?.outcome == .answered(timing: .segment, speakers: true))
+
+        StubProtocol.register(host: host) { _ in (401, [:], Data(#"{"message":"Unauthorized"}"#.utf8)) }
+        model.test(mini)
+        try await settle(model)
+
+        #expect(model.tests[small.id]?.outcome == .failed(.unauthorized, status: 401))
+    }
+
     @Test func anUnreadableKeyDoesNotStopTheEnginesFromLoading() async throws {
         let account = account
         let engine = Engine(name: "Mini", accountID: account.id, model: "mini")
