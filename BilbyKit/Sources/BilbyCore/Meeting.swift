@@ -97,4 +97,5 @@ public enum TranscriptionFailure: String, Codable, Hashable, Sendable {
     case tooLarge
     case rejected
     case unreadable
+    case local
 }

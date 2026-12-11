@@ -52,10 +52,22 @@ public struct EngineReference: Codable, Hashable, Sendable {
     }
 }
 
-public enum Timing: String, Codable, Hashable, Sendable {
+public enum Timing: String, Codable, Hashable, Sendable, Comparable {
     case word
     case segment
     case none
+
+    private var rank: Int {
+        switch self {
+        case .none: 0
+        case .segment: 1
+        case .word: 2
+        }
+    }
+
+    public static func < (lhs: Timing, rhs: Timing) -> Bool {
+        lhs.rank < rhs.rank
+    }
 }
 
 public struct Segment: Codable, Hashable, Sendable {

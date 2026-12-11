@@ -16,6 +16,16 @@ public enum AudioTranscoderError: Error, Equatable {
 }
 
 public enum AudioTranscoder {
+    public static func duration(of source: URL) async throws -> TimeInterval {
+        let asset = AVURLAsset(url: source)
+        guard try await asset.loadTracks(withMediaType: .audio).first != nil else {
+            throw AudioTranscoderError.noAudioTrack
+        }
+        let seconds = try await asset.load(.duration).seconds
+        guard seconds.isFinite, seconds > 0 else { throw AudioTranscoderError.unreadable("No duration") }
+        return seconds
+    }
+
     public static func partialURL(for destination: URL) -> URL {
         destination.deletingPathExtension().appendingPathExtension("partial.m4a")
     }

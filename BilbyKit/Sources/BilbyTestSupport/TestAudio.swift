@@ -1,8 +1,8 @@
 import AVFoundation
 import Foundation
 
-enum TestAudio {
-    static func tonesWithSilence(
+public enum TestAudio {
+    public static func tonesWithSilence(
         at url: URL,
         parts: [(seconds: Double, loud: Bool)],
         sampleRate: Double = 44_100,
@@ -24,7 +24,7 @@ enum TestAudio {
         }
     }
 
-    static func temporaryURL(_ name: String) -> URL {
+    public static func temporaryURL(_ name: String) -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-audio-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appending(path: name)

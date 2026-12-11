@@ -3,8 +3,34 @@
   "strings": {
     "CFBundleName": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Bilby" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Bilby" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby sends audio to the transcription server you set up on your network."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby envoie l'audio au serveur de transcription que tu as installé sur ton réseau."
+          }
+        }
       }
     }
   },
