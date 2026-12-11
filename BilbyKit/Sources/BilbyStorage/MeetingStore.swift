@@ -70,6 +70,23 @@ public actor MeetingStore {
         }
     }
 
+    public func remove(_ id: UUID) throws {
+        try fileManager.removeItem(at: folder(for: id))
+    }
+
+    public func discardIncompleteImports() throws -> [UUID] {
+        var discarded: [UUID] = []
+        for meeting in try meetings() where meeting.origin.kind == .imported {
+            let audio = audioURL(for: meeting.id)
+            try? fileManager.removeItem(at: AudioTranscoder.partialURL(for: audio))
+            if !fileManager.fileExists(atPath: audio.path) {
+                try remove(meeting.id)
+                discarded.append(meeting.id)
+            }
+        }
+        return discarded
+    }
+
     private func load(_ id: UUID) throws -> Meeting {
         do {
             let data = try Data(contentsOf: url(of: Self.meetingFile, for: id))
