@@ -85,7 +85,7 @@ struct EnginesPane: View {
         VStack(spacing: 0) {
             List(selection: $selection) {
                 ForEach(engines.settings.engines) { engine in
-                    EngineRow(engines: engines, engine: engine)
+                    EngineRow(engines: engines, engine: engine, isSelected: selection == engine.id)
                         .tag(engine.id)
                 }
             }
@@ -147,7 +147,7 @@ struct EnginesPane: View {
 struct EngineRow: View {
     let engines: EnginesModel
     let engine: Engine
-    @Environment(\.backgroundProminence) private var prominence
+    let isSelected: Bool
 
     var body: some View {
         let status = engines.status(of: engine)
@@ -166,7 +166,7 @@ struct EngineRow: View {
             }
             HStack(spacing: Spacing.space1) {
                 if let short = status.shortText {
-                    StatusSymbol(status: status, plain: prominence == .increased)
+                    StatusSymbol(status: status, plain: isSelected)
                     if case .warning = status {
                         Text("\(short) · \(engine.model)")
                     } else {
@@ -177,7 +177,7 @@ struct EngineRow: View {
                 }
             }
             .font(.bilbySmall)
-            .foregroundStyle(prominence == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color(.text2)))
+            .foregroundStyle(isSelected ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color(.text2)))
             .lineLimit(1)
         }
         .padding(.vertical, 2)

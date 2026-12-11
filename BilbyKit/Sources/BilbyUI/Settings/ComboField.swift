@@ -11,7 +11,6 @@ struct ComboField: NSViewRepresentable {
         let box = NSComboBox()
         box.usesDataSource = false
         box.completes = true
-        box.isButtonBordered = false
         box.delegate = context.coordinator
         box.setAccessibilityLabel(label)
         return box

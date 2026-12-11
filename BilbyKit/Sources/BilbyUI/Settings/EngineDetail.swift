@@ -167,14 +167,13 @@ struct EngineDetail: View {
                     EmptyView()
                 }
             }
-            .frame(width: FieldWidth.regular, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button {
                 engines.test(engine)
             } label: {
                 Text("Test", bundle: .module)
             }
-            .keyboardShortcut("t")
             .disabled(status == .testing(host: account?.host ?? ""))
         }
     }
@@ -267,10 +266,10 @@ struct ParametersEditor: View {
                 HStack(spacing: Spacing.space1) {
                     TextField(text: $parameter.name) { Text("Parameter name", bundle: .module) }
                         .labelsHidden()
-                        .frame(width: 180)
+                        .frame(width: 204)
                     TextField(text: $parameter.value) { Text("Parameter value", bundle: .module) }
                         .labelsHidden()
-                        .frame(width: 96)
+                        .frame(width: 100)
                     Button {
                         parameters.removeAll { $0.id == parameter.id }
                     } label: {

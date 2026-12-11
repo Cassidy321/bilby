@@ -40,17 +40,19 @@ struct EngineMenu: View {
                     Text(engine.name)
                         .font(.bilbyBody)
                         .foregroundStyle(Color(.text))
+                        .lineLimit(1)
                     engines.status(of: engine).summary
                         .font(.bilbySmall)
                         .foregroundStyle(Color(.text2))
+                        .lineLimit(1)
                 } else {
                     Text("No transcription engine", bundle: .module)
                         .font(.bilbyBody)
                         .foregroundStyle(Color(.text))
+                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .lineLimit(1)
             Spacer(minLength: 0)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.bilbySmall)

@@ -26,8 +26,8 @@ struct SettingsSheet: View {
                     .font(.bilbySection)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: Spacing.space1) {
-                    tab(.general, symbol: "gearshape", title: "General", key: "1")
-                    tab(.engines, symbol: "waveform", title: "Engines", key: "2")
+                    tab(.general, symbol: "gearshape", title: "General")
+                    tab(.engines, symbol: "waveform", title: "Engines")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -50,7 +50,7 @@ struct SettingsSheet: View {
         .padding(.bottom, Spacing.space2)
     }
 
-    private func tab(_ tab: SettingsTab, symbol: String, title: LocalizedStringKey, key: KeyEquivalent) -> some View {
+    private func tab(_ tab: SettingsTab, symbol: String, title: LocalizedStringKey) -> some View {
         let selected = (navigation.settings ?? .general) == tab
         return Button {
             navigation.settings = tab
@@ -70,7 +70,6 @@ struct SettingsSheet: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .keyboardShortcut(key, modifiers: .command)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

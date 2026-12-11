@@ -30,7 +30,6 @@ struct AddEngineSheet: View {
     private enum Field: Hashable {
         case address
         case key
-        case model
     }
 
     let engines: EnginesModel
@@ -158,7 +157,6 @@ struct AddEngineSheet: View {
                 }
                 LabeledContent {
                     ModelField(model: $model, suggestions: preset?.models ?? [], prompt: "whisper-large-v3")
-                        .focused($focus, equals: .model)
                 } label: {
                     FieldLabel("Model:")
                 }
@@ -194,7 +192,7 @@ struct AddEngineSheet: View {
         .onChange(of: service) { _, service in choose(service) }
         .onChange(of: address) { accountID = existingAccounts.first?.id }
         .onChange(of: accountID) {
-            if asksForKey, focus != .address { focus = .key }
+            if asksForKey, focus != .address { focusSoon(.key) }
         }
         .onChange(of: model) { _, model in
             if !nameEdited { name = preset?.name(for: model) ?? model }
@@ -254,7 +252,11 @@ struct AddEngineSheet: View {
         nameEdited = false
         model = preset?.models.first ?? ""
         name = preset?.name(for: model) ?? model
-        focus = service == .network || service == .other ? .address : asksForKey ? .key : .model
+        focusSoon(service == .network || service == .other ? .address : asksForKey ? .key : nil)
+    }
+
+    private func focusSoon(_ field: Field?) {
+        DispatchQueue.main.async { focus = field }
     }
 
     private func add() {
