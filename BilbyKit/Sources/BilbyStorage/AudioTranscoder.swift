@@ -84,7 +84,11 @@ public enum AudioTranscoder {
         do {
             while let buffer = output.copyNextSampleBuffer() {
                 try Task.checkCancellation()
+                let waitStarted = ContinuousClock.now
                 while !input.isReadyForMoreMediaData {
+                    guard writer.status == .writing, ContinuousClock.now - waitStarted < .seconds(10) else {
+                        throw AudioTranscoderError.unwritable(writer.error?.localizedDescription ?? "encoder stalled")
+                    }
                     try await Task.sleep(for: .milliseconds(2))
                 }
                 guard input.append(buffer) else {
