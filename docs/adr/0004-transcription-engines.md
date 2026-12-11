@@ -48,7 +48,7 @@ Presets are data (a bundled JSON file), not code paths.
 - every extra parameter as its own form field, name and value as typed, repeated fields allowed (`timestamp_granularities[]`).
 - `Authorization: Bearer <key>` when the account has a key.
 
-HTTPS is required, except for loopback and local network addresses (`NSAllowsLocalNetworking`).
+HTTPS is required, except for loopback and local network addresses (`NSAllowsLocalNetworking`). Since macOS 14, App Transport Security blocks IP addresses unless that key is set, and since macOS 15 reaching a server on the local network also asks the user for the Local Network permission, explained by `NSLocalNetworkUsageDescription`.
 
 The upload is a temporary copy of `audio.m4a` re-encoded to AAC mono at 16 kHz, 32 kbit/s: about 15 MB per hour, so most meetings fit a 25 MB limit in one request. Whisper models work at 16 kHz internally ([source](https://github.com/openai/whisper/blob/main/whisper/audio.py)). The copy is deleted after the transcription.
 
@@ -62,6 +62,8 @@ Read tolerantly, never failing on an unknown field:
 - `text` when present;
 - `segments[]` with `start`, `end`, `text`, and the speaker in `speaker` or `speaker_id`;
 - `words[]`, at the top level or per segment, with `start`, `end`, and `word` or `text`.
+
+Real calls to Mistral on 2026-12-11 confirmed this shape (`speaker_id`, empty `segments` without times, text starting with a space). Without `timestamp_granularities`, the answer dropped about 40 % of the dialogue, so presets always ask for segments. Mistral also accepts the OpenAI spelling `timestamp_granularities[]`.
 
 The `timing` of the transcript (ADR 3) is `word` if words came back, `segment` if only segments did, `none` otherwise. A transcript without times is kept, marked as such, and the app explains that this engine cannot sync the text with the audio.
 

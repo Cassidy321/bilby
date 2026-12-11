@@ -1,5 +1,15 @@
 import Foundation
 
+public struct Endpoint: Hashable, Sendable {
+    public let engine: Engine
+    public let account: Account
+    public let key: String?
+}
+
+public enum EngineRegistryError: Error, Equatable {
+    case unknownEngine(UUID)
+}
+
 public actor EngineRegistry {
     private let store: EngineSettingsStore
     private let keys: any KeyStore
@@ -41,6 +51,14 @@ public actor EngineRegistry {
         settings.makeDefault(engine)
         try await store.save(settings)
         return settings
+    }
+
+    public func endpoint(for engineID: UUID) async throws -> Endpoint {
+        let settings = try await store.load()
+        guard let engine = settings.engines.first(where: { $0.id == engineID }),
+            let account = settings.account(for: engine)
+        else { throw EngineRegistryError.unknownEngine(engineID) }
+        return Endpoint(engine: engine, account: account, key: try keys.key(for: account.id))
     }
 
     public func setKey(_ key: String, for account: Account) throws {

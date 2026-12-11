@@ -94,12 +94,30 @@ struct MeetingStoreTests {
             timing: .segment,
             segments: [Segment(start: 0, end: 1.2, speaker: "speaker_1", text: "Bon, on commence.")]
         )
-        let raw = Data(#"{"text":"Bon, on commence."}"#.utf8)
+        let first = Data(#"{"text":"Bon, on commence.","n":12345678901234567}"#.utf8)
+        let second = Data(#"{"text":"Suite.","ok":true}"#.utf8)
 
-        try await store.saveTranscript(transcript, raw: raw, for: stored.id)
+        try await store.saveTranscript(
+            transcript,
+            responses: [EngineResponse(offset: 0, body: first), EngineResponse(offset: 3900.5, body: second)],
+            for: stored.id)
 
         #expect(try await store.transcript(for: stored.id) == transcript)
-        #expect(try Data(contentsOf: store.url(of: MeetingStore.rawTranscriptFile, for: stored.id)) == raw)
+        let raw = try String(contentsOf: store.url(of: MeetingStore.rawTranscriptFile, for: stored.id), encoding: .utf8)
+        #expect(raw.contains(#""response" : {"text":"Bon, on commence.","n":12345678901234567}"#))
+        #expect(raw.contains(#""formatVersion" : 1"#))
+        let reread = try await store.engineResponses(for: stored.id)
+        #expect(reread.map(\.offset) == [0, 3900.5])
+        #expect(String(decoding: reread[1].body, as: UTF8.self).contains("Suite."))
+    }
+
+    @Test func aTranscriptionCutByAQuitIsResetAtLaunch() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try await store.update(stored.id) { $0.transcription = TranscriptionStatus(state: .running) }
+
+        #expect(try await store.resetInterruptedTranscriptions() == [stored.id])
+        #expect(try await store.meetings().first?.transcription.state == TranscriptionStatus.State.none)
     }
 
     @Test func noTranscriptBeforeTranscription() async throws {

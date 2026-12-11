@@ -1,0 +1,18 @@
+{
+  "task": "transcribe",
+  "language": "French",
+  "duration": 4.2,
+  "text": " Bonjour à tous. On commence.",
+  "segments": [
+    { "id": 0, "seek": 0, "start": 0.0, "end": 1.8, "text": " Bonjour à tous.", "tokens": [1, 2], "temperature": 0.0, "avg_logprob": -0.2, "compression_ratio": 1.1, "no_speech_prob": 0.01 },
+    { "id": 1, "seek": 0, "start": 2.0, "end": 4.2, "text": " On commence.", "tokens": [3], "temperature": 0.0, "avg_logprob": -0.2, "compression_ratio": 1.1, "no_speech_prob": 0.01 }
+  ],
+  "words": [
+    { "word": "Bonjour", "start": 0.0, "end": 0.6 },
+    { "word": "à", "start": 0.6, "end": 0.8 },
+    { "word": "tous.", "start": 0.8, "end": 1.8 },
+    { "word": "On", "start": 2.0, "end": 2.3 },
+    { "word": "commence.", "start": 2.3, "end": 4.2 }
+  ],
+  "x_groq": { "id": "req_test" }
+}

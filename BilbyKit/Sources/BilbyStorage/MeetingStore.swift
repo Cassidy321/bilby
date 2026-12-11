@@ -2,6 +2,16 @@ import BilbyCore
 import Foundation
 import os
 
+public struct EngineResponse: Hashable, Sendable {
+    public var offset: TimeInterval
+    public var body: Data
+
+    public init(offset: TimeInterval, body: Data) {
+        self.offset = offset
+        self.body = body
+    }
+}
+
 public enum MeetingStoreError: Error, Equatable {
     case notFound(UUID)
     case newerFormat(UUID)
@@ -12,6 +22,7 @@ public actor MeetingStore {
     public static let audioFile = "audio.m4a"
     public static let transcriptFile = "transcript.json"
     public static let rawTranscriptFile = "transcript.raw.json"
+    public static let rawFormatVersion = 1
     public static let defaultRoot = URL.applicationSupportDirectory.appending(
         path: "Bilby/Meetings", directoryHint: .isDirectory)
 
@@ -56,9 +67,42 @@ public actor MeetingStore {
         return folders.compactMap(read).sorted { $0.createdAt > $1.createdAt }
     }
 
-    public func saveTranscript(_ transcript: Transcript, raw: Data, for id: UUID) throws {
-        try write(raw, to: Self.rawTranscriptFile, for: id)
+    public func saveTranscript(_ transcript: Transcript, responses: [EngineResponse], for id: UUID) throws {
+        try write(Self.rawFile(responses), to: Self.rawTranscriptFile, for: id)
         try write(BilbyJSON.encoder().encode(transcript), to: Self.transcriptFile, for: id)
+    }
+
+    public func engineResponses(for id: UUID) throws -> [EngineResponse] {
+        let data = try Data(contentsOf: url(of: Self.rawTranscriptFile, for: id))
+        guard let file = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let entries = file["responses"] as? [[String: Any]]
+        else { return [] }
+        return try entries.map { entry in
+            let body = try JSONSerialization.data(
+                withJSONObject: entry["response"] ?? NSNull(), options: .fragmentsAllowed)
+            return EngineResponse(offset: entry["offset"] as? TimeInterval ?? 0, body: body)
+        }
+    }
+
+    static func rawFile(_ responses: [EngineResponse]) -> Data {
+        var data = Data("{\n  \"formatVersion\" : \(rawFormatVersion),\n  \"responses\" : [".utf8)
+        for (index, response) in responses.enumerated() {
+            data += Data("\(index == 0 ? "" : ",")\n    { \"offset\" : \(response.offset), \"response\" : ".utf8)
+            data += response.body
+            data += Data(" }".utf8)
+        }
+        data += Data("\n  ]\n}\n".utf8)
+        return data
+    }
+
+    @discardableResult
+    public func resetInterruptedTranscriptions() throws -> [UUID] {
+        var reset: [UUID] = []
+        for meeting in try meetings() where meeting.transcription.state == .running && !meeting.isReadOnly {
+            try update(meeting.id) { $0.transcription = TranscriptionStatus(state: .none) }
+            reset.append(meeting.id)
+        }
+        return reset
     }
 
     public func transcript(for id: UUID) throws -> Transcript? {
