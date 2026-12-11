@@ -116,6 +116,11 @@ public struct EngineSettings: Codable, Hashable, Sendable {
         }
     }
 
+    public mutating func update(_ engine: Engine) {
+        guard let index = engines.firstIndex(where: { $0.id == engine.id }) else { return }
+        engines[index] = engine
+    }
+
     public mutating func makeDefault(_ engine: Engine) {
         guard engines.contains(where: { $0.id == engine.id }) else { return }
         defaultEngineID = engine.id

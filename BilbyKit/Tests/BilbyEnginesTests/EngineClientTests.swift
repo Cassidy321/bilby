@@ -1,4 +1,5 @@
 import BilbyCore
+import BilbyTestSupport
 import Foundation
 import Testing
 

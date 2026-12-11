@@ -3,6 +3,7 @@ import SwiftUI
 struct EmptyColumn: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
+    var action: (title: LocalizedStringKey, perform: () -> Void)?
 
     var body: some View {
         VStack(spacing: Spacing.space1) {
@@ -13,9 +14,16 @@ struct EmptyColumn: View {
             Text(message, bundle: .module)
                 .font(.bilbyBody)
                 .foregroundStyle(Color(.text2))
+            if let action {
+                Button(action: action.perform) {
+                    Text(action.title, bundle: .module)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(.button))
+                .padding(.top, Spacing.space3)
+            }
         }
         .multilineTextAlignment(.center)
-        .accessibilityElement(children: .combine)
         .frame(maxWidth: 360)
         .padding(Spacing.space4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

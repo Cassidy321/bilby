@@ -4,12 +4,16 @@ import SwiftUI
 
 final class Updater: ObservableObject {
     @Published private(set) var canCheckForUpdates = false
+    @Published var automaticallyChecks: Bool {
+        didSet { controller.updater.automaticallyChecksForUpdates = automaticallyChecks }
+    }
     private let delegate = UpdaterDelegate()
     private let controller: SPUStandardUpdaterController
 
     init() {
         controller = SPUStandardUpdaterController(
             startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
+        automaticallyChecks = controller.updater.automaticallyChecksForUpdates
         controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheckForUpdates)
     }
 

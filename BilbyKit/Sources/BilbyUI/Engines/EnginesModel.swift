@@ -1,0 +1,209 @@
+import AVFoundation
+import BilbyCore
+import BilbyEngines
+import Foundation
+import Observation
+import os
+
+@MainActor
+@Observable
+public final class EnginesModel {
+    public private(set) var settings = EngineSettings()
+    public private(set) var isLoaded = false
+    private(set) var keyEndings: [UUID: String] = [:]
+    private(set) var tests: [UUID: EngineTestResult] = [:]
+    private(set) var testing: Set<UUID> = []
+    var failure: String?
+    let presets: [Preset]
+
+    private let registry: EngineRegistry
+    private let tester: EngineTester
+    private let defaults: UserDefaults
+    private let sample: URL
+    private var pending: Task<Void, Never>?
+    private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "engines")
+
+    private static let testsKey = "engineTests"
+
+    public init(
+        registry: EngineRegistry = EngineRegistry(),
+        tester: EngineTester = EngineTester(),
+        defaults: UserDefaults = .standard,
+        sample: URL = .temporaryDirectory.appending(path: "bilby-test-sample.m4a")
+    ) {
+        self.registry = registry
+        self.tester = tester
+        self.defaults = defaults
+        self.sample = sample
+        presets = (try? Preset.bundled()) ?? []
+    }
+
+    public var defaultEngine: Engine? { settings.defaultEngine }
+
+    public func load() async {
+        do {
+            settings = try await registry.settings()
+            var endings: [UUID: String] = [:]
+            for account in settings.accounts {
+                if let key = try await registry.key(for: account) {
+                    endings[account.id] = String(key.suffix(4))
+                }
+            }
+            keyEndings = endings
+            let known = Set(settings.engines.map(\.id))
+            tests = savedTests().filter { known.contains($0.key) }
+            try await registry.pruneOrphanKeys()
+        } catch {
+            report(error)
+        }
+        isLoaded = true
+    }
+
+    func account(for engine: Engine) -> Account? {
+        settings.account(for: engine)
+    }
+
+    func preset(for account: Account) -> Preset? {
+        Preset.matching(account, in: presets)
+    }
+
+    func sharing(_ engine: Engine) -> [Engine] {
+        settings.engines.filter { $0.accountID == engine.accountID && $0.id != engine.id }
+    }
+
+    func removalDeletesKey(_ engine: Engine) -> Bool {
+        sharing(engine).isEmpty && keyEndings[engine.accountID] != nil
+    }
+
+    func lacksTimes(_ engine: Engine) -> Bool {
+        if case .answered(timing: .none, _) = tests[engine.id]?.outcome { return true }
+        return false
+    }
+
+    @discardableResult
+    func add(_ engine: Engine, account: Account, key: String?) -> Engine {
+        let key = key?.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.add(engine, account: account)
+        if let key, !key.isEmpty {
+            keyEndings[account.id] = String(key.suffix(4))
+        }
+        persist { try await $0.add(engine, account: account, key: key) }
+        test(engine)
+        return engine
+    }
+
+    func update(_ engine: Engine) {
+        guard settings.engines.contains(where: { $0.id == engine.id }) else { return }
+        settings.update(engine)
+        persist { try await $0.update(engine) }
+    }
+
+    func makeDefault(_ engine: Engine) {
+        settings.makeDefault(engine)
+        persist { try await $0.makeDefault(engine) }
+    }
+
+    func remove(_ engine: Engine) {
+        if let orphan = settings.remove(engine) {
+            keyEndings.removeValue(forKey: orphan.id)
+        }
+        forget(engine.id)
+        persist { try await $0.remove(engine) }
+    }
+
+    func changeKey(_ key: String, testing engine: Engine) {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, let account = account(for: engine) else { return }
+        keyEndings[account.id] = String(key.suffix(4))
+        for other in sharing(engine) {
+            forget(other.id)
+        }
+        persist { registry in
+            try await registry.setKey(key, for: account)
+            return nil
+        }
+        test(engine)
+    }
+
+    func test(_ engine: Engine) {
+        guard !testing.contains(engine.id) else { return }
+        testing.insert(engine.id)
+        let saved = pending
+        Task {
+            await saved?.value
+            let result = await run(engine)
+            testing.remove(engine.id)
+            guard settings.engines.contains(where: { $0.id == engine.id }) else { return }
+            tests[engine.id] = result
+            saveTests()
+        }
+    }
+
+    private func run(_ engine: Engine) async -> EngineTestResult {
+        let host = account(for: engine)?.host ?? ""
+        do {
+            let endpoint = try await registry.endpoint(for: engine.id)
+            try await makeSample()
+            return try await tester.test(endpoint, sample: sample)
+        } catch {
+            logger.error("Engine test failed locally: \(error)")
+            return EngineTestResult(host: host, outcome: .failed(.local, status: nil))
+        }
+    }
+
+    private func makeSample() async throws {
+        guard !FileManager.default.fileExists(atPath: sample.path) else { return }
+        let text = String(localized: "Hello, this is a Bilby test.", bundle: .module)
+        let code = Bundle.module.preferredLocalizations.first ?? "en"
+        let language =
+            AVSpeechSynthesisVoice.speechVoices().first { $0.language.hasPrefix(code) }?.language ?? "en-US"
+        try await SpeechSample.write(text, language: language, to: sample)
+    }
+
+    private func persist(_ operation: @escaping @Sendable (EngineRegistry) async throws -> EngineSettings?) {
+        let previous = pending
+        let registry = registry
+        pending = Task {
+            await previous?.value
+            do {
+                _ = try await operation(registry)
+            } catch {
+                report(error)
+                await reload()
+            }
+        }
+    }
+
+    private func reload() async {
+        if let fresh = try? await registry.settings() {
+            settings = fresh
+        }
+    }
+
+    func waitForSaves() async {
+        await pending?.value
+    }
+
+    private func forget(_ id: UUID) {
+        tests.removeValue(forKey: id)
+        saveTests()
+    }
+
+    private func report(_ error: any Error) {
+        logger.error("Engine settings: \(error)")
+        failure = String(localized: "Bilby couldn't save your engines: \(error.localizedDescription)", bundle: .module)
+    }
+
+    private func savedTests() -> [UUID: EngineTestResult] {
+        guard let data = defaults.data(forKey: Self.testsKey),
+            let saved = try? JSONDecoder().decode([UUID: EngineTestResult].self, from: data)
+        else { return [:] }
+        return saved
+    }
+
+    private func saveTests() {
+        if let data = try? JSONEncoder().encode(tests) {
+            defaults.set(data, forKey: Self.testsKey)
+        }
+    }
+}

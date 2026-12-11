@@ -6,7 +6,8 @@ import Testing
 struct StringTests {
     @Test(arguments: [
         ("Meetings", "Réunions"),
-        ("No engine", "Aucun moteur"),
+        ("No transcription engine", "Aucun moteur de transcription"),
+        ("Tested %@", "Testé %@"),
         ("medium level", "niveau moyen"),
         ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l'appel\u{00A0}: %2$@"),
     ])

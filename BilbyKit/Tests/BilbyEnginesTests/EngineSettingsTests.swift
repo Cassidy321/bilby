@@ -93,6 +93,18 @@ struct EngineSettingsTests {
         #expect(presets[2].needsKey == false)
     }
 
+    @Test func presetsNameTheirModelsAndRecogniseTheirAccounts() throws {
+        let presets = try Preset.bundled()
+        let groq = try #require(presets.first { $0.id == "groq" })
+
+        #expect(groq.makeEngine(account: groq.makeAccount()).name == "Groq turbo")
+        #expect(groq.name(for: "some-new-model") == "some-new-model")
+        #expect(Preset.matching(groq.makeAccount(), in: presets)?.id == "groq")
+        let lan = Account(
+            name: "Serveur maison", baseURL: URL(string: "http://192.168.1.40:8000/v1") ?? URL(filePath: "/"))
+        #expect(Preset.matching(lan, in: presets) == nil)
+    }
+
     @Test func memoryKeyStoreKeepsOneKeyPerAccount() throws {
         let keys = MemoryKeyStore()
         try keys.setKey("first", for: mistral.id)
