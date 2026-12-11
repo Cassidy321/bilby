@@ -6,7 +6,7 @@ import os
 
 @testable import BilbyStorage
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(1)))
 struct AudioTranscoderTests {
     private func source() throws -> URL {
         let url = TestAudio.temporaryURL("source.wav")
