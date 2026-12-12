@@ -42,6 +42,18 @@ struct EnginesModelTests {
         await model.waitForSaves()
     }
 
+    private func wait(for condition: () -> Bool) async throws {
+        let deadline = Date.now.addingTimeInterval(10)
+        while !condition(), Date.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(condition())
+    }
+
+    private func leaveTheServerSilent() {
+        StubProtocol.register(host: host) { _ in nil }
+    }
+
     @Test func anAddedEngineBecomesTheDefaultAndIsTestedAndRemembered() async throws {
         let model = makeModel()
         await model.load()
@@ -146,6 +158,111 @@ struct EnginesModelTests {
         let sent = StubProtocol.requests(for: host).map { $0.value(forHTTPHeaderField: "Authorization") }
         #expect(sent.contains("Bearer sk-new"))
         #expect(model.tests[engine.id]?.outcome == .failed(.unauthorized, status: 401))
+    }
+
+    @Test func aCancelledTestStopsItsRequestAndKeepsTheLastResult() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        try await settle(model)
+        let last = try #require(model.tests[engine.id])
+        let stops = StubProtocol.stops(for: host)
+        leaveTheServerSilent()
+        model.test(engine)
+        try await wait { StubProtocol.requests(for: host).count == 2 }
+
+        model.cancelTest(engine)
+
+        #expect(model.testing.isEmpty)
+        #expect(model.tests[engine.id] == last)
+        try await wait { StubProtocol.stops(for: host) == stops + 1 }
+        #expect(model.tests[engine.id] == last)
+    }
+
+    @Test func aFirstTestCancelledBeforeItsRequestSendsNothing() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+
+        model.cancelTest(engine)
+
+        #expect(model.status(of: engine) == .untested)
+        await model.waitForSaves()
+        #expect(try keys.key(for: account.id) == "k")
+        model.test(engine)
+        try await settle(model)
+        #expect(StubProtocol.requests(for: host).count == 1)
+    }
+
+    @Test func aTestStartedAfterACancelledOneGetsItsOwnResult() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        leaveTheServerSilent()
+        let engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        try await wait { StubProtocol.requests(for: host).count == 1 }
+        model.cancelTest(engine)
+        StubProtocol.register(host: host) { _ in (503, [:], Data()) }
+
+        model.test(engine)
+        try await settle(model)
+
+        #expect(model.tests[engine.id]?.outcome == .failed(.server, status: 503))
+    }
+
+    @Test(arguments: OutdatedBy.allCases)
+    func anOutdatedTestStopsItsRequest(reason: OutdatedBy) async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        leaveTheServerSilent()
+        var engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        try await wait { StubProtocol.requests(for: host).count == 1 }
+
+        switch reason {
+        case .anotherTest: model.test(engine)
+        case .anotherModel:
+            engine.model = "another-model"
+            model.update(engine)
+        case .removal: model.remove(engine)
+        }
+
+        try await wait { StubProtocol.stops(for: host) == 1 }
+        model.cancelTest(engine)
+    }
+
+    @Test func cancellingTheTestOfANewKeyDoesNotShowTheResultOfTheOldOne() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        try await settle(model)
+        leaveTheServerSilent()
+
+        model.changeKey("another-key", testing: engine)
+        model.cancelTest(engine)
+
+        #expect(model.status(of: engine) == .untested)
+    }
+
+    @Test func voiceOverHearsACancelledTestAsCancelled() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        var before = model.testActivity
+        try await settle(model)
+        #expect(model.announcements(since: before) == ["Mini, \(localized("Ready"))"])
+
+        before = model.testActivity
+        model.test(engine)
+        #expect(model.announcements(since: before) == [localized("Testing \("Mini")")])
+
+        before = model.testActivity
+        model.cancelTest(engine)
+        #expect(model.announcements(since: before) == [localized("Test of \("Mini") cancelled")])
     }
 
     @Test func aKeyThatCouldNotBeSavedIsNotShown() async throws {
@@ -375,6 +492,12 @@ struct EnginesModelTests {
         #expect(model.failure != nil)
         #expect(model.settings.engines.map(\.name) == ["Mini"])
     }
+}
+
+enum OutdatedBy: CaseIterable {
+    case anotherTest
+    case anotherModel
+    case removal
 }
 
 private struct LockedKeyStore: KeyStore {

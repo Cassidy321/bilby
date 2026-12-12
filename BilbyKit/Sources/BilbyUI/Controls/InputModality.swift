@@ -40,6 +40,13 @@ final class InputModality {
     }
 }
 
+extension NSEvent? {
+    var isSecondClick: Bool {
+        guard let self, self.type == .leftMouseUp, self.clickCount > 1 else { return false }
+        return ProcessInfo.processInfo.systemUptime - self.timestamp < NSEvent.doubleClickInterval
+    }
+}
+
 extension View {
     func focusRing(_ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2) -> some View {
         modifier(FocusRing(isFocused: isFocused, radius: radius, offset: offset))

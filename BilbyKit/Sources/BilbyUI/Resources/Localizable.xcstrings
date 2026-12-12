@@ -1251,6 +1251,16 @@
         }
       }
     },
+    "Test of %@ cancelled" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test de %@ annulé"
+          }
+        }
+      }
+    },
     "Tested %@" : {
       "localizations" : {
         "fr" : {

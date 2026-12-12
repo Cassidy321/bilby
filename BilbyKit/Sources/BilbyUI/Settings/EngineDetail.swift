@@ -1,3 +1,4 @@
+import AppKit
 import BilbyEngines
 import SwiftUI
 
@@ -228,14 +229,8 @@ private struct EngineHeader: View {
                 .buttonStyle(.bilby)
                 .disabled(engines.settings.isReadOnly)
             }
-            Button {
-                engines.test(engine)
-            } label: {
-                Text("Test", bundle: .module)
-            }
-            .buttonStyle(.bilby)
-            .focused($testIsFocused)
-            .disabled(engines.status(of: engine).isTesting)
+            TestButton(engines: engines, engine: engine)
+                .focused($testIsFocused)
         }
     }
 
@@ -245,6 +240,32 @@ private struct EngineHeader: View {
                 account: account, keyEnding: engines.keyEndings[account.id],
                 needsKey: engines.preset(for: account)?.needsKey ?? false)
         }
+    }
+}
+
+private struct TestButton: View {
+    let engines: EnginesModel
+    let engine: Engine
+
+    var body: some View {
+        let isTesting = engines.status(of: engine).isTesting
+        Button {
+            guard !NSApp.currentEvent.isSecondClick else { return }
+            if isTesting {
+                engines.cancelTest(engine)
+            } else {
+                engines.test(engine)
+            }
+        } label: {
+            ZStack {
+                Text("Test", bundle: .module)
+                    .opacity(isTesting ? 0 : 1)
+                Text("Cancel", bundle: .module)
+                    .opacity(isTesting ? 1 : 0)
+            }
+        }
+        .buttonStyle(.bilby)
+        .accessibilityLabel(Text(isTesting ? "Cancel" : "Test", bundle: .module))
     }
 }
 
