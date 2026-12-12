@@ -11,6 +11,7 @@ struct StringTests {
         ("No timing", "Sans minutage"),
         ("Ready · timing per passage · separate voices", "Prêt · minutage par passage · voix séparées"),
         ("Tested %@", "Testé %@"),
+        ("Test of %@ cancelled", "Test de %@ annulé"),
         ("medium level", "niveau moyen"),
         ("silent", "silence"),
         ("source missing", "source absente"),

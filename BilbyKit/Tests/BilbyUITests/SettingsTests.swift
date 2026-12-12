@@ -173,3 +173,23 @@ struct InputModalityTests {
         #expect(navigates("\t", whileTyping: true))
     }
 }
+
+struct SecondClickTests {
+    private func click(_ type: NSEvent.EventType = .leftMouseUp, count: Int, secondsAgo: TimeInterval = 0) -> NSEvent? {
+        NSEvent.mouseEvent(
+            with: type, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime - secondsAgo, windowNumber: 0, context: nil,
+            eventNumber: 0, clickCount: count, pressure: 1)
+    }
+
+    @Test func onlyTheSecondClickOfADoubleClickIsIgnored() {
+        #expect(click(count: 2).isSecondClick)
+        #expect(!click(count: 1).isSecondClick)
+        let nothing: NSEvent? = nil
+        #expect(!nothing.isSecondClick)
+    }
+
+    @Test func anOldDoubleClickDoesNotBlockAPressFromVoiceOver() {
+        #expect(!click(count: 2, secondsAgo: 60).isSecondClick)
+    }
+}

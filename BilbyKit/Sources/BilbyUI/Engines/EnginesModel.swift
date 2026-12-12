@@ -12,7 +12,7 @@ public final class EnginesModel {
     public private(set) var isLoaded = false
     private(set) var keyEndings: [UUID: String] = [:]
     private(set) var tests: [UUID: EngineTestResult] = [:]
-    private var runs: [UUID: UUID] = [:]
+    private var runs: [UUID: Task<Void, Never>] = [:]
     var selectedID: UUID?
     var failure: String?
     let presets: [Preset]
@@ -153,7 +153,7 @@ public final class EnginesModel {
         if wasSelected {
             selectedID = engines.isEmpty ? nil : engines[min(index, engines.count - 1)].id
         }
-        runs.removeValue(forKey: engine.id)
+        cancelTest(engine)
         persist({ try await $0.remove(engine) }, then: { [weak self] in self?.forget(engine.id) })
     }
 
@@ -161,8 +161,8 @@ public final class EnginesModel {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, let account = account(for: engine) else { return }
         keyEndings[account.id] = String(key.suffix(4))
-        for other in sharing(engine) {
-            forget(other.id)
+        for user in settings.engines(using: account) {
+            forget(user.id)
         }
         persist { registry in
             try await registry.setKey(key, for: account)
@@ -172,13 +172,12 @@ public final class EnginesModel {
     }
 
     func test(_ engine: Engine) {
-        let run = UUID()
-        runs[engine.id] = run
+        cancelTest(engine)
         let saved = pending
-        Task {
+        runs[engine.id] = Task {
             await saved?.value
             let result = await perform(engine)
-            guard runs[engine.id] == run else { return }
+            guard !Task.isCancelled else { return }
             runs.removeValue(forKey: engine.id)
             guard settings.engines.contains(where: { $0.id == engine.id }) else { return }
             tests[engine.id] = result
@@ -191,14 +190,21 @@ public final class EnginesModel {
         }
     }
 
+    func cancelTest(_ engine: Engine) {
+        runs.removeValue(forKey: engine.id)?.cancel()
+    }
+
     private func perform(_ engine: Engine) async -> EngineTestResult {
         let host = account(for: engine)?.host ?? ""
         do {
             let endpoint = try await registry.endpoint(for: engine.id)
             try await makeSample()
+            try Task.checkCancellation()
             return try await tester.test(endpoint, sample: sample)
         } catch {
-            logger.error("Engine test failed locally: \(error)")
+            if !Task.isCancelled {
+                logger.error("Engine test failed locally: \(error)")
+            }
             return EngineTestResult(host: host, outcome: .failed(.local, status: nil))
         }
     }
@@ -264,7 +270,7 @@ public final class EnginesModel {
 
     private func forget(_ id: UUID) {
         tests.removeValue(forKey: id)
-        runs.removeValue(forKey: id)
+        runs.removeValue(forKey: id)?.cancel()
         saveTests()
     }
 

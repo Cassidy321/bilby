@@ -2,10 +2,11 @@ import Foundation
 import os
 
 public final class StubProtocol: URLProtocol {
-    public typealias Handler = @Sendable (URLRequest) -> (status: Int, headers: [String: String], body: Data)
+    public typealias Handler = @Sendable (URLRequest) -> (status: Int, headers: [String: String], body: Data)?
 
     private static let handlers = OSAllocatedUnfairLock(initialState: [String: Handler]())
     private static let seen = OSAllocatedUnfairLock(initialState: [String: [URLRequest]]())
+    private static let stopped = OSAllocatedUnfairLock(initialState: [String: Int]())
 
     public static func register(host: String, _ handler: @escaping Handler) {
         handlers.withLock { $0[host] = handler }
@@ -13,6 +14,10 @@ public final class StubProtocol: URLProtocol {
 
     public static func requests(for host: String) -> [URLRequest] {
         seen.withLock { $0[host] ?? [] }
+    }
+
+    public static func stops(for host: String) -> Int {
+        stopped.withLock { $0[host] ?? 0 }
     }
 
     public static func session() -> URLSession {
@@ -32,7 +37,7 @@ public final class StubProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
             return
         }
-        let result = handler(request)
+        guard let result = handler(request) else { return }
         let response = HTTPURLResponse(
             url: url, statusCode: result.status, httpVersion: "HTTP/1.1", headerFields: result.headers)
         if let response, (300..<400).contains(result.status), let location = result.headers["Location"],
@@ -53,5 +58,8 @@ public final class StubProtocol: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    override public func stopLoading() {}
+    override public func stopLoading() {
+        let host = request.url?.host() ?? ""
+        Self.stopped.withLock { $0[host, default: 0] += 1 }
+    }
 }
