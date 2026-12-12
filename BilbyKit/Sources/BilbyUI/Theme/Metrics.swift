@@ -10,7 +10,46 @@ enum Spacing {
 }
 
 enum Radius {
-    static let control: CGFloat = 6
+    static let option: CGFloat = 6
+    static let control: CGFloat = 7
     static let row: CGFloat = 8
-    static let panel: CGFloat = 10
+    static let menu: CGFloat = 10
+    static let panel: CGFloat = 12
+}
+
+enum ControlHeight {
+    static let small: CGFloat = 22
+    static let regular: CGFloat = 26
+    static let row: CGFloat = 30
+    static let engineButton: CGFloat = 34
+}
+
+enum IconSize {
+    static let chevron: CGFloat = 10
+    static let checkmark: CGFloat = 11
+    static let small: CGFloat = 12
+    static let regular: CGFloat = 13
+    static let slot: CGFloat = 16
+}
+
+enum FieldWidth {
+    static let regular: CGFloat = 280
+    static let narrow: CGFloat = 160
+    static let parameterName: CGFloat = 178
+    static let parameterValue: CGFloat = 116
+}
+
+enum FormLabelWidth {
+    static let settings: CGFloat = 84
+    static let sheet: CGFloat = 90
+}
+
+enum PanelSize {
+    static let settings = CGSize(width: 900, height: 540)
+    static let settingsTabs: CGFloat = 196
+    static let engineList: CGFloat = 206
+    static let generalForm: CGFloat = 520
+    static let addSheet: CGFloat = 470
+    static let keySheet: CGFloat = 400
+    static let confirmation: CGFloat = 300
 }

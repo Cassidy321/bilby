@@ -25,23 +25,16 @@ enum EngineStatus: Equatable {
         }
     }
 
-    var symbol: String? {
+    var badge: StatusBadge? {
         switch self {
-        case .untested, .testing: nil
-        case .ok: "checkmark.circle.fill"
-        case .warning: "exclamationmark.triangle.fill"
-        case .failure: "exclamationmark.circle.fill"
+        case .untested, .ok: nil
+        case .testing: .testing
+        case .warning: .warning
+        case .failure: .failure
         }
     }
 
-    var tint: Color {
-        switch self {
-        case .untested, .testing: Color(.text3)
-        case .ok: Color(.statusOk)
-        case .warning: Color(.saffron)
-        case .failure: Color(.dangerInk)
-        }
-    }
+    var isTesting: Bool { badge == .testing }
 
     var date: Date? {
         switch self {
@@ -61,26 +54,23 @@ enum EngineStatus: Equatable {
         }
     }
 
-    var summary: Text {
+    var summary: String {
         switch self {
-        case .untested: Text("Not tested yet", bundle: .module)
-        case .testing: Text("Testing…", bundle: .module)
-        case .ok: Text("Responds", bundle: .module)
-        case .warning, .failure: shortText ?? Text(verbatim: "")
+        case .untested: localized("Not tested yet")
+        case .testing: localized("Testing…")
+        case .ok: localized("Ready")
+        case .warning: localized("Ready, no timing")
+        case .failure: problem ?? ""
         }
     }
 
-    var shortText: Text? {
+    var problem: String? {
         switch self {
-        case .testing: Text("Testing…", bundle: .module)
-        case .warning: Text("No times", bundle: .module)
-        case .failure(let result):
-            if case .failed(let failure, let status) = result.outcome {
-                Self.short(failure, status: status)
-            } else {
-                nil
-            }
         case .untested, .ok: nil
+        case .testing: localized("Testing…")
+        case .warning: localized("No timing")
+        case .failure(let result):
+            if case .failed(let failure, _) = result.outcome { Self.short(failure) } else { nil }
         }
     }
 
@@ -88,47 +78,48 @@ enum EngineStatus: Equatable {
         let host = result.host
         switch result.outcome {
         case .answered(timing: .none, _):
-            return Text("Responds, but without times: the transcript won't follow the audio", bundle: .module)
+            return Text("Ready, but without timing: the transcript won’t follow the audio", bundle: .module)
         case .answered(let timing, let speakers):
             switch (timing, speakers) {
             case (.word, true):
-                return Text("Responds · times per passage and per word · separate voices", bundle: .module)
+                return Text("Ready · timing per passage and per word · separate voices", bundle: .module)
             case (.word, false):
-                return Text("Responds · times per passage and per word · doesn't separate voices", bundle: .module)
+                return Text("Ready · timing per passage and per word · doesn’t separate voices", bundle: .module)
             case (_, true):
-                return Text("Responds · times per passage · separate voices", bundle: .module)
+                return Text("Ready · timing per passage · separate voices", bundle: .module)
             case (_, false):
-                return Text("Responds · times per passage · doesn't separate voices", bundle: .module)
+                return Text("Ready · timing per passage · doesn’t separate voices", bundle: .module)
             }
         case .failed(let failure, let status):
             let code = status.map { " (\($0))" } ?? ""
             switch failure {
-            case .unauthorized: return Text("Key refused by \(host)\(code)", bundle: .module)
-            case .offline: return Text("\(host) isn't responding", bundle: .module)
+            case .unauthorized:
+                guard let status else { return Text("Key refused by \(host)", bundle: .module) }
+                return Text("Key refused by \(host) (error \(String(status)))", bundle: .module)
+            case .offline: return Text("\(host) isn’t responding", bundle: .module)
             case .server: return Text("Server error at \(host)\(code)", bundle: .module)
             case .rateLimited: return Text("Too many requests to \(host)\(code), try again shortly", bundle: .module)
             case .tooLarge: return Text("\(host) refuses the upload size\(code)", bundle: .module)
             case .rejected:
                 return status == nil
-                    ? Text("Bilby refused the connection to \(host): it isn't secure", bundle: .module)
+                    ? Text("Bilby refused the connection to \(host): it isn’t secure", bundle: .module)
                     : Text("\(host) refused the request\(code)", bundle: .module)
             case .unreadable: return Text("\(host) answered in an unknown format", bundle: .module)
-            case .local: return Text("Bilby couldn't prepare the test", bundle: .module)
+            case .local: return Text("Bilby couldn’t prepare the test", bundle: .module)
             }
         }
     }
 
-    private static func short(_ failure: TranscriptionFailure, status: Int?) -> Text {
-        let code = status.map { " (\($0))" } ?? ""
-        return switch failure {
-        case .unauthorized: Text("Key refused\(code)", bundle: .module)
-        case .offline: Text("Not responding", bundle: .module)
-        case .server: Text("Server error\(code)", bundle: .module)
-        case .rateLimited: Text("Too many requests\(code)", bundle: .module)
-        case .tooLarge: Text("Upload too large\(code)", bundle: .module)
-        case .rejected: Text("Request refused\(code)", bundle: .module)
-        case .unreadable: Text("Unknown answer", bundle: .module)
-        case .local: Text("Test failed", bundle: .module)
+    private static func short(_ failure: TranscriptionFailure) -> String {
+        switch failure {
+        case .unauthorized: localized("Key refused")
+        case .offline: localized("Not responding")
+        case .server: localized("Server error")
+        case .rateLimited: localized("Too many requests")
+        case .tooLarge: localized("Upload too large")
+        case .rejected: localized("Request refused")
+        case .unreadable: localized("Unknown answer")
+        case .local: localized("Test failed")
         }
     }
 }
@@ -140,25 +131,32 @@ extension EnginesModel {
     }
 }
 
-struct StatusSymbol: View {
-    let status: EngineStatus
-    var plain = false
+enum StatusBadge {
+    case testing
+    case warning
+    case failure
+}
+
+struct StatusIcon: View {
+    let badge: StatusBadge
 
     var body: some View {
-        if let symbol = status.symbol {
-            if plain {
-                Image(systemName: symbol)
-                    .foregroundStyle(.primary)
-                    .accessibilityHidden(true)
-            } else if case .warning = status {
-                Image(systemName: symbol)
-                    .symbolRenderingMode(.multicolor)
-                    .accessibilityHidden(true)
-            } else {
-                Image(systemName: symbol)
-                    .foregroundStyle(status.tint)
-                    .accessibilityHidden(true)
+        Group {
+            switch badge {
+            case .testing:
+                Spinner()
+            case .warning:
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .icon(IconSize.small)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color(.onAccent), Color(.warnInk))
+            case .failure:
+                Image(systemName: "exclamationmark.circle.fill")
+                    .icon(IconSize.small)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color(.onStop), Color(.dangerInk))
             }
         }
+        .accessibilityHidden(true)
     }
 }

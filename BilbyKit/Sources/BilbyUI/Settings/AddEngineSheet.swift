@@ -17,24 +17,26 @@ struct AddEngineSheet: View {
             }
         }
 
-        var title: LocalizedStringKey {
+        var title: String {
             switch self {
-            case .mistral: "Mistral"
-            case .groq: "Groq"
-            case .network: "Server on your network"
-            case .other: "Other"
+            case .mistral: localized("Mistral")
+            case .groq: localized("Groq")
+            case .network: localized("Server on your network")
+            case .other: localized("Other service")
             }
         }
+
+        var asksForAddress: Bool { self == .network || self == .other }
     }
 
     private enum Field: Hashable {
         case address
         case key
+        case model
     }
 
     let engines: EnginesModel
-    let added: (Engine) -> Void
-    @Environment(\.dismiss) private var dismiss
+    let navigation: AppNavigation
     @State private var service = Service.mistral
     @State private var address = ""
     @State private var accountID: UUID?
@@ -43,6 +45,7 @@ struct AddEngineSheet: View {
     @State private var name = ""
     @State private var nameEdited = false
     @FocusState private var focus: Field?
+    @Environment(\.openURL) private var openURL
 
     private var preset: Preset? {
         service.presetID.flatMap { id in engines.presets.first { $0.id == id } }
@@ -92,167 +95,132 @@ struct AddEngineSheet: View {
             && !keyWouldLeakInClear
     }
 
+    private var usualName: String { preset?.name(for: model) ?? model }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.space4) {
-            Text("Add an engine", bundle: .module)
-                .font(.bilbySection)
-                .accessibilityAddTraits(.isHeader)
-            Form {
-                LabeledContent {
-                    Picker(selection: $service) {
-                        ForEach(Service.allCases, id: \.self) { service in
-                            Text(service.title, bundle: .module).tag(service)
-                        }
-                    } label: {
-                        Text("Service", bundle: .module)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                } label: {
-                    FieldLabel("Service:")
+        VStack(alignment: .leading, spacing: 0) {
+            SheetTitle(text: Text("Add an engine", bundle: .module))
+                .padding(.bottom, 14)
+            VStack(alignment: .leading, spacing: 10) {
+                FormRow(label: "Service:") {
+                    SelectField(
+                        label: localized("Service"),
+                        options: Service.allCases.map { SelectOption(value: $0, title: $0.title) },
+                        selection: Binding {
+                            service
+                        } set: {
+                            choose($0)
+                        })
                 }
-                if service == .network || service == .other {
-                    LabeledContent {
-                        VStack(alignment: .leading, spacing: 2) {
-                            TextField(text: $address, prompt: addressPrompt) { Text("Address", bundle: .module) }
-                                .labelsHidden()
-                                .frame(width: FieldWidth.regular)
-                                .focused($focus, equals: .address)
-                            if !address.isEmpty, baseURL == nil {
-                                Caption("Enter the full address, starting with https:// or http://.")
-                            }
-                        }
-                    } label: {
-                        FieldLabel("Address:")
-                    }
+                if service.asksForAddress {
+                    FormRow(label: "Address:") { addressField }
                 }
-                if !existingAccounts.isEmpty {
-                    LabeledContent {
-                        Picker(selection: $accountID) {
-                            ForEach(existingAccounts) { account in
-                                Text(accountTitle(account)).tag(Optional(account.id))
-                            }
-                            Text("New account · \(baseURL?.host() ?? "")", bundle: .module).tag(UUID?.none)
-                        } label: {
-                            Text("Account", bundle: .module)
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                    } label: {
-                        FieldLabel("Account:")
-                    }
+                if let baseURL, !existingAccounts.isEmpty {
+                    FormRow(label: "Account:") { accountField(baseURL) }
                 }
                 if asksForKey {
-                    LabeledContent {
-                        VStack(alignment: .leading, spacing: 2) {
-                            SecureField(text: $key) { Text("API key", bundle: .module) }
-                                .labelsHidden()
-                                .frame(width: FieldWidth.regular)
-                                .focused($focus, equals: .key)
-                            keyCaption
-                        }
-                    } label: {
-                        FieldLabel("API key:")
-                    }
+                    FormRow(label: "API key:") { keyField }
                 }
-                LabeledContent {
-                    ModelField(model: $model, suggestions: preset?.models ?? [], prompt: "whisper-large-v3")
-                } label: {
-                    FieldLabel("Model:")
+                FormRow(label: "Model:") {
+                    SuggestionField(
+                        label: localized("Model"), listLabel: localized("Models of this service"), text: $model,
+                        suggestions: preset?.models ?? [], prompt: "whisper-large-v3"
+                    )
+                    .focused($focus, equals: .model)
                 }
-                LabeledContent {
-                    TextField(text: $name) { Text("Name", bundle: .module) }
-                        .labelsHidden()
-                        .frame(width: FieldWidth.regular)
-                } label: {
-                    FieldLabel("Name:")
+                FormRow(label: "Name:") {
+                    InputField(label: localized("Name"), text: $name)
                 }
             }
-            .formStyle(.columns)
-            HStack {
-                Spacer()
-                Button(role: .cancel) {
-                    dismiss()
-                } label: {
-                    Text("Cancel", bundle: .module)
-                }
-                .keyboardShortcut(.cancelAction)
-                Button {
-                    add()
-                } label: {
-                    Text("Add and Test", bundle: .module)
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!isValid)
-            }
+            SheetActions(
+                confirmTitle: "Add and Test", isEnabled: isValid, cancel: navigation.cancelDialog, confirm: add
+            )
+            .padding(.top, 18)
         }
-        .padding(Spacing.space5)
-        .frame(width: 460)
+        .padding(.horizontal, 22)
+        .padding(.top, 20)
+        .padding(.bottom, 18)
+        .frame(width: PanelSize.addSheet)
         .onAppear { choose(service) }
-        .onChange(of: service) { _, service in choose(service) }
         .onChange(of: address) { accountID = existingAccounts.first?.id }
-        .onChange(of: accountID) {
-            if asksForKey, focus != .address { focusSoon(.key) }
+        .onChange(of: model) {
+            if !nameEdited { name = usualName }
         }
-        .onChange(of: model) { _, model in
-            if !nameEdited { name = preset?.name(for: model) ?? model }
-        }
-        .onChange(of: name) { _, name in
-            if name != (preset?.name(for: model) ?? model) { nameEdited = true }
+        .onChange(of: name) {
+            if name != usualName { nameEdited = true }
         }
     }
 
-    private var addressPrompt: Text {
-        service == .network
-            ? Text(verbatim: "http://192.168.1.40:8000/v1") : Text(verbatim: "https://api.example.com/v1")
+    private var addressField: some View {
+        let isInvalid = !address.isEmpty && baseURL == nil
+        return InputField(
+            label: localized("Address"), text: $address,
+            prompt: service == .network ? "http://192.168.1.40:8000/v1" : "https://api.example.com/v1",
+            problem: isInvalid ? localized("Enter the full address, starting with https:// or http://.") : nil
+        )
+        .focused($focus, equals: .address)
+    }
+
+    private func accountField(_ baseURL: URL) -> some View {
+        let accounts = existingAccounts.map { account in
+            let key = engines.keyEndings[account.id].map(MaskedKey.init)
+            return SelectOption(
+                value: Optional(account.id),
+                title: key.map { "\(account.name) (\($0.shown))" } ?? account.name,
+                spokenTitle: key.map { "\(account.name), \($0.spoken)" })
+        }
+        let newAccount = SelectOption(
+            value: UUID?.none, title: localized("New account · \(baseURL.host() ?? "")"), startsSection: true)
+        return SelectField(
+            label: localized("Account"), options: accounts + [newAccount],
+            selection: Binding {
+                accountID
+            } set: { id in
+                accountID = id
+                if asksForKey { focusSoon(.key) }
+            })
     }
 
     @ViewBuilder
-    private var keyCaption: some View {
-        if keyWouldLeakInClear {
-            Caption("A key is only sent over HTTPS or to this Mac.")
-        } else if let page = preset?.keyPage {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.space1) {
-                    keyStorage(page)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    keyStorage(page)
-                }
+    private var keyField: some View {
+        InputField(
+            label: localized("API key"), text: $key, isSecret: true,
+            problem: keyWouldLeakInClear ? localized("A key is only sent over HTTPS or to this Mac.") : nil
+        )
+        .focused($focus, equals: .key)
+        if !keyWouldLeakInClear {
+            Caption(
+                service == .other
+                    ? "Stored in your Mac’s Keychain. Leave empty if the service doesn’t ask for one."
+                    : "Stored in your Mac’s Keychain.")
+        }
+        if let page = preset?.keyPage {
+            Button {
+                openURL(page)
+            } label: {
+                Text("Where to find my \(preset?.name ?? "") key ↗", bundle: .module)
             }
-        } else if service == .other {
-            Caption("Stored in your Mac's Keychain. Leave empty if the service doesn't ask for one.")
-        } else {
-            Caption("Stored in your Mac's Keychain.")
+            .buttonStyle(.bilbyLink)
+            .accessibilityLabel(Text("Where to find my \(preset?.name ?? "") key", bundle: .module))
+            .accessibilityRemoveTraits(.isButton)
+            .accessibilityAddTraits(.isLink)
         }
-    }
-
-    @ViewBuilder
-    private func keyStorage(_ page: URL) -> some View {
-        Text("Stored in your Mac's Keychain.", bundle: .module)
-            .font(.bilbySmall)
-            .foregroundStyle(Color(.text2))
-            .fixedSize()
-        Link(destination: page) {
-            Text("Where to find my \(preset?.name ?? "") key ↗", bundle: .module)
-                .font(.bilbySmall)
-        }
-        .fixedSize()
-    }
-
-    private func accountTitle(_ account: Account) -> String {
-        guard let ending = engines.keyEndings[account.id] else { return account.name }
-        return "\(account.name) (•••• \(ending))"
     }
 
     private func choose(_ service: Service) {
+        self.service = service
         address = service == .network ? (preset?.baseURL.absoluteString ?? "") : ""
         accountID = existingAccounts.first?.id
         key = ""
         nameEdited = false
-        model = preset?.models.first ?? ""
-        name = preset?.name(for: model) ?? model
-        focusSoon(service == .network || service == .other ? .address : asksForKey ? .key : nil)
+        model = unusedModel ?? preset?.models.first ?? ""
+        name = usualName
+        focusSoon(service.asksForAddress ? .address : asksForKey ? .key : .model)
+    }
+
+    private var unusedModel: String? {
+        let used = engines.settings.engines.filter { $0.accountID == accountID }.map(\.model)
+        return preset?.models.first { !used.contains($0) }
     }
 
     private func focusSoon(_ field: Field?) {
@@ -275,7 +243,7 @@ struct AddEngineSheet: View {
             model: model.trimmingCharacters(in: .whitespaces),
             parameters: parametersPreset?.parameters ?? [],
             uploadLimit: preset?.uploadLimit)
-        added(engines.add(engine, account: account, key: asksForKey ? trimmedKey : nil))
-        dismiss()
+        engines.add(engine, account: account, key: asksForKey ? trimmedKey : nil)
+        navigation.finishDialog()
     }
 }

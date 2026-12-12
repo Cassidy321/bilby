@@ -6,26 +6,25 @@ struct EmptyColumn: View {
     var action: (title: LocalizedStringKey, perform: () -> Void)?
 
     var body: some View {
-        VStack(spacing: Spacing.space1) {
+        VStack(spacing: 6) {
             Text(title, bundle: .module)
-                .font(.bilbyRowTitle)
+                .textStyle(.column)
                 .foregroundStyle(Color(.text))
                 .accessibilityAddTraits(.isHeader)
             Text(message, bundle: .module)
-                .font(.bilbyBody)
+                .textStyle(.body)
                 .foregroundStyle(Color(.text2))
             if let action {
                 Button(action: action.perform) {
                     Text(action.title, bundle: .module)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bilby(.primary))
                 .padding(.top, Spacing.space3)
             }
         }
         .multilineTextAlignment(.center)
-        .frame(maxWidth: 360)
-        .padding(Spacing.space4)
+        .frame(maxWidth: 312)
+        .padding(Spacing.space5)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.bg))
     }
 }

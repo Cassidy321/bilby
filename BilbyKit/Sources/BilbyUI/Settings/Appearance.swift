@@ -18,19 +18,19 @@ enum Appearance: String, CaseIterable, Identifiable {
         }
     }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .automatic: "Automatic"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .automatic: localized("Automatic")
+        case .light: localized("Light")
+        case .dark: localized("Dark")
         }
     }
 
     var caption: LocalizedStringKey {
         switch self {
-        case .automatic: "Follows your Mac's appearance: Light or Dark."
-        case .light: "Bilby stays light, whatever your Mac's setting."
-        case .dark: "Bilby stays dark, whatever your Mac's setting."
+        case .automatic: "Follows your Mac’s appearance: Light or Dark."
+        case .light: "Bilby stays light, whatever your Mac’s setting."
+        case .dark: "Bilby stays dark, whatever your Mac’s setting."
         }
     }
 }

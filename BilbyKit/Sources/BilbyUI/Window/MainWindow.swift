@@ -15,43 +15,50 @@ public struct MainWindow: View {
         self.automaticUpdates = automaticUpdates
     }
 
+    private var lacksEngine: Bool { engines.isLoaded && engines.settings.engines.isEmpty }
+
     public var body: some View {
         NavigationSplitView {
             Sidebar(selection: $section, engines: engines, navigation: navigation)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } content: {
-            EmptyColumn(title: section.emptyTitle, message: section.emptyMessage)
-                .navigationTitle(Text(section.title, bundle: .module))
-                .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
+            Group {
+                if lacksEngine {
+                    Color.clear
+                        .accessibilityHidden(true)
+                } else {
+                    EmptyColumn(title: section.emptyTitle, message: section.emptyMessage)
+                }
+            }
+            .columnBackground()
+            .navigationTitle(section.title)
+            .withoutNativeTitle()
+            .toolbar { ColumnTitle(title: section.title) }
+            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
         } detail: {
             Group {
-                if engines.isLoaded, engines.settings.engines.isEmpty {
+                if lacksEngine {
                     EmptyColumn(
                         title: "Connect a transcription engine",
                         message:
-                            "Bilby sends the audio to the service you choose: Mistral, Groq, a server on your network, or any service with the same format. You need an API key from that service, except for a server on your network.",
+                            "Bilby sends the audio to the service you choose: Mistral, Groq, a server on your network, or any service compatible with the OpenAI API. You need a key from that service, except for a server on your network.",
                         action: ("Add an Engine…", navigation.addEngine))
                 } else {
-                    Color(.bg)
+                    Color.clear
                         .accessibilityHidden(true)
                 }
             }
+            .columnBackground()
             .frame(minWidth: 560)
         }
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .background(WindowChrome())
+        .focusEffectDisabled()
         .sheet(isPresented: settingsShown) {
             SettingsSheet(navigation: navigation, engines: engines, automaticUpdates: automaticUpdates)
         }
-        .alert(
-            Text("Engines", bundle: .module),
-            isPresented: Binding(get: { engines.failure != nil }, set: { if !$0 { engines.failure = nil } })
-        ) {
-            Button {
-            } label: {
-                Text("OK", bundle: .module)
-            }
-        } message: {
-            Text(engines.failure ?? "")
-        }
+        .failureAlert(engines, isActive: navigation.settings == nil)
+        .announcesEngineChanges(engines)
         .task {
             if !engines.isLoaded { await engines.load() }
         }
@@ -64,27 +71,87 @@ public struct MainWindow: View {
         Binding {
             navigation.settings != nil
         } set: { shown in
-            if !shown { navigation.settings = nil }
+            if !shown { navigation.closeSettings() }
         }
     }
 }
 
-public struct SettingsCommand: View {
-    let navigation: AppNavigation
-    @Environment(\.openWindow) private var openWindow
-
-    public init(navigation: AppNavigation) {
-        self.navigation = navigation
+extension View {
+    @ViewBuilder
+    fileprivate func withoutNativeTitle() -> some View {
+        if #available(macOS 15, *) {
+            toolbar(removing: .title)
+        } else {
+            self
+        }
     }
 
-    public var body: some View {
-        Button {
-            navigation.openSettings()
-            openWindow(id: "main")
-        } label: {
-            Text("Settings…", bundle: .module)
+    fileprivate func columnBackground() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                Color(.bg)
+                    .ignoresSafeArea()
+            }
+    }
+
+    func failureAlert(_ engines: EnginesModel, isActive: Bool) -> some View {
+        alert(
+            Text("Engines", bundle: .module),
+            isPresented: Binding {
+                isActive && engines.failure != nil
+            } set: { shown in
+                if !shown { engines.failure = nil }
+            }
+        ) {
+            Button {
+            } label: {
+                Text("OK", bundle: .module)
+            }
+        } message: {
+            Text(engines.failure ?? "")
         }
-        .keyboardShortcut(",")
+    }
+}
+
+private struct ColumnTitle: ToolbarContent {
+    let title: String
+
+    var body: some ToolbarContent {
+        if #available(macOS 26, *) {
+            ToolbarItem(placement: .navigation) { label }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .navigation) { label }
+        }
+    }
+
+    private var label: some View {
+        Text(title)
+            .textStyle(.column)
+            .foregroundStyle(Color(.text))
+            .fixedSize()
+            .padding(.leading, Spacing.space3)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct WindowChrome: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { ChromeView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        (view as? ChromeView)?.style()
+    }
+
+    private final class ChromeView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            style()
+        }
+
+        func style() {
+            window?.titleVisibility = .hidden
+            window?.titlebarSeparatorStyle = .none
+        }
     }
 }
 

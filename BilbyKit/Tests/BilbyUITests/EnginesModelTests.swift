@@ -187,6 +187,46 @@ struct EnginesModelTests {
         #expect(model.tests[engine.id] != nil)
     }
 
+    @Test func anEditMadeWhileAnotherSaveFailsIsShownAsSaved() async throws {
+        let flaky = FlakyKeyStore()
+        let model = makeModel(keys: flaky)
+        await model.load()
+        let account = account
+        var engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "sk-1")
+        try await settle(model)
+
+        flaky.failWrites()
+        model.changeKey("sk-2", testing: engine)
+        engine.name = "Renamed"
+        model.update(engine)
+        try await settle(model)
+
+        let reopened = makeModel(keys: flaky)
+        await reopened.load()
+        #expect(reopened.settings.engines.map(\.name) == ["Renamed"])
+        #expect(model.settings == reopened.settings)
+    }
+
+    @Test func aModelThatCouldNotBeSavedKeepsTheResultOfTheOldOne() async throws {
+        let model = makeModel(file: "locked/engines.json")
+        await model.load()
+        let account = account
+        var engine = model.add(
+            Engine(name: "Mini", accountID: account.id, model: "mini"), account: account, key: "sk-AAAA")
+        try await settle(model)
+        let locked = folder.appending(path: "locked")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+
+        engine.model = "other"
+        model.update(engine)
+        #expect(model.tests[engine.id] == nil)
+        try await settle(model)
+
+        #expect(model.settings.engines.map(\.model) == ["mini"])
+        #expect(model.tests[engine.id] != nil)
+    }
+
     @Test func aRefusedKeyIsShownOnEveryEngineSharingIt() async throws {
         let model = makeModel()
         await model.load()
@@ -235,6 +275,83 @@ struct EnginesModelTests {
 
         #expect(model.isLoaded)
         #expect(try keys.key(for: account.id) == "sk-1")
+    }
+
+    @Test func aResultIsForgottenWhenTheModelOrTheParametersChange() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        var engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        try await settle(model)
+
+        engine.name = "Renamed"
+        model.update(engine)
+        #expect(model.tests[engine.id] != nil)
+
+        engine.model = "another-model"
+        model.update(engine)
+        #expect(model.tests[engine.id] == nil)
+
+        model.test(engine)
+        engine.parameters = [Parameter("diarize", "true")]
+        model.update(engine)
+        #expect(!model.testing.contains(engine.id))
+        try await settle(model)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.tests[engine.id] == nil)
+    }
+
+    @Test func theSelectionFollowsAddedAndRemovedEngines() async throws {
+        let model = makeModel()
+        await model.load()
+        #expect(model.selectedEngine == nil)
+        let mistral = account
+        let groq = Account(name: "Groq", baseURL: URL(string: "https://\(host)/groq") ?? URL(filePath: "/"))
+        let mini = model.add(Engine(name: "Mini", accountID: mistral.id, model: "m"), account: mistral, key: "k")
+        let turbo = model.add(Engine(name: "Turbo", accountID: groq.id, model: "t"), account: groq, key: "k")
+        let small = model.add(Engine(name: "Small", accountID: mistral.id, model: "s"), account: mistral, key: nil)
+        #expect(model.selectedEngine == small)
+        #expect(model.engines == [mini, small, turbo])
+
+        model.remove(turbo)
+        #expect(model.selectedEngine == small)
+        model.remove(small)
+        #expect(model.selectedEngine == mini)
+        model.remove(mini)
+        #expect(model.selectedEngine == nil)
+        try await settle(model)
+    }
+
+    @Test func theShortcutTestsTheEngineOnScreen() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let mini = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        let small = model.add(Engine(name: "Small", accountID: account.id, model: "s"), account: account, key: nil)
+        try await settle(model)
+        let navigation = AppNavigation()
+
+        #expect(model.engineToTest(in: navigation) == mini)
+        navigation.openSettings(.engines)
+        #expect(model.engineToTest(in: navigation) == small)
+        navigation.openSettings(.general)
+        #expect(model.engineToTest(in: navigation) == mini)
+        navigation.open(.changeKey(mini.id))
+        #expect(model.engineToTest(in: navigation) == nil)
+    }
+
+    @Test func removingTheDefaultOrTheLastKeyAsksFirst() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let mini = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        #expect(model.consequences(ofRemoving: mini).count == 2)
+        let small = model.add(Engine(name: "Small", accountID: account.id, model: "s"), account: account, key: nil)
+        #expect(model.needsConfirmation(toRemove: mini))
+        #expect(model.consequences(ofRemoving: mini).count == 1)
+        #expect(model.consequences(ofRemoving: mini).first?.contains("Small") == true)
+        #expect(!model.needsConfirmation(toRemove: small))
+        try await settle(model)
     }
 
     @Test func settingsFromANewerBilbyAreShownButNotChanged() async throws {

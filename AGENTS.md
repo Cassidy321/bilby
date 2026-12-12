@@ -30,6 +30,7 @@ Run the lint before every commit. CI fails on any lint warning.
 - Logging with `os.Logger`, never `print`.
 - User-facing strings go through the String Catalog, French and English.
 - Colors come from `BilbyKit/Sources/BilbyUI/Resources/Colors.xcassets`, generated from the design tokens. Use the generated symbols (`Color(.text2)`), never a color literal or a name string. Do not edit a colorset by hand.
+- Controls are ours: use `BilbyUI`'s `Controls`, `Menus` and `Lists`, with the sizes in `Theme`, rather than a native `Picker`, `Menu`, `List` or bordered button. Windows, sheets and the menu bar stay native.
 - Engines are never hardcoded: no provider name in code paths, only the configured URL, key and model.
 
 ## Responsiveness

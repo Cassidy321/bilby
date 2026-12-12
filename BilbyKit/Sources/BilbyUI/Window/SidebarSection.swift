@@ -5,9 +5,9 @@ enum SidebarSection: CaseIterable, Hashable, Identifiable {
 
     var id: Self { self }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .meetings: "Meetings"
+        case .meetings: localized("Meetings")
         }
     }
 
