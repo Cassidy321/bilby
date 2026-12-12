@@ -9,6 +9,8 @@ struct StringTests {
         ("No transcription engine", "Aucun moteur de transcription"),
         ("Tested %@", "Testé %@"),
         ("medium level", "niveau moyen"),
+        ("silent", "silence"),
+        ("source missing", "source absente"),
         ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l'appel\u{00A0}: %2$@"),
     ])
     func frenchTranslation(key: String, expected: String) throws {
