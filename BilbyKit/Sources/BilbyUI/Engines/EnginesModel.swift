@@ -1,4 +1,3 @@
-import AVFoundation
 import BilbyCore
 import BilbyEngines
 import Foundation
@@ -198,7 +197,7 @@ public final class EnginesModel {
         let host = account(for: engine)?.host ?? ""
         do {
             let endpoint = try await registry.endpoint(for: engine.id)
-            try await makeSample()
+            try await Self.makeSample(at: sample)
             try Task.checkCancellation()
             return try await tester.test(endpoint, sample: sample)
         } catch {
@@ -209,13 +208,10 @@ public final class EnginesModel {
         }
     }
 
-    private func makeSample() async throws {
+    nonisolated private static func makeSample(at sample: URL) async throws {
         guard !FileManager.default.fileExists(atPath: sample.path) else { return }
         let text = String(localized: "Hello, this is a Bilby test.", bundle: .module)
-        let code = Bundle.module.preferredLocalizations.first ?? "en"
-        let language =
-            AVSpeechSynthesisVoice.speechVoices().first { $0.language.hasPrefix(code) }?.language ?? "en-US"
-        try await SpeechSample.write(text, language: language, to: sample)
+        try await SpeechSample.write(text, language: Bundle.module.preferredLocalizations.first ?? "en", to: sample)
     }
 
     private func persist(

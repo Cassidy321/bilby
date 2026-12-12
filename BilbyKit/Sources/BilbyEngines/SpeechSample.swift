@@ -4,13 +4,21 @@ public enum SpeechSampleError: Error, Equatable {
     case nothingSpoken
 }
 
-@MainActor
 public enum SpeechSample {
     public static func write(_ text: String, language: String, to url: URL) async throws {
+        let partial = url.deletingLastPathComponent().appending(path: "\(UUID().uuidString).m4a")
+        defer { try? FileManager.default.removeItem(at: partial) }
+        try await speak(text, language: language, to: partial)
+        guard rename(partial.path, url.path) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+    }
+
+    private static func speak(_ text: String, language: String, to url: URL) async throws {
         let synthesizer = AVSpeechSynthesizer()
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: language) ?? AVSpeechSynthesisVoice(language: "en-US")
-        try? FileManager.default.removeItem(at: url)
+        let spoken = AVSpeechSynthesisVoice.speechVoices().first { $0.language.hasPrefix(language) }?.language
+        utterance.voice = AVSpeechSynthesisVoice(language: spoken ?? "en-US")
         let writer = SampleWriter(url: url)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             synthesizer.write(utterance) { buffer in

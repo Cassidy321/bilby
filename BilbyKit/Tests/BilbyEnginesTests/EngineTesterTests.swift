@@ -6,6 +6,7 @@ import Testing
 
 @testable import BilbyEngines
 
+@Suite(.serialized, .timeLimit(.minutes(1)))
 struct EngineTesterTests {
     private let stub = StubbedEngine()
     private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-tester-\(UUID().uuidString)")
@@ -56,7 +57,25 @@ struct EngineTesterTests {
     }
 
     @Test(.enabled(if: !AVSpeechSynthesisVoice.speechVoices().isEmpty))
-    @MainActor func theSpeechSampleIsAShortVoice() async throws {
+    func theSpeechSampleAppearsOnlyOnceComplete() async throws {
+        let url = folder.appending(path: "speech.m4a")
+        let writing = Task {
+            try await SpeechSample.write("Hello, this is a Bilby test.", language: "en-US", to: url)
+        }
+        let deadline = Date.now.addingTimeInterval(30)
+        while !FileManager.default.fileExists(atPath: url.path), Date.now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+
+        let file = try AVAudioFile(forReading: url)
+
+        #expect(file.length > 0)
+        try await writing.value
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["speech.m4a"])
+    }
+
+    @Test(.enabled(if: !AVSpeechSynthesisVoice.speechVoices().isEmpty))
+    func theSpeechSampleIsAShortVoice() async throws {
         let url = folder.appending(path: "speech.m4a")
 
         try await SpeechSample.write("Hello, this is a Bilby test.", language: "en-US", to: url)
