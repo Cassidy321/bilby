@@ -19,6 +19,7 @@ struct SettingsSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) { closeButton }
+            .accessibilityElement(children: .contain)
         }
         .frame(width: PanelSize.settings.width, height: PanelSize.settings.height)
         .background(Color(.bgPanel))
@@ -64,6 +65,7 @@ struct SettingsSheet: View {
         .padding(.top, 14)
         .frame(width: PanelSize.settingsTabs)
         .background(Color(.bgSidebar))
+        .accessibilityElement(children: .contain)
     }
 
     private func row(_ target: SettingsTab, title: LocalizedStringKey, symbol: String) -> some View {

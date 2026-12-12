@@ -27,6 +27,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                 ForEach(options, id: \.value) { Text($0.title).tag($0.value) }
             }
             .pickerStyle(.radioGroup)
+            .labelsHidden()
         }
     }
 
@@ -69,6 +70,7 @@ struct BilbySwitchStyle: ToggleStyle {
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
                 .toggleStyle(.switch)
+                .accessibilityElement(children: .combine)
         }
     }
 }

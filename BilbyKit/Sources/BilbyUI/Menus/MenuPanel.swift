@@ -32,7 +32,7 @@ final class MenuPanel: NSPanel {
             view.autoresizingMask = [.width, .height]
             content.addSubview(view)
         }
-        background.setAccessibilityHidden(true)
+        content.setAccessibilityChildren([scroll])
         contentView = content
     }
 

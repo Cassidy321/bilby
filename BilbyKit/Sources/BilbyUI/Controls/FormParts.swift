@@ -25,6 +25,7 @@ struct FormRow<Content: View>: View {
             }
             .frame(maxWidth: .infinity, minHeight: ControlHeight.regular, alignment: .leading)
         }
+        .accessibilityElement(children: .contain)
     }
 }
 
