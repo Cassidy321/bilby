@@ -22,6 +22,9 @@ public final class EnginesModel {
     private let defaults: UserDefaults
     private let sample: URL
     private var pending: Task<Void, Never>?
+    private var pendingCount = 0
+    private var needsReload = false
+    private var setAside: [UUID: SetAsideResult] = [:]
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "engines")
 
     private static let testsKey = "engineTests"
@@ -127,7 +130,12 @@ public final class EnginesModel {
     func update(_ engine: Engine) {
         guard let saved = settings.engines.first(where: { $0.id == engine.id }) else { return }
         settings.update(engine)
-        if engine.model != saved.model || engine.parameters != saved.parameters { forget(engine.id) }
+        if engine.model != saved.model || engine.parameters != saved.parameters {
+            if let result = tests[engine.id], setAside[engine.id] == nil {
+                setAside[engine.id] = SetAsideResult(engine: saved, result: result)
+            }
+            forget(engine.id)
+        }
         persist { try await $0.update(engine) }
     }
 
@@ -210,6 +218,7 @@ public final class EnginesModel {
     ) {
         let previous = pending
         let registry = registry
+        pendingCount += 1
         pending = Task {
             await previous?.value
             do {
@@ -217,16 +226,36 @@ public final class EnginesModel {
                 succeeded?()
             } catch {
                 report(error)
-                await reload()
+                needsReload = true
             }
+            pendingCount -= 1
+            await settle()
         }
     }
 
-    private func reload() async {
-        if let fresh = try? await registry.settings() {
-            settings = fresh
+    private func settle() async {
+        guard pendingCount == 0 else { return }
+        if needsReload {
+            let saved = try? await registry.settings()
+            guard pendingCount == 0 else { return }
+            if let saved { settings = saved }
+            let endings = await readKeyEndings()
+            guard pendingCount == 0 else { return }
+            keyEndings = endings
+            needsReload = false
+            restoreResults()
         }
-        keyEndings = await readKeyEndings()
+        setAside.removeAll()
+    }
+
+    private func restoreResults() {
+        for (id, aside) in setAside where tests[id] == nil && runs[id] == nil {
+            guard let engine = settings.engines.first(where: { $0.id == id }),
+                engine.model == aside.engine.model, engine.parameters == aside.engine.parameters
+            else { continue }
+            tests[id] = aside.result
+        }
+        saveTests()
     }
 
     func waitForSaves() async {
@@ -256,4 +285,9 @@ public final class EnginesModel {
             defaults.set(data, forKey: Self.testsKey)
         }
     }
+}
+
+private struct SetAsideResult {
+    let engine: Engine
+    let result: EngineTestResult
 }

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import BilbyUI
@@ -141,5 +142,28 @@ struct MenuTests {
         #expect((panel.firstResponder as? MenuTarget)?.spoken.hasPrefix("Voxtral small") == true)
         list.highlight(5)
         #expect((panel.firstResponder as? MenuTarget)?.spoken == "Ajouter un moteur…")
+    }
+
+    @Test func pickingTheCurrentOptionAgainChangesNothing() {
+        var selection = "mistral"
+        var writes = 0
+        let binding = Binding {
+            selection
+        } set: {
+            selection = $0
+            writes += 1
+        }
+        let options = [
+            SelectOption(value: "mistral", title: "Mistral"),
+            SelectOption(value: "groq", title: "Groq", startsSection: true),
+        ]
+        let entries = SelectOption.entries(options, selection: binding)
+        #expect(entries.count == 3)
+
+        entries[0].item?.perform()
+        #expect(writes == 0)
+        entries[2].item?.perform()
+        #expect(writes == 1)
+        #expect(selection == "groq")
     }
 }

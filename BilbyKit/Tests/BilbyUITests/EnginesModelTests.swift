@@ -187,6 +187,46 @@ struct EnginesModelTests {
         #expect(model.tests[engine.id] != nil)
     }
 
+    @Test func anEditMadeWhileAnotherSaveFailsIsShownAsSaved() async throws {
+        let flaky = FlakyKeyStore()
+        let model = makeModel(keys: flaky)
+        await model.load()
+        let account = account
+        var engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "sk-1")
+        try await settle(model)
+
+        flaky.failWrites()
+        model.changeKey("sk-2", testing: engine)
+        engine.name = "Renamed"
+        model.update(engine)
+        try await settle(model)
+
+        let reopened = makeModel(keys: flaky)
+        await reopened.load()
+        #expect(reopened.settings.engines.map(\.name) == ["Renamed"])
+        #expect(model.settings == reopened.settings)
+    }
+
+    @Test func aModelThatCouldNotBeSavedKeepsTheResultOfTheOldOne() async throws {
+        let model = makeModel(file: "locked/engines.json")
+        await model.load()
+        let account = account
+        var engine = model.add(
+            Engine(name: "Mini", accountID: account.id, model: "mini"), account: account, key: "sk-AAAA")
+        try await settle(model)
+        let locked = folder.appending(path: "locked")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+
+        engine.model = "other"
+        model.update(engine)
+        #expect(model.tests[engine.id] == nil)
+        try await settle(model)
+
+        #expect(model.settings.engines.map(\.model) == ["mini"])
+        #expect(model.tests[engine.id] != nil)
+    }
+
     @Test func aRefusedKeyIsShownOnEveryEngineSharingIt() async throws {
         let model = makeModel()
         await model.load()

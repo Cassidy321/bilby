@@ -112,6 +112,19 @@ struct SelectOption<Value: Hashable> {
     var title: String
     var spokenTitle: String?
     var startsSection = false
+
+    @MainActor
+    static func entries(_ options: [SelectOption], selection: Binding<Value>) -> [MenuEntry] {
+        options.flatMap { option -> [MenuEntry] in
+            let item = MenuItem(
+                title: option.title, spokenTitle: option.spokenTitle,
+                isChecked: option.value == selection.wrappedValue
+            ) {
+                if option.value != selection.wrappedValue { selection.wrappedValue = option.value }
+            }
+            return option.startsSection ? [.separator, .item(item)] : [.item(item)]
+        }
+    }
 }
 
 struct SelectField<Value: Hashable>: View {
@@ -149,13 +162,7 @@ struct SelectField<Value: Hashable>: View {
     }
 
     private func showOptions() {
-        let entries = options.flatMap { option -> [MenuEntry] in
-            let item = MenuItem(
-                title: option.title, spokenTitle: option.spokenTitle, isChecked: option.value == selection
-            ) { selection = option.value }
-            return option.startsSection ? [.separator, .item(item)] : [.item(item)]
-        }
-        menu.open(entries, label: label, placement: .field)
+        menu.open(SelectOption.entries(options, selection: $selection), label: label, placement: .field)
     }
 }
 
