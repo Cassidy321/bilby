@@ -75,7 +75,7 @@ struct SelectableRow<Content: View>: View {
 }
 
 struct SectionRow: View {
-    let title: LocalizedStringKey
+    let title: String
     let symbol: String
     let isSelected: Bool
     let select: () -> Void
@@ -88,7 +88,7 @@ struct SectionRow: View {
                     .foregroundStyle(isSelected ? Color(.selectedIcon) : Color(.text2))
                     .frame(width: IconSize.slot)
                     .accessibilityHidden(true)
-                Text(title, bundle: .module)
+                Text(title)
                     .textStyle(.control)
                     .foregroundStyle(Color(.text))
                     .lineLimit(1)

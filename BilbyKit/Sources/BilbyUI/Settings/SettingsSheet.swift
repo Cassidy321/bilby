@@ -53,11 +53,11 @@ struct SettingsSheet: View {
                 } set: {
                     navigation.openSettings($0)
                 },
-                spoken: { localized($0 == .general ? "General" : "Engines") }
+                spoken: title
             ) {
                 VStack(spacing: 2) {
-                    row(.general, title: "General", symbol: "slider.horizontal.3")
-                    row(.engines, title: "Engines", symbol: "waveform")
+                    row(.general, symbol: "slider.horizontal.3")
+                    row(.engines, symbol: "waveform")
                 }
             }
             Spacer(minLength: 0)
@@ -69,8 +69,15 @@ struct SettingsSheet: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func row(_ target: SettingsTab, title: LocalizedStringKey, symbol: String) -> some View {
-        SectionRow(title: title, symbol: symbol, isSelected: tab == target) {
+    private func title(of tab: SettingsTab) -> String {
+        switch tab {
+        case .general: localized("General")
+        case .engines: localized("Engines")
+        }
+    }
+
+    private func row(_ target: SettingsTab, symbol: String) -> some View {
+        SectionRow(title: title(of: target), symbol: symbol, isSelected: tab == target) {
             navigation.openSettings(target)
         }
     }

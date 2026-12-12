@@ -31,7 +31,7 @@ public struct MainWindow: View {
                 }
             }
             .columnBackground()
-            .navigationTitle(Text(section.title, bundle: .module))
+            .navigationTitle(section.title)
             .withoutNativeTitle()
             .toolbar { ColumnTitle(title: section.title) }
             .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
@@ -114,7 +114,7 @@ extension View {
 }
 
 private struct ColumnTitle: ToolbarContent {
-    let title: LocalizedStringKey
+    let title: String
 
     var body: some ToolbarContent {
         if #available(macOS 26, *) {
@@ -126,7 +126,7 @@ private struct ColumnTitle: ToolbarContent {
     }
 
     private var label: some View {
-        Text(title, bundle: .module)
+        Text(title)
             .textStyle(.column)
             .foregroundStyle(Color(.text))
             .fixedSize()
