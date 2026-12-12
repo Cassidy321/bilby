@@ -1,3 +1,4 @@
+import BilbyEngines
 import SwiftUI
 
 struct SettingsSheet: View {
@@ -5,71 +6,147 @@ struct SettingsSheet: View {
     let engines: EnginesModel
     let automaticUpdates: Binding<Bool>
 
-    var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            switch navigation.settings ?? .general {
-            case .general:
-                GeneralSettings(automaticUpdates: automaticUpdates)
-            case .engines:
-                EnginesPane(navigation: navigation, engines: engines)
-            }
-        }
-        .frame(width: 760, height: 540)
-    }
+    private var tab: SettingsTab { navigation.settings ?? .general }
 
-    private var header: some View {
-        ZStack(alignment: .topTrailing) {
-            VStack(spacing: Spacing.space2) {
-                Text("Settings", bundle: .module)
-                    .font(.bilbySection)
-                    .accessibilityAddTraits(.isHeader)
-                HStack(spacing: Spacing.space1) {
-                    tab(.general, symbol: "gearshape", title: "General")
-                    tab(.engines, symbol: "waveform", title: "Engines")
+    var body: some View {
+        HStack(spacing: 0) {
+            tabs
+            Group {
+                switch tab {
+                case .general: GeneralSettings(automaticUpdates: automaticUpdates)
+                case .engines: EnginesPane(navigation: navigation, engines: engines)
                 }
             }
-            .frame(maxWidth: .infinity)
-            Button {
-                navigation.settings = nil
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Color(.text2))
-                    .frame(width: 28, height: 28)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.cancelAction)
-            .help(Text("Close", bundle: .module))
-            .accessibilityLabel(Text("Close", bundle: .module))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) { closeButton }
         }
-        .padding(.top, Spacing.space3)
-        .padding(.horizontal, Spacing.space3)
-        .padding(.bottom, Spacing.space2)
+        .frame(width: 900, height: 540)
+        .background(Color(.bgPanel))
+        .focusEffectDisabled()
+        .sheet(item: dialog) { dialog in
+            SettingsDialogView(dialog: dialog, engines: engines, navigation: navigation)
+        }
+        .failureAlert(engines, isActive: navigation.dialog == nil)
     }
 
-    private func tab(_ tab: SettingsTab, symbol: String, title: LocalizedStringKey) -> some View {
-        let selected = (navigation.settings ?? .general) == tab
-        return Button {
-            navigation.settings = tab
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18))
-                    .frame(height: 22)
-                    .accessibilityHidden(true)
-                Text(title, bundle: .module)
-                    .font(.bilbySmall)
-            }
-            .foregroundStyle(selected ? Color(.text) : Color(.text2))
-            .frame(minWidth: 64)
-            .padding(.vertical, Spacing.space1)
-            .background(selected ? Color(.bgSelected) : .clear, in: .rect(cornerRadius: Radius.control))
-            .contentShape(.rect)
+    private var dialog: Binding<SettingsDialog?> {
+        Binding {
+            navigation.dialog
+        } set: { dialog in
+            if dialog == nil { navigation.cancelDialog() }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    private var tabs: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Settings", bundle: .module)
+                .textStyle(.sheet)
+                .foregroundStyle(Color(.text))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, Spacing.space2)
+                .padding(.bottom, 14)
+            SelectionList(
+                label: localized("Settings"), ids: [SettingsTab.general, .engines],
+                selection: Binding {
+                    tab
+                } set: {
+                    navigation.openSettings($0)
+                }
+            ) {
+                VStack(spacing: 2) {
+                    row(.general, title: "General", symbol: "slider.horizontal.3")
+                    row(.engines, title: "Engines", symbol: "waveform")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 14)
+        .frame(width: 196)
+        .background(Color(.bgSidebar))
+    }
+
+    private func row(_ target: SettingsTab, title: LocalizedStringKey, symbol: String) -> some View {
+        SectionRow(title: title, symbol: symbol, isSelected: tab == target) {
+            navigation.openSettings(target)
+        }
+    }
+
+    private var closeButton: some View {
+        Button(action: navigation.closeSettings) {
+            Image(systemName: "xmark")
+                .icon(12, weight: .medium)
+        }
+        .buttonStyle(.bilbyIcon)
+        .keyboardShortcut(.cancelAction)
+        .help(Text("Close", bundle: .module))
+        .accessibilityLabel(Text("Close", bundle: .module))
+        .padding(.top, 21)
+        .padding(.trailing, 14)
+    }
+}
+
+private struct SettingsDialogView: View {
+    let dialog: SettingsDialog
+    let engines: EnginesModel
+    let navigation: AppNavigation
+
+    var body: some View {
+        Group {
+            switch dialog {
+            case .addEngine:
+                AddEngineSheet(engines: engines, navigation: navigation)
+            case .changeKey(let id):
+                if let engine = engine(id) {
+                    KeySheet(engines: engines, engine: engine, navigation: navigation)
+                }
+            case .removeEngine(let id):
+                if let engine = engine(id) {
+                    RemoveEngineSheet(engines: engines, engine: engine, navigation: navigation)
+                }
+            }
+        }
+        .background(Color(.bgPanel))
+        .environment(\.formLabelWidth, FormLabelWidth.sheet)
+        .focusEffectDisabled()
+    }
+
+    private func engine(_ id: UUID) -> Engine? {
+        engines.settings.engines.first { $0.id == id }
+    }
+}
+
+struct SheetTitle: View {
+    let text: Text
+
+    var body: some View {
+        text
+            .textStyle(.sheet)
+            .foregroundStyle(Color(.text))
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct SheetActions: View {
+    let confirmTitle: LocalizedStringKey
+    var isEnabled = true
+    let cancel: () -> Void
+    let confirm: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.space2) {
+            Spacer()
+            Button(action: cancel) {
+                Text("Cancel", bundle: .module)
+            }
+            .buttonStyle(.bilby)
+            .keyboardShortcut(.cancelAction)
+            Button(action: confirm) {
+                Text(confirmTitle, bundle: .module)
+            }
+            .buttonStyle(.bilby(.primary))
+            .keyboardShortcut(.defaultAction)
+            .disabled(!isEnabled)
+        }
     }
 }

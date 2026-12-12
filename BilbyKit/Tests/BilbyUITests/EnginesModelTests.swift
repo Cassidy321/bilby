@@ -237,6 +237,59 @@ struct EnginesModelTests {
         #expect(try keys.key(for: account.id) == "sk-1")
     }
 
+    @Test func theSelectionFollowsAddedAndRemovedEngines() async throws {
+        let model = makeModel()
+        await model.load()
+        #expect(model.selectedEngine == nil)
+        let mistral = account
+        let groq = Account(name: "Groq", baseURL: URL(string: "https://\(host)/groq") ?? URL(filePath: "/"))
+        let mini = model.add(Engine(name: "Mini", accountID: mistral.id, model: "m"), account: mistral, key: "k")
+        let turbo = model.add(Engine(name: "Turbo", accountID: groq.id, model: "t"), account: groq, key: "k")
+        let small = model.add(Engine(name: "Small", accountID: mistral.id, model: "s"), account: mistral, key: nil)
+        #expect(model.selectedEngine == small)
+        #expect(model.engines == [mini, small, turbo])
+
+        model.remove(turbo)
+        #expect(model.selectedEngine == small)
+        model.remove(small)
+        #expect(model.selectedEngine == mini)
+        model.remove(mini)
+        #expect(model.selectedEngine == nil)
+        try await settle(model)
+    }
+
+    @Test func theShortcutTestsTheEngineOnScreen() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let mini = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        let small = model.add(Engine(name: "Small", accountID: account.id, model: "s"), account: account, key: nil)
+        try await settle(model)
+        let navigation = AppNavigation()
+
+        #expect(model.engineToTest(in: navigation) == mini)
+        navigation.openSettings(.engines)
+        #expect(model.engineToTest(in: navigation) == small)
+        navigation.openSettings(.general)
+        #expect(model.engineToTest(in: navigation) == mini)
+        navigation.open(.changeKey(mini.id))
+        #expect(model.engineToTest(in: navigation) == nil)
+    }
+
+    @Test func removingTheDefaultOrTheLastKeyAsksFirst() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        let mini = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        #expect(model.consequences(ofRemoving: mini).count == 2)
+        let small = model.add(Engine(name: "Small", accountID: account.id, model: "s"), account: account, key: nil)
+        #expect(model.needsConfirmation(toRemove: mini))
+        #expect(model.consequences(ofRemoving: mini).count == 1)
+        #expect(model.consequences(ofRemoving: mini).first?.contains("Small") == true)
+        #expect(!model.needsConfirmation(toRemove: small))
+        try await settle(model)
+    }
+
     @Test func settingsFromANewerBilbyAreShownButNotChanged() async throws {
         let file = folder.appending(path: "newer.json")
         let account = account

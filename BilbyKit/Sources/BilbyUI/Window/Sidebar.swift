@@ -6,22 +6,33 @@ struct Sidebar: View {
     let navigation: AppNavigation
 
     var body: some View {
-        List(selection: $selection) {
-            ForEach(SidebarSection.allCases) { section in
-                Label {
-                    Text(section.title, bundle: .module)
-                } icon: {
-                    Image(systemName: section.symbol)
-                        .foregroundStyle(Color(.text2))
+        VStack(spacing: 0) {
+            SelectionList(
+                label: localized("Sections"), ids: SidebarSection.allCases,
+                selection: Binding {
+                    selection
+                } set: { section in
+                    section.map { selection = $0 }
                 }
-                .tag(section)
+            ) {
+                VStack(spacing: 2) {
+                    ForEach(SidebarSection.allCases) { section in
+                        SectionRow(
+                            title: section.title, symbol: section.symbol, isSelected: selection == section
+                        ) { selection = section }
+                    }
+                }
             }
+            .padding(.top, 2)
+            Spacer(minLength: Spacing.space2)
+            EngineButton(engines: engines, navigation: navigation)
         }
-        .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) {
-            EngineMenu(engines: engines, navigation: navigation)
-                .padding(.horizontal, Spacing.space2)
-                .padding(.bottom, Spacing.space3)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            Color(.bgSidebar)
+                .ignoresSafeArea()
         }
     }
 }

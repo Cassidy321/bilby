@@ -6,7 +6,10 @@ import Testing
 struct StringTests {
     @Test(arguments: [
         ("Meetings", "Réunions"),
-        ("No transcription engine", "Aucun moteur de transcription"),
+        ("No engine", "Aucun moteur"),
+        ("Ready", "Prêt"),
+        ("No timing", "Sans minutage"),
+        ("Ready · timing per passage · separate voices", "Prêt · minutage par passage · voix séparées"),
         ("Tested %@", "Testé %@"),
         ("medium level", "niveau moyen"),
         ("silent", "silence"),

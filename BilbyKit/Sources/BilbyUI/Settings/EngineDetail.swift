@@ -2,313 +2,254 @@ import BilbyEngines
 import SwiftUI
 
 struct EngineDetail: View {
+    private enum Field: Hashable {
+        case parameter(UUID)
+    }
+
+    private static let ringMargin: CGFloat = 5
+
     let engines: EnginesModel
     let engine: Engine
-    @State private var name: String
-    @State private var model: String
-    @State private var parameters: [ParameterDraft]
-    @State private var uploadLimit: Int?
+    let navigation: AppNavigation
+    @State private var draft: EngineDraft
     @State private var showsAdvanced = false
-    @State private var changingKey = false
+    @FocusState private var focus: Field?
 
-    init(engines: EnginesModel, engine: Engine) {
+    init(engines: EnginesModel, engine: Engine, navigation: AppNavigation) {
         self.engines = engines
         self.engine = engine
-        _name = State(initialValue: engine.name)
-        _model = State(initialValue: engine.model)
-        _parameters = State(initialValue: engine.parameters.map(ParameterDraft.init))
-        _uploadLimit = State(initialValue: engine.uploadLimit)
+        self.navigation = navigation
+        _draft = State(initialValue: EngineDraft(engine))
     }
 
     private var account: Account? { engines.account(for: engine) }
-    private var isDefault: Bool { engines.defaultEngine?.id == engine.id }
+    private var preset: Preset? { account.flatMap(engines.preset) }
+    private var key: MaskedKey? { engines.keyEndings[engine.accountID].map(MaskedKey.init) }
 
     var body: some View {
         ScrollView {
-            Form {
-                LabeledContent {
-                    Text(account.map { "\($0.name) · \($0.host)" } ?? "")
-                        .textSelection(.enabled)
-                        .frame(minHeight: 22, alignment: .leading)
-                } label: {
-                    FieldLabel("Account:")
-                }
-                LabeledContent {
-                    keyRow
-                } label: {
-                    FieldLabel("API key:")
-                }
-                LabeledContent {
-                    ModelField(model: $model, suggestions: account.flatMap(engines.preset)?.models ?? [])
-                } label: {
-                    FieldLabel("Model:")
-                }
-                LabeledContent {
-                    TextField(text: $name) { Text("Name", bundle: .module) }
-                        .labelsHidden()
-                        .frame(width: FieldWidth.regular)
-                } label: {
-                    FieldLabel("Name:")
-                }
-                LabeledContent {
-                    statusRow
-                } label: {
-                    FieldLabel("Status:")
-                }
-                .padding(.top, Spacing.space3)
-                LabeledContent {
-                    defaultRow
-                } label: {
-                    FieldLabel(nil)
-                }
-                LabeledContent {
-                    EmptyView()
-                } label: {
-                    Button {
-                        withAnimation(.snappy(duration: 0.15)) { showsAdvanced.toggle() }
-                    } label: {
-                        Label {
-                            Text("Advanced", bundle: .module)
-                        } icon: {
-                            Image(systemName: "chevron.right")
-                                .rotationEffect(.degrees(showsAdvanced ? 90 : 0))
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color(.text2))
-                    .accessibilityValue(Text(showsAdvanced ? "Shown" : "Hidden", bundle: .module))
-                    .frame(minWidth: 84, alignment: .trailing)
-                }
-                .padding(.top, Spacing.space3)
-                if showsAdvanced {
-                    LabeledContent {
-                        ParametersEditor(parameters: $parameters)
-                    } label: {
-                        FieldLabel("Parameters:")
-                    }
-                    LabeledContent {
-                        uploadLimitRow
-                    } label: {
-                        FieldLabel("Upload limit:")
-                    }
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                EngineHeader(engines: engines, engine: engine)
+                Hairline()
+                    .padding(.vertical, Spacing.space4)
+                form
+                    .disabled(engines.settings.isReadOnly)
             }
-            .formStyle(.columns)
+            .padding(.top, Self.ringMargin)
+            .padding(.horizontal, Self.ringMargin)
+            .padding(.bottom, Spacing.space4)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .overlay(alignment: .bottom) {
+            if showsAdvanced {
+                LinearGradient(
+                    colors: [Color(.bgPanel).opacity(0), Color(.bgPanel)], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 18)
+                .allowsHitTesting(false)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onChange(of: name) { save() }
-        .onChange(of: model) { save() }
-        .onChange(of: parameters) { save() }
-        .onChange(of: uploadLimit) { save() }
-        .sheet(isPresented: $changingKey) {
-            KeySheet(engines: engines, engine: engine)
+        .padding(.top, -Self.ringMargin)
+        .padding(.horizontal, -Self.ringMargin)
+        .onChange(of: draft) {
+            let edited = draft.applied(to: engine)
+            if edited != engine { engines.update(edited) }
+        }
+        .onChange(of: engine) { _, engine in draft.follow(engine) }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FormRow(label: "Model:") {
+                SuggestionField(
+                    label: localized("Model"), listLabel: localized("Models of this service"), text: $draft.model,
+                    suggestions: preset?.models ?? [], isInvalid: draft.lacksModel)
+                if draft.lacksModel { FieldError("Enter the model's name.") }
+            }
+            FormRow(label: "Name:") {
+                InputField(label: localized("Name"), text: $draft.name, isInvalid: draft.lacksName)
+                if draft.lacksName { FieldError("Give this engine a name.") }
+            }
+            FormRow(label: "API key:", speaksLabel: true) { keyRow }
+            DisclosureToggle(title: "Advanced", isExpanded: $showsAdvanced)
+                .frame(width: FormLabelWidth.settings, alignment: .trailing)
+                .padding(.top, Spacing.space2)
+            if showsAdvanced {
+                FormRow(label: "Parameters:", speaksLabel: true, spacing: 5) { parameters }
+                FormRow(label: "Upload limit:") { uploadLimit }
+            }
         }
     }
 
     @ViewBuilder
     private var keyRow: some View {
-        let ending = engines.keyEndings[engine.accountID]
         let shared = engines.sharing(engine)
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: Spacing.space2) {
-                if let ending {
-                    Text(verbatim: "•••• \(ending)")
-                        .monospacedDigit()
-                        .accessibilityLabel(Text("Key ending in \(ending)", bundle: .module))
-                    Button {
-                        changingKey = true
-                    } label: {
-                        Text("Change…", bundle: .module)
-                    }
-                } else if let account, EngineClient.mayCarryKey(account.baseURL) {
-                    Text("None", bundle: .module)
-                        .foregroundStyle(Color(.text2))
-                    Button {
-                        changingKey = true
-                    } label: {
-                        Text("Add…", bundle: .module)
-                    }
-                } else {
-                    Text("None, this server doesn't ask for one", bundle: .module)
-                        .foregroundStyle(Color(.text2))
-                }
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.space2) {
+            if let key {
+                Text(key.shown)
+                    .monospacedDigit()
+                    .foregroundStyle(Color(.text))
+                    .accessibilityLabel(key.spoken)
+                keyButton("Change…")
+            } else if let account, EngineClient.mayCarryKey(account.baseURL) {
+                Text("None", bundle: .module)
+                    .foregroundStyle(Color(.text2))
+                keyButton("Add…")
+            } else {
+                Text("None, this server doesn't ask for one", bundle: .module)
+                    .foregroundStyle(Color(.text2))
             }
-            .frame(minHeight: 22, alignment: .leading)
-            if ending != nil, !shared.isEmpty {
-                Caption("Shared with \(shared.map(\.name).formatted(.list(type: .and)))")
-            }
+        }
+        .textStyle(.body)
+        if key != nil, !shared.isEmpty {
+            Caption("Shared with \(shared.map(\.name).formatted(.list(type: .and)))")
         }
     }
 
-    private var statusRow: some View {
-        let status = engines.status(of: engine)
-        return HStack(alignment: .firstTextBaseline, spacing: Spacing.space3) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.space1) {
-                    if case .testing = status {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else {
-                        StatusSymbol(status: status)
-                    }
-                    status.text
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                switch status {
-                case .testing(let host):
-                    Caption("3 s of synthetic voice sent to \(host)")
-                case .ok, .warning, .failure:
-                    if let date = status.date {
-                        Text("Tested \(date, format: .relative(presentation: .named))", bundle: .module)
-                            .font(.bilbySmall)
-                            .foregroundStyle(Color(.text2))
-                    }
-                case .untested:
-                    EmptyView()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            Button {
-                engines.test(engine)
-            } label: {
-                Text("Test", bundle: .module)
-            }
-            .disabled(status == .testing(host: account?.host ?? ""))
+    private func keyButton(_ title: LocalizedStringKey) -> some View {
+        Button {
+            navigation.open(.changeKey(engine.id))
+        } label: {
+            Text(title, bundle: .module)
         }
+        .buttonStyle(.bilby(isSmall: true))
     }
 
     @ViewBuilder
-    private var defaultRow: some View {
-        if isDefault {
-            VStack(alignment: .leading, spacing: 2) {
-                Label {
-                    Text("Default engine", bundle: .module)
-                } icon: {
-                    Image(systemName: "checkmark")
+    private var parameters: some View {
+        ForEach($draft.parameters) { $parameter in
+            HStack(spacing: Spacing.space1) {
+                InputField(label: localized("Parameter name"), text: $parameter.name, width: 178)
+                    .focused($focus, equals: .parameter(parameter.id))
+                InputField(label: localized("Parameter value"), text: $parameter.value, width: 116)
+                Button {
+                    draft.parameters.removeAll { $0.id == parameter.id }
+                } label: {
+                    Image(systemName: "minus")
+                        .icon(12, weight: .medium)
                 }
-                .foregroundStyle(Color(.text2))
-                Caption("Used when you drop a file on Bilby.")
-                    .padding(.leading, 22)
-            }
-        } else {
-            Button {
-                engines.makeDefault(engine)
-            } label: {
-                Text("Use as default", bundle: .module)
+                .buttonStyle(.bilbyIcon(width: 24, height: 24))
+                .help(Text("Remove the parameter", bundle: .module))
+                .accessibilityLabel(Text("Remove the parameter \(parameter.name)", bundle: .module))
             }
         }
-    }
-
-    private var uploadLimitRow: some View {
-        let options: [Int?] = [nil, 25_000_000] + ([uploadLimit].filter { $0 != nil && $0 != 25_000_000 })
-        return VStack(alignment: .leading, spacing: 2) {
-            Picker(selection: $uploadLimit) {
-                ForEach(options, id: \.self) { option in
-                    if let option {
-                        Text(Int64(option).formatted(.byteCount(style: .file))).tag(option)
-                    } else {
-                        Text("No limit", bundle: .module).tag(option)
-                    }
-                }
-            } label: {
-                Text("Upload limit", bundle: .module)
+        Button {
+            let added = ParameterDraft()
+            draft.parameters.append(added)
+            Task { focus = .parameter(added.id) }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "plus")
+                    .icon(10, weight: .medium)
+                Text("Add a parameter", bundle: .module)
             }
-            .labelsHidden()
-            .fixedSize()
-            Caption(
-                uploadLimit == nil
-                    ? "The audio goes in one upload."
-                    : "Longer audio is split at a silence.")
         }
+        .buttonStyle(.bilby(.quiet, isSmall: true))
     }
 
-    private func save() {
-        let trimmedName = name.trimmingCharacters(in: .whitespaces)
-        let trimmedModel = model.trimmingCharacters(in: .whitespaces)
-        guard !trimmedName.isEmpty, !trimmedModel.isEmpty else { return }
-        var edited = engine
-        edited.name = trimmedName
-        edited.model = trimmedModel
-        edited.parameters = parameters.compactMap(\.parameter)
-        edited.uploadLimit = uploadLimit
-        guard edited != engine else { return }
-        engines.update(edited)
+    @ViewBuilder
+    private var uploadLimit: some View {
+        let sizes: [Int?] = [nil, 25_000_000] + [engine.uploadLimit].filter { $0 != nil && $0 != 25_000_000 }
+        SelectField(
+            label: localized("Upload limit"),
+            options: sizes.map { size in
+                SelectOption(
+                    value: size,
+                    title: size.map { Int64($0).formatted(.byteCount(style: .file)) } ?? localized("No limit"))
+            }, selection: $draft.uploadLimit, width: FieldWidth.narrow)
+        Caption(
+            draft.uploadLimit == nil ? "The audio goes in one upload." : "Longer audio is split at a silence.")
     }
 }
 
-struct ParameterDraft: Identifiable, Hashable {
-    let id = UUID()
-    var name: String
-    var value: String
-
-    init(name: String = "", value: String = "") {
-        self.name = name
-        self.value = value
-    }
-
-    init(_ parameter: Parameter) {
-        self.init(name: parameter.name, value: parameter.value)
-    }
-
-    var parameter: Parameter? {
-        let name = name.trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? nil : Parameter(name, value)
-    }
-}
-
-struct ParametersEditor: View {
-    @Binding var parameters: [ParameterDraft]
+private struct EngineHeader: View {
+    let engines: EnginesModel
+    let engine: Engine
 
     var body: some View {
+        let status = engines.status(of: engine)
         VStack(alignment: .leading, spacing: Spacing.space1) {
-            ForEach($parameters) { $parameter in
-                HStack(spacing: Spacing.space1) {
-                    TextField(text: $parameter.name) { Text("Parameter name", bundle: .module) }
-                        .labelsHidden()
-                        .frame(width: 204)
-                    TextField(text: $parameter.value) { Text("Parameter value", bundle: .module) }
-                        .labelsHidden()
-                        .frame(width: 100)
+            HStack(spacing: Spacing.space2) {
+                Text(engine.name)
+                    .textStyle(.heading)
+                    .foregroundStyle(Color(.text))
+                    .lineLimit(1)
+                    .help(engine.name)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if engines.defaultEngine?.id != engine.id {
                     Button {
-                        parameters.removeAll { $0.id == parameter.id }
+                        engines.makeDefault(engine)
                     } label: {
-                        Image(systemName: "minus.circle")
+                        Text("Use as default", bundle: .module)
                     }
-                    .buttonStyle(.borderless)
-                    .help(Text("Remove the parameter", bundle: .module))
-                    .accessibilityLabel(Text("Remove the parameter", bundle: .module))
+                    .buttonStyle(.bilby)
+                    .disabled(engines.settings.isReadOnly)
                 }
-                .font(.system(size: 12).monospaced())
-            }
-            Button {
-                parameters.append(ParameterDraft())
-            } label: {
-                Label {
-                    Text("Add a parameter", bundle: .module)
-                } icon: {
-                    Image(systemName: "plus")
+                Button {
+                    engines.test(engine)
+                } label: {
+                    Text("Test", bundle: .module)
                 }
+                .buttonStyle(.bilby)
+                .disabled(status.isTesting)
             }
-            .buttonStyle(.borderless)
+            .padding(.trailing, 28)
+            EngineStatusLine(status: status)
+                .padding(.top, 2)
+            if let route {
+                Text(route.sentence)
+                    .textStyle(.body)
+                    .foregroundStyle(Color(.text2))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(route.spoken)
+                    .padding(.top, 6)
+            }
+        }
+    }
+
+    private var route: AudioRoute? {
+        engines.account(for: engine).map { account in
+            AudioRoute(
+                account: account, keyEnding: engines.keyEndings[account.id],
+                needsKey: engines.preset(for: account)?.needsKey ?? false)
         }
     }
 }
 
-struct ModelField: View {
-    @Binding var model: String
-    let suggestions: [String]
-    var prompt: String?
+private struct EngineStatusLine: View {
+    let status: EngineStatus
 
     var body: some View {
-        ComboField(
-            text: $model, suggestions: suggestions, placeholder: prompt,
-            label: String(localized: "Model", bundle: .module)
-        )
-        .frame(width: FieldWidth.regular)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let badge = status.badge {
+                    StatusIcon(badge: badge)
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                }
+                status.text
+                    .textStyle(.body)
+                    .foregroundStyle(Color(.text))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if case .testing(let host) = status {
+                Caption("3 s of synthetic voice sent to \(host)")
+            } else if let date = status.date {
+                TimelineView(.everyMinute) { context in
+                    Text(Self.tested(date, now: context.date))
+                        .textStyle(.small)
+                        .foregroundStyle(Color(.text2))
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
-}
 
-enum FieldWidth {
-    static let regular: CGFloat = 280
+    static func tested(_ date: Date, now: Date) -> String {
+        let age = now.timeIntervalSince(date)
+        guard age >= 60 else { return localized("Tested just now") }
+        let style = Date.RelativeFormatStyle(presentation: .named, unitsStyle: age < 86_400 ? .abbreviated : .wide)
+        return localized("Tested \(date.formatted(style))")
+    }
 }

@@ -17,9 +17,7 @@ struct BilbyApp: App {
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesButton(updater: updater)
             }
-            CommandGroup(replacing: .appSettings) {
-                SettingsCommand(navigation: navigation)
-            }
+            BilbyCommands(engines: engines, navigation: navigation)
         }
     }
 }

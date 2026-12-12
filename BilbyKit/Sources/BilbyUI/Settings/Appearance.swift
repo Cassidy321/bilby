@@ -18,11 +18,11 @@ enum Appearance: String, CaseIterable, Identifiable {
         }
     }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .automatic: "Automatic"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .automatic: localized("Automatic")
+        case .light: localized("Light")
+        case .dark: localized("Dark")
         }
     }
 

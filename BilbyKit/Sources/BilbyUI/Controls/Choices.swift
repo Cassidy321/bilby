@@ -1,0 +1,117 @@
+import SwiftUI
+
+struct SegmentedChoice<Value: Hashable>: View {
+    let label: String
+    let options: [SelectOption<Value>]
+    @Binding var selection: Value
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.value) { option in
+                segment(option)
+            }
+        }
+        .padding(2)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: Radius.control + 2)
+            shape.fill(Color(.bgSunken))
+            shape.strokeBorder(Color(.separator))
+        }
+        .fixedSize()
+        .focusable(interactions: .activate)
+        .focused($isFocused)
+        .onMoveCommand(perform: move)
+        .accessibilityRepresentation {
+            Picker(label, selection: $selection) {
+                ForEach(options, id: \.value) { Text($0.title).tag($0.value) }
+            }
+            .pickerStyle(.radioGroup)
+        }
+    }
+
+    private func segment(_ option: SelectOption<Value>) -> some View {
+        let isSelected = option.value == selection
+        return Text(option.title)
+            .textStyle(.control)
+            .foregroundStyle(isSelected ? Color(.text) : Color(.text2))
+            .padding(.horizontal, Spacing.space3)
+            .frame(height: ControlHeight.regular - 4)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: Radius.control)
+                        .fill(Color(.bgPanel))
+                        .shadow(color: Color(.shadow), radius: 1, y: 1)
+                    RoundedRectangle(cornerRadius: Radius.control)
+                        .strokeBorder(Color(.separator))
+                }
+            }
+            .contentShape(.rect)
+            .focusRing(isFocused && isSelected, radius: Radius.control)
+            .onTapGesture { selection = option.value }
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        guard let index = options.firstIndex(where: { $0.value == selection }) else { return }
+        let offset = direction == .right || direction == .down ? 1 : options.count - 1
+        selection = options[(index + offset) % options.count].value
+    }
+}
+
+struct BilbySwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label
+        }
+        .buttonStyle(SwitchButtonStyle(isOn: configuration.isOn))
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .toggleStyle(.switch)
+        }
+    }
+}
+
+private struct SwitchButtonStyle: ButtonStyle {
+    let isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(isOn: isOn, label: configuration.label)
+    }
+
+    private struct Surface<Label: View>: View {
+        let isOn: Bool
+        let label: Label
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.isFocused) private var isFocused
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.space2) {
+                track
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4.5 }
+                label
+                    .textStyle(.body)
+                    .foregroundStyle(Color(.text))
+            }
+            .contentShape(.rect)
+            .opacity(isEnabled ? 1 : 0.5)
+        }
+
+        private var track: some View {
+            Capsule()
+                .fill(isOn ? Color(.saffron) : Color(.bgPress))
+                .overlay { Capsule().strokeBorder(isOn ? Color(.accentBorder) : Color(.text3)) }
+                .overlay(alignment: isOn ? .trailing : .leading) {
+                    Circle()
+                        .fill(Color(.switchKnob))
+                        .shadow(color: Color(.shadow), radius: 1, y: 1)
+                        .padding(2)
+                }
+                .frame(width: 30, height: 18)
+                .focusRing(isFocused, radius: 9)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: isOn)
+        }
+    }
+}

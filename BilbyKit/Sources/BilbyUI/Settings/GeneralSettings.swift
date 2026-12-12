@@ -6,79 +6,34 @@ struct GeneralSettings: View {
     @AppStorage("IncludeTestVersions") private var includeTestVersions = false
 
     var body: some View {
-        Form {
-            LabeledContent {
-                VStack(alignment: .leading, spacing: Spacing.space1) {
-                    Picker(selection: $appearance) {
-                        ForEach(Appearance.allCases) { option in
-                            Text(option.title, bundle: .module).tag(option)
-                        }
-                    } label: {
-                        Text("Appearance", bundle: .module)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                    Caption(appearance.caption)
-                }
-            } label: {
-                Text("Appearance:", bundle: .module)
+        VStack(alignment: .leading, spacing: 0) {
+            FormRow(label: "Appearance:") {
+                SegmentedChoice(
+                    label: localized("Appearance"),
+                    options: Appearance.allCases.map { SelectOption(value: $0, title: $0.title) },
+                    selection: $appearance)
+                Caption(appearance.caption)
             }
-            Divider()
-                .padding(.vertical, Spacing.space2)
-            LabeledContent {
-                VStack(alignment: .leading, spacing: Spacing.space2) {
-                    Toggle(isOn: automaticUpdates) {
-                        Text("Check automatically", bundle: .module)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Toggle(isOn: $includeTestVersions) {
-                            Text("Receive test versions", bundle: .module)
-                        }
-                        Caption("Versions before their release, to help test Bilby.")
-                            .padding(.leading, 20)
-                    }
+            Hairline()
+                .padding(.leading, FormLabelWidth.settings + Spacing.space3)
+                .padding(.vertical, Spacing.space4)
+            FormRow(label: "Updates:", speaksLabel: true, spacing: 9) {
+                Toggle(isOn: automaticUpdates) {
+                    Text("Check automatically", bundle: .module)
                 }
-            } label: {
-                Text("Updates:", bundle: .module)
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle(isOn: $includeTestVersions) {
+                        Text("Receive test versions", bundle: .module)
+                    }
+                    Caption("Versions before their release, to help test Bilby.")
+                        .padding(.leading, 38)
+                }
             }
+            .toggleStyle(BilbySwitchStyle())
         }
-        .formStyle(.columns)
-        .fixedSize(horizontal: true, vertical: false)
-        .padding(Spacing.space5)
+        .frame(maxWidth: 520)
+        .padding(.vertical, 22)
+        .padding(.horizontal, Spacing.space5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-}
-
-struct FieldLabel: View {
-    let text: LocalizedStringKey?
-
-    init(_ text: LocalizedStringKey?) {
-        self.text = text
-    }
-
-    var body: some View {
-        Group {
-            if let text {
-                Text(text, bundle: .module)
-            } else {
-                Text(verbatim: "")
-            }
-        }
-        .frame(minWidth: 84, alignment: .trailing)
-    }
-}
-
-struct Caption: View {
-    let text: LocalizedStringKey
-
-    init(_ text: LocalizedStringKey) {
-        self.text = text
-    }
-
-    var body: some View {
-        Text(text, bundle: .module)
-            .font(.bilbySmall)
-            .foregroundStyle(Color(.text2))
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
