@@ -79,8 +79,10 @@ public actor EngineRegistry {
 
     @discardableResult
     public func pruneOrphanKeys() async throws -> [UUID] {
-        let known = Set(try await store.load().accounts.map(\.id))
-        let orphans = try keys.accounts().filter { !known.contains($0) }
+        let stored = try keys.accounts()
+        guard let settings = try await store.loadSaved(), !settings.isReadOnly else { return [] }
+        let known = Set(settings.accounts.map(\.id))
+        let orphans = stored.filter { !known.contains($0) }
         for account in orphans {
             try keys.removeKey(for: account)
         }
