@@ -20,7 +20,7 @@ struct SettingsSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) { closeButton }
         }
-        .frame(width: 900, height: 540)
+        .frame(width: PanelSize.settings.width, height: PanelSize.settings.height)
         .background(Color(.bgPanel))
         .focusEffectDisabled()
         .sheet(item: dialog) { dialog in
@@ -62,7 +62,7 @@ struct SettingsSheet: View {
         }
         .padding(.horizontal, 10)
         .padding(.top, 14)
-        .frame(width: 196)
+        .frame(width: PanelSize.settingsTabs)
         .background(Color(.bgSidebar))
     }
 
@@ -75,7 +75,7 @@ struct SettingsSheet: View {
     private var closeButton: some View {
         Button(action: navigation.closeSettings) {
             Image(systemName: "xmark")
-                .icon(12, weight: .medium)
+                .icon(IconSize.small, weight: .medium)
         }
         .buttonStyle(.bilbyIcon)
         .keyboardShortcut(.cancelAction)

@@ -49,13 +49,13 @@ private struct SettingsTabCommands: View {
             } label: {
                 Text("General Settings", bundle: .module)
             }
-            .keyboardShortcut("1", localization: .custom)
+            .keyboardShortcut("1")
             Button {
                 navigation.openSettings(.engines)
             } label: {
                 Text("Engine Settings", bundle: .module)
             }
-            .keyboardShortcut("2", localization: .custom)
+            .keyboardShortcut("2")
         }
         .disabled(navigation.settings == nil || navigation.dialog != nil)
         Divider()

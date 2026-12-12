@@ -13,7 +13,7 @@ struct EnginesPane: View {
             }
             HStack(alignment: .top, spacing: 20) {
                 EngineList(navigation: navigation, engines: engines)
-                    .frame(width: 206)
+                    .frame(width: PanelSize.engineList)
                 if let engine = engines.selectedEngine {
                     EngineDetail(engines: engines, engine: engine, navigation: navigation)
                         .id(engine.id)
@@ -131,7 +131,7 @@ private struct EngineList: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .icon(12, weight: .medium)
+                .icon(IconSize.small, weight: .medium)
         }
         .buttonStyle(.bilbyIcon(width: 24, height: 22))
         .help(Text(label, bundle: .module))

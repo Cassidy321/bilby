@@ -63,7 +63,7 @@ struct SuggestionField: View {
             if !suggestions.isEmpty {
                 Button(action: showSuggestions) {
                     Image(systemName: "chevron.down")
-                        .icon(10, weight: .semibold)
+                        .icon(IconSize.chevron, weight: .semibold)
                 }
                 .buttonStyle(.bilbyIcon(width: 20, height: 20))
                 .focusable(false)
@@ -112,7 +112,7 @@ struct SelectField<Value: Hashable>: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
-                    .icon(10, weight: .semibold)
+                    .icon(IconSize.chevron, weight: .semibold)
                     .foregroundStyle(Color(.text2))
             }
         }

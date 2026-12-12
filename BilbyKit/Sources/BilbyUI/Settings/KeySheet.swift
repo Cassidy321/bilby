@@ -34,7 +34,7 @@ struct KeySheet: View {
         .padding(.horizontal, 22)
         .padding(.top, 20)
         .padding(.bottom, 18)
-        .frame(width: 400)
+        .frame(width: PanelSize.keySheet)
         .onAppear { isFocused = true }
     }
 }

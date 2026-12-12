@@ -31,7 +31,7 @@ struct GeneralSettings: View {
             }
             .toggleStyle(BilbySwitchStyle())
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: PanelSize.generalForm)
         .padding(.vertical, 22)
         .padding(.horizontal, Spacing.space5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

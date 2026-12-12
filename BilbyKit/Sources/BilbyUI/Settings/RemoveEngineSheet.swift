@@ -32,7 +32,7 @@ struct RemoveEngineSheet: View {
         }
         .multilineTextAlignment(.center)
         .padding(20)
-        .frame(width: 300)
+        .frame(width: PanelSize.confirmation)
     }
 }
 

@@ -10,9 +10,9 @@ struct EngineButton: View {
         Button(action: showMenu) {
             HStack(spacing: 9) {
                 Image(systemName: "waveform")
-                    .icon(13)
+                    .icon(IconSize.regular)
                     .foregroundStyle(Color(.text2))
-                    .frame(width: IconSize.regular)
+                    .frame(width: IconSize.slot)
                 Text(engines.defaultEngine?.name ?? localized("No engine"))
                     .textStyle(.strong)
                     .foregroundStyle(Color(.text))
@@ -23,9 +23,9 @@ struct EngineButton: View {
                     StatusIcon(badge: badge)
                 }
                 Image(systemName: "chevron.up.chevron.down")
-                    .icon(10, weight: .medium)
+                    .icon(IconSize.chevron, weight: .medium)
                     .foregroundStyle(Color(.text3))
-                    .frame(width: IconSize.chevron)
+                    .frame(width: IconSize.small)
             }
         }
         .buttonStyle(EngineButtonStyle(isOpen: menu.isOpen))

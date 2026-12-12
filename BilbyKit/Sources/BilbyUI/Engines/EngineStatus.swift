@@ -147,15 +147,16 @@ struct StatusIcon: View {
                 Spinner()
             case .warning:
                 Image(systemName: "exclamationmark.triangle.fill")
+                    .icon(IconSize.small)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(Color(.onAccent), Color(.warnInk))
             case .failure:
                 Image(systemName: "exclamationmark.circle.fill")
+                    .icon(IconSize.small)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(Color(.onStop), Color(.dangerInk))
             }
         }
-        .font(.system(size: 12))
         .accessibilityHidden(true)
     }
 }

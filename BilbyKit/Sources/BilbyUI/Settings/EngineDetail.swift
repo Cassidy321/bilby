@@ -120,14 +120,15 @@ struct EngineDetail: View {
     private var parameters: some View {
         ForEach($draft.parameters) { $parameter in
             HStack(spacing: Spacing.space1) {
-                InputField(label: localized("Parameter name"), text: $parameter.name, width: 178)
+                InputField(label: localized("Parameter name"), text: $parameter.name, width: FieldWidth.parameterName)
                     .focused($focus, equals: .parameter(parameter.id))
-                InputField(label: localized("Parameter value"), text: $parameter.value, width: 116)
+                InputField(
+                    label: localized("Parameter value"), text: $parameter.value, width: FieldWidth.parameterValue)
                 Button {
                     draft.parameters.removeAll { $0.id == parameter.id }
                 } label: {
                     Image(systemName: "minus")
-                        .icon(12, weight: .medium)
+                        .icon(IconSize.small, weight: .medium)
                 }
                 .buttonStyle(.bilbyIcon(width: 24, height: 24))
                 .help(Text("Remove the parameter", bundle: .module))
@@ -141,7 +142,7 @@ struct EngineDetail: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
-                    .icon(10, weight: .medium)
+                    .icon(IconSize.chevron, weight: .medium)
                 Text("Add a parameter", bundle: .module)
             }
         }

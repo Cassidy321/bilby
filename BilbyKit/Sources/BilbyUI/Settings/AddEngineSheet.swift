@@ -139,7 +139,7 @@ struct AddEngineSheet: View {
         .padding(.horizontal, 22)
         .padding(.top, 20)
         .padding(.bottom, 18)
-        .frame(width: 470)
+        .frame(width: PanelSize.addSheet)
         .onAppear { choose(service) }
         .onChange(of: address) { accountID = existingAccounts.first?.id }
         .onChange(of: model) {

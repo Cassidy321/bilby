@@ -78,7 +78,7 @@ struct DisclosureToggle: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "chevron.right")
-                    .icon(10, weight: .semibold)
+                    .icon(IconSize.chevron, weight: .semibold)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 Text(title, bundle: .module)
             }

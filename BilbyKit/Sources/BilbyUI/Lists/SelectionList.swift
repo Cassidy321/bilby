@@ -82,9 +82,9 @@ struct SectionRow: View {
         SelectableRow(isSelected: isSelected, isOutlined: false, select: select) {
             HStack(spacing: 9) {
                 Image(systemName: symbol)
-                    .icon(13)
+                    .icon(IconSize.regular)
                     .foregroundStyle(isSelected ? Color(.selectedIcon) : Color(.text2))
-                    .frame(width: IconSize.regular)
+                    .frame(width: IconSize.slot)
                     .accessibilityHidden(true)
                 Text(title, bundle: .module)
                     .textStyle(.control)

@@ -195,15 +195,15 @@ private struct MenuRow: View {
                 Color.clear
                 if item.isChecked {
                     Image(systemName: "checkmark")
-                        .icon(11, weight: .semibold)
+                        .icon(IconSize.checkmark, weight: .semibold)
                         .foregroundStyle(Color(.text))
                 } else if let symbol = item.symbol {
                     Image(systemName: symbol)
-                        .icon(12)
+                        .icon(IconSize.small)
                         .foregroundStyle(Color(.text2))
                 }
             }
-            .frame(width: IconSize.regular, height: IconSize.regular)
+            .frame(width: IconSize.slot, height: IconSize.slot)
             Text(item.title)
                 .textStyle(.body)
                 .foregroundStyle(Color(.text))
