@@ -1,20 +1,20 @@
 import SwiftUI
 
 public struct Ears: View {
-    private let voice: Double
-    private let call: Double
+    private let voice: Double?
+    private let call: Double?
     private let size: EarsSize
 
-    public init(voice: Double, call: Double, size: EarsSize) {
-        self.voice = voice
-        self.call = call
+    public init(voice: Double?, call: Double?, size: EarsSize) {
+        self.voice = EarMotion.normalized(voice)
+        self.call = EarMotion.normalized(call)
         self.size = size
     }
 
     public var body: some View {
         HStack(alignment: .bottom, spacing: size.gap) {
-            Ear(level: voice, size: size)
-            Ear(level: call, size: size)
+            Ear(level: voice, side: .voice, size: size)
+            Ear(level: call, side: .call, size: size)
         }
         .frame(height: size.maxHeight, alignment: .bottom)
         .accessibilityElement(children: .ignore)
@@ -27,34 +27,46 @@ public struct Ears: View {
 }
 
 private struct Ear: View {
-    let level: Double
+    let level: Double?
+    let side: EarSide
     let size: EarsSize
-    @State private var shown: Double
+    @State private var shown: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(level: Double, size: EarsSize) {
+    init(level: Double?, side: EarSide, size: EarsSize) {
         self.level = level
+        self.side = side
         self.size = size
         _shown = State(initialValue: level)
     }
 
     var body: some View {
-        Capsule()
-            .fill(shown > 0 ? Color(.saffron) : size.flatColor)
+        Capsule(style: .circular)
+            .fill(shown == nil ? size.flatColor : Color(.saffron))
             .frame(width: size.width, height: EarMotion.height(level: shown, size: size))
+            .rotationEffect(EarMotion.tilt(level: shown, side: side), anchor: .bottom)
             .onChange(of: level) { old, new in
-                withAnimation(EarMotion.animation(from: old, to: new, reduceMotion: reduceMotion)) {
+                let animation = EarMotion.animation(
+                    from: EarMotion.height(level: old, size: size),
+                    to: EarMotion.height(level: new, size: size),
+                    reduceMotion: reduceMotion
+                )
+                withAnimation(animation) {
                     shown = new
                 }
             }
     }
 }
 
-#Preview("Sizes") {
-    HStack(alignment: .bottom, spacing: 40) {
-        Ears(voice: 0.7, call: 0.4, size: .recording)
-        Ears(voice: 0.7, call: 0, size: .compact)
-        Ears(voice: 0, call: 0.5, size: .inline)
+#Preview("States") {
+    Grid(alignment: .bottom, horizontalSpacing: 56, verticalSpacing: 32) {
+        ForEach([EarsSize.recording, .compact, .inline], id: \.self) { size in
+            GridRow {
+                Ears(voice: 0.8, call: 0.4, size: size)
+                Ears(voice: 0, call: 0, size: size)
+                Ears(voice: 0.5, call: nil, size: size)
+            }
+        }
     }
     .padding(40)
 }

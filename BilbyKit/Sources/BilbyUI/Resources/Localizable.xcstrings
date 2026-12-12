@@ -721,16 +721,6 @@
         }
       }
     },
-    "no sound" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aucun son"
-          }
-        }
-      }
-    },
     "No times" : {
       "localizations" : {
         "fr" : {
@@ -1067,6 +1057,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Affiché"
+          }
+        }
+      }
+    },
+    "silent" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "silence"
+          }
+        }
+      }
+    },
+    "source missing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "source absente"
           }
         }
       }
