@@ -221,6 +221,22 @@ struct EnginesModelTests {
         #expect(model.keyEndings.isEmpty)
     }
 
+    @Test(arguments: [nil, "not json"])
+    func launchingWithoutReadableSettingsKeepsTheKeys(content: String?) async throws {
+        let account = account
+        try keys.setKey("sk-1", for: account.id)
+        let name = "lost-\(UUID().uuidString).json"
+        if let content {
+            try Data(content.utf8).write(to: folder.appending(path: name))
+        }
+        let model = makeModel(file: name)
+
+        await model.load()
+
+        #expect(model.isLoaded)
+        #expect(try keys.key(for: account.id) == "sk-1")
+    }
+
     @Test func settingsFromANewerBilbyAreShownButNotChanged() async throws {
         let file = folder.appending(path: "newer.json")
         let account = account

@@ -82,6 +82,48 @@ struct EngineRegistryTests {
         #expect(try keys.key(for: groq.id) == "sk-groq")
     }
 
+    @Test func missingSettingsNeverPruneKeys() async throws {
+        try keys.setKey("sk-mistral", for: mistral.id)
+
+        let pruned = try await registry.pruneOrphanKeys()
+
+        #expect(pruned.isEmpty)
+        #expect(try keys.key(for: mistral.id) == "sk-mistral")
+    }
+
+    @Test func unreadableSettingsNeverPruneKeys() async throws {
+        try await registry.add(engine("Voxtral mini", mistral), account: mistral, key: "sk-mistral")
+        try Data("not json".utf8).write(to: file)
+
+        _ = try await registry.settings()
+        try await registry.pruneOrphanKeys()
+
+        #expect(try keys.key(for: mistral.id) == "sk-mistral")
+    }
+
+    @Test func settingsFromANewerBilbyNeverPruneKeys() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"formatVersion":2,"accounts":[],"engines":[]}"#.utf8).write(to: file)
+        try keys.setKey("sk-mistral", for: mistral.id)
+
+        try await registry.pruneOrphanKeys()
+
+        #expect(try keys.key(for: mistral.id) == "sk-mistral")
+    }
+
+    @Test func aKeyAddedDuringPruningIsKept() async throws {
+        try await registry.add(engine("Groq turbo", groq), account: groq, key: "sk-groq")
+        var settings = try await registry.settings()
+        settings.add(engine("Voxtral mini", mistral), account: mistral)
+        let added = try BilbyJSON.encoder().encode(settings)
+        let store = AddingKeyStore(memory: keys, account: mistral.id) { [file] in try added.write(to: file) }
+
+        try await EngineRegistry(store: EngineSettingsStore(file: file), keys: store).pruneOrphanKeys()
+
+        #expect(try keys.key(for: mistral.id) == "sk-mistral")
+        #expect(try keys.key(for: groq.id) == "sk-groq")
+    }
+
     @Test func anEditedEngineIsSavedInPlace() async throws {
         let mini = engine("Mini", mistral)
         try await registry.add(mini, account: mistral, key: "k")
@@ -107,5 +149,21 @@ struct EngineRegistryTests {
 
         #expect(settings.defaultEngine == turbo)
         #expect(try await registry.settings().defaultEngine == turbo)
+    }
+}
+
+private struct AddingKeyStore: KeyStore {
+    let memory: MemoryKeyStore
+    let account: UUID
+    let saveSettings: @Sendable () throws -> Void
+
+    func key(for account: UUID) throws -> String? { try memory.key(for: account) }
+    func setKey(_ key: String, for account: UUID) throws { try memory.setKey(key, for: account) }
+    func removeKey(for account: UUID) throws { try memory.removeKey(for: account) }
+
+    func accounts() throws -> [UUID] {
+        try saveSettings()
+        try memory.setKey("sk-mistral", for: account)
+        return try memory.accounts()
     }
 }

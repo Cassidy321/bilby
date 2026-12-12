@@ -17,11 +17,15 @@ public actor EngineSettingsStore {
     }
 
     public func load() throws -> EngineSettings {
+        try loadSaved() ?? EngineSettings()
+    }
+
+    func loadSaved() throws -> EngineSettings? {
         let data: Data
         do {
             data = try Data(contentsOf: file)
         } catch CocoaError.fileReadNoSuchFile {
-            return EngineSettings()
+            return nil
         }
         do {
             return try BilbyJSON.decoder().decode(EngineSettings.self, from: data)
@@ -30,7 +34,7 @@ public actor EngineSettingsStore {
                 path: "engines.corrupt-\(Int(Date().timeIntervalSince1970)).json")
             try FileManager.default.moveItem(at: file, to: aside)
             logger.error("Unreadable engine settings moved to \(aside.lastPathComponent, privacy: .public): \(error)")
-            return EngineSettings()
+            return nil
         }
     }
 
