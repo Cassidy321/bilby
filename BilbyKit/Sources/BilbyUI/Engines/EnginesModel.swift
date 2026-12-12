@@ -63,7 +63,7 @@ public final class EnginesModel {
         } catch {
             logger.error("Engine settings unreadable: \(error)")
             failure = String(
-                localized: "Bilby couldn't read your engines: \(error.localizedDescription)", bundle: .module)
+                localized: "Bilby couldn’t read your engines: \(error.localizedDescription)", bundle: .module)
             return
         }
         let known = Set(settings.engines.map(\.id))
@@ -125,8 +125,9 @@ public final class EnginesModel {
     }
 
     func update(_ engine: Engine) {
-        guard settings.engines.contains(where: { $0.id == engine.id }) else { return }
+        guard let saved = settings.engines.first(where: { $0.id == engine.id }) else { return }
         settings.update(engine)
+        if engine.model != saved.model || engine.parameters != saved.parameters { forget(engine.id) }
         persist { try await $0.update(engine) }
     }
 
@@ -240,7 +241,7 @@ public final class EnginesModel {
 
     private func report(_ error: any Error) {
         logger.error("Engine settings: \(error)")
-        failure = String(localized: "Bilby couldn't save your engines: \(error.localizedDescription)", bundle: .module)
+        failure = String(localized: "Bilby couldn’t save your engines: \(error.localizedDescription)", bundle: .module)
     }
 
     private func savedTests() -> [UUID: EngineTestResult] {

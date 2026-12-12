@@ -73,7 +73,7 @@ enum EngineMenu {
                     title: engine.name,
                     spokenTitle: status.problem.map { "\(engine.name), \($0)" },
                     isChecked: engines.defaultEngine?.id == engine.id,
-                    badge: status.badge,
+                    badge: { engines.status(of: engine).badge },
                     isEnabled: canEdit
                 ) { engines.makeDefault(engine) })
         }

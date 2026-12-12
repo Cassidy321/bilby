@@ -46,13 +46,13 @@ extension EnginesModel {
         if removalDeletesKey(engine), let account = account(for: engine) {
             sentences.append(
                 localized(
-                    "It's the last engine of the \(account.name) account: its key will be removed from your Keychain."))
+                    "It’s the last engine of the \(account.name) account: its key will be removed from your Keychain."))
         }
         if defaultEngine?.id == engine.id {
             if let next = settings.engines.first(where: { $0.id != engine.id }) {
                 sentences.append(localized("\(next.name) will become the default engine."))
             } else {
-                sentences.append(localized("No engine will be left: Bilby won't be able to transcribe."))
+                sentences.append(localized("No engine will be left: Bilby won’t be able to transcribe."))
             }
         }
         return sentences

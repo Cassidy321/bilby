@@ -60,6 +60,7 @@ private struct EngineList: View {
                         } set: {
                             engines.selectedID = $0
                         },
+                        spoken: spoken,
                         delete: removeSelected
                     ) {
                         LazyVStack(alignment: .leading, spacing: 2) {
@@ -101,28 +102,37 @@ private struct EngineList: View {
         }
     }
 
+    private func spoken(_ id: UUID) -> String {
+        guard let engine = engines.engines.first(where: { $0.id == id }) else { return "" }
+        let role = engines.defaultEngine?.id == id ? localized("default") : nil
+        let detail = engines.status(of: engine).problem ?? engine.model
+        return [engine.name, role, detail].compactMap { $0 }.joined(separator: ", ")
+    }
+
     private func header(_ account: Account) -> some View {
         let key = engines.keyEndings[account.id].map(MaskedKey.init)
         let needsKey = engines.preset(for: account)?.needsKey ?? false
-        let detail = key?.shown ?? (needsKey ? localized("no key") : account.host)
+        let place = needsKey ? localized("no key") : account.host == account.name ? nil : account.host
         return HStack(alignment: .firstTextBaseline, spacing: Spacing.space2) {
             Text(account.name)
                 .textStyle(.smallStrong)
                 .foregroundStyle(Color(.text2))
                 .lineLimit(1)
             Spacer(minLength: 0)
-            Text(detail)
-                .textStyle(.small)
-                .monospacedDigit()
-                .foregroundStyle(Color(.text3))
-                .lineLimit(1)
-                .truncationMode(.middle)
+            if let detail = key?.shown ?? place {
+                Text(detail)
+                    .textStyle(.small)
+                    .monospacedDigit()
+                    .foregroundStyle(Color(.text3))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
         }
         .padding(.horizontal, 9)
         .padding(.top, Spacing.space1)
         .padding(.bottom, 3)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(account.name), \(key?.spoken ?? detail)")
+        .accessibilityLabel([account.name, key?.spoken ?? place].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isHeader)
     }
 

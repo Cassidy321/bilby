@@ -94,7 +94,7 @@ final class MenuSession {
 
     private func listen() {
         monitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+            matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         ) { [weak self] event in
             guard let self else { return event }
             return consumes(event) ? nil : event
@@ -113,7 +113,11 @@ final class MenuSession {
     }
 
     private func consumes(_ event: NSEvent) -> Bool {
-        event.type == .keyDown ? consumesKey(event) : consumesClick(event)
+        switch event.type {
+        case .keyDown: consumesKey(event)
+        case .scrollWheel: event.window !== panel
+        default: consumesClick(event)
+        }
     }
 
     private func consumesClick(_ event: NSEvent) -> Bool {

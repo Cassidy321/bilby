@@ -11,6 +11,12 @@ enum SidebarSection: CaseIterable, Hashable, Identifiable {
         }
     }
 
+    var spokenTitle: String {
+        switch self {
+        case .meetings: localized("Meetings")
+        }
+    }
+
     var symbol: String {
         switch self {
         case .meetings: "list.bullet"

@@ -13,7 +13,8 @@ struct Sidebar: View {
                     selection
                 } set: { section in
                     section.map { selection = $0 }
-                }
+                },
+                spoken: \.spokenTitle
             ) {
                 VStack(spacing: 2) {
                     ForEach(SidebarSection.allCases) { section in

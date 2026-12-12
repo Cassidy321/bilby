@@ -5,7 +5,7 @@ struct MenuItem {
     var spokenTitle: String?
     var symbol: String?
     var isChecked = false
-    var badge: StatusBadge?
+    var badge: (@MainActor () -> StatusBadge?)?
     var shortcut: String?
     var isEnabled = true
     var perform: @MainActor () -> Void

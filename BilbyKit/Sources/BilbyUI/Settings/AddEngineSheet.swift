@@ -45,6 +45,7 @@ struct AddEngineSheet: View {
     @State private var name = ""
     @State private var nameEdited = false
     @FocusState private var focus: Field?
+    @Environment(\.openURL) private var openURL
 
     private var preset: Preset? {
         service.presetID.flatMap { id in engines.presets.first { $0.id == id } }
@@ -150,18 +151,14 @@ struct AddEngineSheet: View {
         }
     }
 
-    @ViewBuilder
     private var addressField: some View {
         let isInvalid = !address.isEmpty && baseURL == nil
-        InputField(
+        return InputField(
             label: localized("Address"), text: $address,
             prompt: service == .network ? "http://192.168.1.40:8000/v1" : "https://api.example.com/v1",
-            isInvalid: isInvalid
+            problem: isInvalid ? localized("Enter the full address, starting with https:// or http://.") : nil
         )
         .focused($focus, equals: .address)
-        if isInvalid {
-            FieldError("Enter the full address, starting with https:// or http://.")
-        }
     }
 
     private func accountField(_ baseURL: URL) -> some View {
@@ -186,23 +183,27 @@ struct AddEngineSheet: View {
 
     @ViewBuilder
     private var keyField: some View {
-        InputField(label: localized("API key"), text: $key, isSecret: true, isInvalid: keyWouldLeakInClear)
-            .focused($focus, equals: .key)
-        if keyWouldLeakInClear {
-            FieldError("A key is only sent over HTTPS or to this Mac.")
-        } else {
+        InputField(
+            label: localized("API key"), text: $key, isSecret: true,
+            problem: keyWouldLeakInClear ? localized("A key is only sent over HTTPS or to this Mac.") : nil
+        )
+        .focused($focus, equals: .key)
+        if !keyWouldLeakInClear {
             Caption(
                 service == .other
-                    ? "Stored in your Mac's Keychain. Leave empty if the service doesn't ask for one."
-                    : "Stored in your Mac's Keychain.")
+                    ? "Stored in your Mac’s Keychain. Leave empty if the service doesn’t ask for one."
+                    : "Stored in your Mac’s Keychain.")
         }
         if let page = preset?.keyPage {
-            Link(destination: page) {
+            Button {
+                openURL(page)
+            } label: {
                 Text("Where to find my \(preset?.name ?? "") key ↗", bundle: .module)
-                    .textStyle(.small)
-                    .underline(color: Color(.focus))
-                    .foregroundStyle(Color(.text2))
             }
+            .buttonStyle(.bilbyLink)
+            .accessibilityLabel(Text("Where to find my \(preset?.name ?? "") key", bundle: .module))
+            .accessibilityRemoveTraits(.isButton)
+            .accessibilityAddTraits(.isLink)
         }
     }
 
@@ -212,9 +213,14 @@ struct AddEngineSheet: View {
         accountID = existingAccounts.first?.id
         key = ""
         nameEdited = false
-        model = preset?.models.first ?? ""
+        model = unusedModel ?? preset?.models.first ?? ""
         name = usualName
         focusSoon(service.asksForAddress ? .address : asksForKey ? .key : .model)
+    }
+
+    private var unusedModel: String? {
+        let used = engines.settings.engines.filter { $0.accountID == accountID }.map(\.model)
+        return preset?.models.first { !used.contains($0) }
     }
 
     private func focusSoon(_ field: Field?) {

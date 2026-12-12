@@ -116,6 +116,32 @@ struct IconButtonStyle: ButtonStyle {
     }
 }
 
+struct LinkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(configuration: configuration)
+    }
+
+    private struct Surface: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .textStyle(.small)
+                .underline(color: Color(.focus))
+                .foregroundStyle(isHovered || configuration.isPressed ? Color(.text) : Color(.text2))
+                .contentShape(.rect)
+                .focusRing(isFocused, radius: 2)
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+extension ButtonStyle where Self == LinkButtonStyle {
+    static var bilbyLink: Self { LinkButtonStyle() }
+}
+
 extension ButtonStyle where Self == BilbyButtonStyle {
     static var bilby: Self { BilbyButtonStyle() }
 

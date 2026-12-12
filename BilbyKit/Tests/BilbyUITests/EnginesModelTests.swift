@@ -237,6 +237,30 @@ struct EnginesModelTests {
         #expect(try keys.key(for: account.id) == "sk-1")
     }
 
+    @Test func aResultIsForgottenWhenTheModelOrTheParametersChange() async throws {
+        let model = makeModel()
+        await model.load()
+        let account = account
+        var engine = model.add(Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k")
+        try await settle(model)
+
+        engine.name = "Renamed"
+        model.update(engine)
+        #expect(model.tests[engine.id] != nil)
+
+        engine.model = "another-model"
+        model.update(engine)
+        #expect(model.tests[engine.id] == nil)
+
+        model.test(engine)
+        engine.parameters = [Parameter("diarize", "true")]
+        model.update(engine)
+        #expect(!model.testing.contains(engine.id))
+        try await settle(model)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.tests[engine.id] == nil)
+    }
+
     @Test func theSelectionFollowsAddedAndRemovedEngines() async throws {
         let model = makeModel()
         await model.load()

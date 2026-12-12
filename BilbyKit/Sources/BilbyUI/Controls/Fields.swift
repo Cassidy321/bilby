@@ -13,29 +13,31 @@ struct InputField: View {
     @Binding var text: String
     var prompt: String?
     var isSecret = false
-    var isInvalid = false
+    var problem: String?
     var width: CGFloat? = FieldWidth.regular
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        Group {
-            if isSecret {
-                SecureField(text: $text, prompt: placeholder) { Text(label) }
-            } else {
-                TextField(text: $text, prompt: placeholder) { Text(label) }
+        VStack(alignment: .leading, spacing: 3) {
+            Group {
+                if isSecret {
+                    SecureField(text: $text, prompt: fieldPrompt(prompt)) { Text(label) }
+                } else {
+                    TextField(text: $text, prompt: fieldPrompt(prompt)) { Text(label) }
+                }
             }
+            .textFieldStyle(.plain)
+            .labelsHidden()
+            .focused($isFocused)
+            .accessibilityLabel(label)
+            .accessibilityHint(problem ?? "")
+            .padding(.horizontal, 9)
+            .fieldFrame(isFocused: isFocused, isInvalid: problem != nil)
+            .frame(width: width)
+            .onTapGesture { isFocused = true }
+            FieldProblem(text: problem)
         }
-        .textFieldStyle(.plain)
-        .labelsHidden()
-        .focused($isFocused)
-        .accessibilityLabel(label)
-        .padding(.horizontal, 9)
-        .fieldFrame(isFocused: isFocused, isInvalid: isInvalid)
-        .frame(width: width)
-        .onTapGesture { isFocused = true }
     }
-
-    private var placeholder: Text { fieldPrompt(prompt) }
 }
 
 struct SuggestionField: View {
@@ -44,38 +46,42 @@ struct SuggestionField: View {
     @Binding var text: String
     let suggestions: [String]
     var prompt: String?
-    var isInvalid = false
+    var problem: String?
     @State private var menu = MenuPresenter()
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            TextField(text: $text, prompt: fieldPrompt(prompt)) { Text(label) }
-                .textFieldStyle(.plain)
-                .labelsHidden()
-                .focused($isFocused)
-                .accessibilityLabel(label)
-                .onKeyPress(.downArrow) {
-                    guard !suggestions.isEmpty, !menu.isOpen else { return .ignored }
-                    showSuggestions()
-                    return .handled
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                TextField(text: $text, prompt: fieldPrompt(prompt)) { Text(label) }
+                    .textFieldStyle(.plain)
+                    .labelsHidden()
+                    .focused($isFocused)
+                    .accessibilityLabel(label)
+                    .accessibilityHint(problem ?? "")
+                    .onKeyPress(.downArrow) {
+                        guard !suggestions.isEmpty, !menu.isOpen else { return .ignored }
+                        showSuggestions()
+                        return .handled
+                    }
+                if !suggestions.isEmpty {
+                    Button(action: showSuggestions) {
+                        Image(systemName: "chevron.down")
+                            .icon(IconSize.chevron, weight: .semibold)
+                    }
+                    .buttonStyle(.bilbyIcon(width: 20, height: 20))
+                    .focusable(false)
+                    .accessibilityLabel(listLabel)
+                    .padding(.trailing, -5)
                 }
-            if !suggestions.isEmpty {
-                Button(action: showSuggestions) {
-                    Image(systemName: "chevron.down")
-                        .icon(IconSize.chevron, weight: .semibold)
-                }
-                .buttonStyle(.bilbyIcon(width: 20, height: 20))
-                .focusable(false)
-                .accessibilityLabel(listLabel)
-                .padding(.trailing, -5)
             }
+            .padding(.horizontal, 9)
+            .fieldFrame(isFocused: isFocused, isInvalid: problem != nil)
+            .frame(width: FieldWidth.regular)
+            .menuAnchor(menu)
+            .onTapGesture { isFocused = true }
+            FieldProblem(text: problem)
         }
-        .padding(.horizontal, 9)
-        .fieldFrame(isFocused: isFocused, isInvalid: isInvalid)
-        .frame(width: FieldWidth.regular)
-        .menuAnchor(menu)
-        .onTapGesture { isFocused = true }
     }
 
     private func showSuggestions() {
@@ -84,6 +90,20 @@ struct SuggestionField: View {
             suggestions.map { suggestion in
                 .item(MenuItem(title: suggestion, isChecked: suggestion == text) { text = suggestion })
             }, label: listLabel, placement: .field, whileTyping: true)
+    }
+}
+
+private struct FieldProblem: View {
+    let text: String?
+
+    var body: some View {
+        if let text {
+            Text(text)
+                .textStyle(.small)
+                .foregroundStyle(Color(.dangerInk))
+                .fixedSize(horizontal: false, vertical: true)
+                .onAppear { VoiceOver.say(text) }
+        }
     }
 }
 
@@ -105,7 +125,7 @@ struct SelectField<Value: Hashable>: View {
 
     var body: some View {
         Button(action: showOptions) {
-            HStack(spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(chosen?.title ?? "")
                     .textStyle(.body)
                     .lineLimit(1)

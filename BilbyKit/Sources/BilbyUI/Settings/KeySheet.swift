@@ -18,7 +18,7 @@ struct KeySheet: View {
             InputField(label: localized("API key"), text: $key, isSecret: true, width: nil)
                 .focused($isFocused)
                 .padding(.bottom, 5)
-            Caption("Stored in your Mac's Keychain.")
+            Caption("Stored in your Mac’s Keychain.")
             if !shared.isEmpty {
                 Caption("Also used by \(shared.map(\.name).formatted(.list(type: .and))).")
                     .padding(.top, 2)

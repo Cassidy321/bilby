@@ -78,17 +78,17 @@ enum EngineStatus: Equatable {
         let host = result.host
         switch result.outcome {
         case .answered(timing: .none, _):
-            return Text("Ready, but without timing: the transcript won't follow the audio", bundle: .module)
+            return Text("Ready, but without timing: the transcript won’t follow the audio", bundle: .module)
         case .answered(let timing, let speakers):
             switch (timing, speakers) {
             case (.word, true):
                 return Text("Ready · timing per passage and per word · separate voices", bundle: .module)
             case (.word, false):
-                return Text("Ready · timing per passage and per word · doesn't separate voices", bundle: .module)
+                return Text("Ready · timing per passage and per word · doesn’t separate voices", bundle: .module)
             case (_, true):
                 return Text("Ready · timing per passage · separate voices", bundle: .module)
             case (_, false):
-                return Text("Ready · timing per passage · doesn't separate voices", bundle: .module)
+                return Text("Ready · timing per passage · doesn’t separate voices", bundle: .module)
             }
         case .failed(let failure, let status):
             let code = status.map { " (\($0))" } ?? ""
@@ -96,16 +96,16 @@ enum EngineStatus: Equatable {
             case .unauthorized:
                 guard let status else { return Text("Key refused by \(host)", bundle: .module) }
                 return Text("Key refused by \(host) (error \(String(status)))", bundle: .module)
-            case .offline: return Text("\(host) isn't responding", bundle: .module)
+            case .offline: return Text("\(host) isn’t responding", bundle: .module)
             case .server: return Text("Server error at \(host)\(code)", bundle: .module)
             case .rateLimited: return Text("Too many requests to \(host)\(code), try again shortly", bundle: .module)
             case .tooLarge: return Text("\(host) refuses the upload size\(code)", bundle: .module)
             case .rejected:
                 return status == nil
-                    ? Text("Bilby refused the connection to \(host): it isn't secure", bundle: .module)
+                    ? Text("Bilby refused the connection to \(host): it isn’t secure", bundle: .module)
                     : Text("\(host) refused the request\(code)", bundle: .module)
             case .unreadable: return Text("\(host) answered in an unknown format", bundle: .module)
-            case .local: return Text("Bilby couldn't prepare the test", bundle: .module)
+            case .local: return Text("Bilby couldn’t prepare the test", bundle: .module)
             }
         }
     }

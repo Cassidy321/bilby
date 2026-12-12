@@ -52,7 +52,8 @@ struct SettingsSheet: View {
                     tab
                 } set: {
                     navigation.openSettings($0)
-                }
+                },
+                spoken: { localized($0 == .general ? "General" : "Engines") }
             ) {
                 VStack(spacing: 2) {
                     row(.general, title: "General", symbol: "slider.horizontal.3")

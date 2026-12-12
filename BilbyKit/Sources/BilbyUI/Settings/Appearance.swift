@@ -28,9 +28,9 @@ enum Appearance: String, CaseIterable, Identifiable {
 
     var caption: LocalizedStringKey {
         switch self {
-        case .automatic: "Follows your Mac's appearance: Light or Dark."
-        case .light: "Bilby stays light, whatever your Mac's setting."
-        case .dark: "Bilby stays dark, whatever your Mac's setting."
+        case .automatic: "Follows your Mac’s appearance: Light or Dark."
+        case .light: "Bilby stays light, whatever your Mac’s setting."
+        case .dark: "Bilby stays dark, whatever your Mac’s setting."
         }
     }
 }

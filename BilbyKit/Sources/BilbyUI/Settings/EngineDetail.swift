@@ -4,6 +4,7 @@ import SwiftUI
 struct EngineDetail: View {
     private enum Field: Hashable {
         case parameter(UUID)
+        case addParameter
     }
 
     private static let ringMargin: CGFloat = 5
@@ -33,7 +34,6 @@ struct EngineDetail: View {
                 Hairline()
                     .padding(.vertical, Spacing.space4)
                 form
-                    .disabled(engines.settings.isReadOnly)
             }
             .padding(.top, Self.ringMargin)
             .padding(.horizontal, Self.ringMargin)
@@ -61,23 +61,30 @@ struct EngineDetail: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
-            FormRow(label: "Model:") {
-                SuggestionField(
-                    label: localized("Model"), listLabel: localized("Models of this service"), text: $draft.model,
-                    suggestions: preset?.models ?? [], isInvalid: draft.lacksModel)
-                if draft.lacksModel { FieldError("Enter the model's name.") }
+            Group {
+                FormRow(label: "Model:") {
+                    SuggestionField(
+                        label: localized("Model"), listLabel: localized("Models of this service"),
+                        text: $draft.model, suggestions: preset?.models ?? [],
+                        problem: draft.lacksModel ? localized("Enter the model’s name.") : nil)
+                }
+                FormRow(label: "Name:") {
+                    InputField(
+                        label: localized("Name"), text: $draft.name,
+                        problem: draft.lacksName ? localized("Give this engine a name.") : nil)
+                }
+                FormRow(label: "API key:", speaksLabel: true) { keyRow }
             }
-            FormRow(label: "Name:") {
-                InputField(label: localized("Name"), text: $draft.name, isInvalid: draft.lacksName)
-                if draft.lacksName { FieldError("Give this engine a name.") }
-            }
-            FormRow(label: "API key:", speaksLabel: true) { keyRow }
+            .disabled(engines.settings.isReadOnly)
             DisclosureToggle(title: "Advanced", isExpanded: $showsAdvanced)
                 .frame(width: FormLabelWidth.settings, alignment: .trailing)
                 .padding(.top, Spacing.space2)
             if showsAdvanced {
-                FormRow(label: "Parameters:", speaksLabel: true, spacing: 5) { parameters }
-                FormRow(label: "Upload limit:") { uploadLimit }
+                Group {
+                    FormRow(label: "Parameters:", speaksLabel: true, spacing: 5) { parameters }
+                    FormRow(label: "Upload limit:") { uploadLimit }
+                }
+                .disabled(engines.settings.isReadOnly)
             }
         }
     }
@@ -97,7 +104,7 @@ struct EngineDetail: View {
                     .foregroundStyle(Color(.text2))
                 keyButton("Add…")
             } else {
-                Text("None, this server doesn't ask for one", bundle: .module)
+                Text("None, this server doesn’t ask for one", bundle: .module)
                     .foregroundStyle(Color(.text2))
             }
         }
@@ -126,6 +133,7 @@ struct EngineDetail: View {
                     label: localized("Parameter value"), text: $parameter.value, width: FieldWidth.parameterValue)
                 Button {
                     draft.parameters.removeAll { $0.id == parameter.id }
+                    focus = .addParameter
                 } label: {
                     Image(systemName: "minus")
                         .icon(IconSize.small, weight: .medium)
@@ -143,10 +151,11 @@ struct EngineDetail: View {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
                     .icon(IconSize.chevron, weight: .medium)
-                Text("Add a parameter", bundle: .module)
+                Text("Add a Parameter", bundle: .module)
             }
         }
         .buttonStyle(.bilby(.quiet, isSmall: true))
+        .focused($focus, equals: .addParameter)
     }
 
     @ViewBuilder
@@ -167,37 +176,25 @@ struct EngineDetail: View {
 private struct EngineHeader: View {
     let engines: EnginesModel
     let engine: Engine
+    @FocusState private var testIsFocused: Bool
 
     var body: some View {
-        let status = engines.status(of: engine)
         VStack(alignment: .leading, spacing: Spacing.space1) {
-            HStack(spacing: Spacing.space2) {
-                Text(engine.name)
-                    .textStyle(.heading)
-                    .foregroundStyle(Color(.text))
-                    .lineLimit(1)
-                    .help(engine.name)
-                    .accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if engines.defaultEngine?.id != engine.id {
-                    Button {
-                        engines.makeDefault(engine)
-                    } label: {
-                        Text("Use as default", bundle: .module)
-                    }
-                    .buttonStyle(.bilby)
-                    .disabled(engines.settings.isReadOnly)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.space2) {
+                    title
+                        .fixedSize()
+                    Spacer(minLength: 0)
+                    actions
                 }
-                Button {
-                    engines.test(engine)
-                } label: {
-                    Text("Test", bundle: .module)
+                VStack(alignment: .leading, spacing: Spacing.space2) {
+                    title
+                        .frame(height: ControlHeight.regular)
+                    actions
                 }
-                .buttonStyle(.bilby)
-                .disabled(status.isTesting)
             }
             .padding(.trailing, 28)
-            EngineStatusLine(status: status)
+            EngineStatusLine(status: engines.status(of: engine))
                 .padding(.top, 2)
             if let route {
                 Text(route.sentence)
@@ -207,6 +204,38 @@ private struct EngineHeader: View {
                     .accessibilityLabel(route.spoken)
                     .padding(.top, 6)
             }
+        }
+    }
+
+    private var title: some View {
+        Text(engine.name)
+            .textStyle(.heading)
+            .foregroundStyle(Color(.text))
+            .lineLimit(1)
+            .help(engine.name)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var actions: some View {
+        HStack(spacing: Spacing.space2) {
+            if engines.defaultEngine?.id != engine.id {
+                Button {
+                    engines.makeDefault(engine)
+                    testIsFocused = true
+                } label: {
+                    Text("Use as Default", bundle: .module)
+                }
+                .buttonStyle(.bilby)
+                .disabled(engines.settings.isReadOnly)
+            }
+            Button {
+                engines.test(engine)
+            } label: {
+                Text("Test", bundle: .module)
+            }
+            .buttonStyle(.bilby)
+            .focused($testIsFocused)
+            .disabled(engines.status(of: engine).isTesting)
         }
     }
 

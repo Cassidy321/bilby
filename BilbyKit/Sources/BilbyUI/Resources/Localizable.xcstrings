@@ -11,7 +11,7 @@
         }
       }
     },
-    "%@ isn't responding" : {
+    "%@ isn’t responding" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -36,7 +36,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ refuse la taille de l'envoi%2$@"
+            "value" : "%1$@ refuse la taille de l’envoi%2$@"
           }
         }
       }
@@ -66,7 +66,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une clé n'est envoyée qu'en HTTPS ou à ce Mac."
+            "value" : "Une clé n’est envoyée qu’en HTTPS ou à ce Mac."
           }
         }
       }
@@ -91,7 +91,7 @@
         }
       }
     },
-    "Add a parameter" : {
+    "Add a Parameter" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -241,42 +241,42 @@
         }
       }
     },
-    "Bilby couldn't prepare the test" : {
+    "Bilby couldn’t prepare the test" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bilby n'a pas pu préparer le test"
+            "value" : "Bilby n’a pas pu préparer le test"
           }
         }
       }
     },
-    "Bilby couldn't read your engines: %@" : {
+    "Bilby couldn’t read your engines: %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bilby n'a pas pu lire tes moteurs : %@"
+            "value" : "Bilby n’a pas pu lire tes moteurs : %@"
           }
         }
       }
     },
-    "Bilby couldn't save your engines: %@" : {
+    "Bilby couldn’t save your engines: %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bilby n'a pas pu enregistrer tes moteurs : %@"
+            "value" : "Bilby n’a pas pu enregistrer tes moteurs : %@"
           }
         }
       }
     },
-    "Bilby refused the connection to %@: it isn't secure" : {
+    "Bilby refused the connection to %@: it isn’t secure" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bilby a refusé la connexion à %@ : elle n'est pas sûre"
+            "value" : "Bilby a refusé la connexion à %@ : elle n’est pas sûre"
           }
         }
       }
@@ -286,12 +286,12 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bilby envoie l'audio au service que tu choisis : Mistral, Groq, un serveur sur ton réseau, ou tout service compatible avec l'API d'OpenAI. Il te faut une clé chez ce service, sauf pour un serveur sur ton réseau."
+            "value" : "Bilby envoie l’audio au service que tu choisis : Mistral, Groq, un serveur sur ton réseau, ou tout service compatible avec l’API d’OpenAI. Il te faut une clé chez ce service, sauf pour un serveur sur ton réseau."
           }
         }
       }
     },
-    "Bilby stays dark, whatever your Mac's setting." : {
+    "Bilby stays dark, whatever your Mac’s setting." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -301,7 +301,7 @@
         }
       }
     },
-    "Bilby stays light, whatever your Mac's setting." : {
+    "Bilby stays light, whatever your Mac’s setting." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -391,6 +391,16 @@
         }
       }
     },
+    "Default engine: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moteur par défaut : %@"
+          }
+        }
+      }
+    },
     "Default engine: %@, %@" : {
       "localizations" : {
         "fr" : {
@@ -456,12 +466,12 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saisis l'adresse complète, qui commence par https:// ou http://."
+            "value" : "Saisis l’adresse complète, qui commence par https:// ou http://."
           }
         }
       }
     },
-    "Enter the model's name." : {
+    "Enter the model’s name." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -471,12 +481,12 @@
         }
       }
     },
-    "Follows your Mac's appearance: Light or Dark." : {
+    "Follows your Mac’s appearance: Light or Dark." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suit l'apparence de ton Mac : Clair ou Sombre."
+            "value" : "Suit l’apparence de ton Mac : Clair ou Sombre."
           }
         }
       }
@@ -551,12 +561,12 @@
         }
       }
     },
-    "It's the last engine of the %@ account: its key will be removed from your Keychain." : {
+    "It’s the last engine of the %@ account: its key will be removed from your Keychain." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C'est le dernier moteur du compte %@ : sa clé sera retirée du Trousseau."
+            "value" : "C’est le dernier moteur du compte %@ : sa clé sera retirée du Trousseau."
           }
         }
       }
@@ -771,7 +781,7 @@
         }
       }
     },
-    "No engine will be left: Bilby won't be able to transcribe." : {
+    "No engine will be left: Bilby won’t be able to transcribe." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -806,7 +816,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune réunion pour l'instant"
+            "value" : "Aucune réunion pour l’instant"
           }
         }
       }
@@ -831,12 +841,12 @@
         }
       }
     },
-    "None, this server doesn't ask for one" : {
+    "None, this server doesn’t ask for one" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune, ce serveur n'en demande pas"
+            "value" : "Aucune, ce serveur n’en demande pas"
           }
         }
       }
@@ -931,7 +941,7 @@
         }
       }
     },
-    "Ready · timing per passage and per word · doesn't separate voices" : {
+    "Ready · timing per passage and per word · doesn’t separate voices" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -951,7 +961,7 @@
         }
       }
     },
-    "Ready · timing per passage · doesn't separate voices" : {
+    "Ready · timing per passage · doesn’t separate voices" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -971,12 +981,12 @@
         }
       }
     },
-    "Ready, but without timing: the transcript won't follow the audio" : {
+    "Ready, but without timing: the transcript won’t follow the audio" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prêt, mais sans minutage : la transcription ne pourra pas suivre l'audio"
+            "value" : "Prêt, mais sans minutage : la transcription ne pourra pas suivre l’audio"
           }
         }
       }
@@ -1201,7 +1211,7 @@
         }
       }
     },
-    "Stored in your Mac's Keychain." : {
+    "Stored in your Mac’s Keychain." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1211,12 +1221,12 @@
         }
       }
     },
-    "Stored in your Mac's Keychain. Leave empty if the service doesn't ask for one." : {
+    "Stored in your Mac’s Keychain. Leave empty if the service doesn’t ask for one." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rangée dans le Trousseau de ton Mac. Laisse vide si le service n'en demande pas."
+            "value" : "Rangée dans le Trousseau de ton Mac. Laisse vide si le service n’en demande pas."
           }
         }
       }
@@ -1256,7 +1266,17 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testé à l'instant"
+            "value" : "Testé à l’instant"
+          }
+        }
+      }
+    },
+    "Testing %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test de %@ en cours"
           }
         }
       }
@@ -1276,7 +1296,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'audio part en un seul envoi."
+            "value" : "L’audio part en un seul envoi."
           }
         }
       }
@@ -1286,7 +1306,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ces réglages viennent d'une version plus récente de Bilby. Mets Bilby à jour pour les modifier."
+            "value" : "Ces réglages viennent d’une version plus récente de Bilby. Mets Bilby à jour pour les modifier."
           }
         }
       }
@@ -1371,7 +1391,7 @@
         }
       }
     },
-    "Use as default" : {
+    "Use as Default" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1387,6 +1407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Des versions avant leur sortie, pour aider à tester Bilby."
+          }
+        }
+      }
+    },
+    "Where to find my %@ key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où trouver ma clé %@"
           }
         }
       }
@@ -1476,7 +1506,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tes appels enregistrés et tes fichiers audio importés s'affichent ici."
+            "value" : "Tes appels enregistrés et tes fichiers audio importés s’affichent ici."
           }
         }
       }
@@ -1486,7 +1516,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ta voix : %1$@, l'appel : %2$@"
+            "value" : "ta voix : %1$@, l’appel : %2$@"
           }
         }
       }

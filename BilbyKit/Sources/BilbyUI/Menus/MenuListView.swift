@@ -71,9 +71,7 @@ final class MenuListView: NSView {
             window?.makeFirstResponder(target)
             NSAccessibility.post(element: target, notification: .focusedUIElementChanged)
         } else {
-            NSAccessibility.post(
-                element: NSApp as Any, notification: .announcementRequested,
-                userInfo: [.announcement: target.spoken, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+            VoiceOver.say(target.spoken)
         }
     }
 
@@ -210,7 +208,7 @@ private struct MenuRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let badge = item.badge {
+            if let badge = item.badge?() {
                 StatusIcon(badge: badge)
             } else if let shortcut = item.shortcut {
                 Text(shortcut)

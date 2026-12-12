@@ -1,3 +1,4 @@
+import AppKit
 import BilbyEngines
 import Foundation
 import SwiftUI
@@ -151,11 +152,24 @@ struct SelectionMoveTests {
 }
 
 struct InputModalityTests {
+    private func navigates(
+        _ characters: String, _ modifiers: NSEvent.ModifierFlags = [], whileTyping: Bool = false
+    ) -> Bool {
+        InputModality.navigates(characters: characters, modifiers: modifiers, whileTyping: whileTyping)
+    }
+
     @Test func onlyNavigationKeysShowTheFocusRing() {
-        #expect(InputModality.navigates(characters: "\t", modifiers: []))
-        #expect(InputModality.navigates(characters: "\u{F701}", modifiers: .function))
-        #expect(InputModality.navigates(characters: "2", modifiers: .command))
-        #expect(!InputModality.navigates(characters: "a", modifiers: []))
-        #expect(!InputModality.navigates(characters: "A", modifiers: .shift))
+        #expect(navigates("\t"))
+        #expect(navigates("\u{F701}", .function))
+        #expect(navigates("2", .command))
+        #expect(!navigates("a"))
+        #expect(!navigates("A", .shift))
+    }
+
+    @Test func typingInAFieldDoesNotShowTheFocusRing() {
+        #expect(!navigates(" ", whileTyping: true))
+        #expect(!navigates("\u{F702}", .function, whileTyping: true))
+        #expect(!navigates("v", .command, whileTyping: true))
+        #expect(navigates("\t", whileTyping: true))
     }
 }

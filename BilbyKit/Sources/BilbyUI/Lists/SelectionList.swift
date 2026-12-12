@@ -8,6 +8,7 @@ struct SelectionList<ID: Hashable, Content: View>: View {
     let label: String
     let ids: [ID]
     @Binding var selection: ID?
+    let spoken: (ID) -> String
     var delete: (() -> Void)?
     @ViewBuilder let content: Content
     @FocusState private var isFocused: Bool
@@ -16,12 +17,13 @@ struct SelectionList<ID: Hashable, Content: View>: View {
         content
             .environment(\.selectionListIsFocused, isFocused)
             .contentShape(.rect)
-            .focusable(interactions: .edit)
+            .focusable(!ids.isEmpty, interactions: .edit)
             .focused($isFocused)
             .simultaneousGesture(TapGesture().onEnded { isFocused = true })
             .onMoveCommand { direction in
                 guard let next = SelectionMove.neighbor(of: selection, in: ids, direction: direction) else { return }
                 selection = next
+                VoiceOver.say(spoken(next))
             }
             .onDeleteCommand(perform: delete)
             .accessibilityElement(children: .contain)

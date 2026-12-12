@@ -44,21 +44,6 @@ struct Caption: View {
     }
 }
 
-struct FieldError: View {
-    let text: LocalizedStringKey
-
-    init(_ text: LocalizedStringKey) {
-        self.text = text
-    }
-
-    var body: some View {
-        Text(text, bundle: .module)
-            .textStyle(.small)
-            .foregroundStyle(Color(.dangerInk))
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 struct Hairline: View {
     var body: some View {
         Rectangle()
@@ -114,8 +99,10 @@ private struct DisclosureButtonStyle: ButtonStyle {
 }
 
 struct Spinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
             ZStack {
                 Circle()

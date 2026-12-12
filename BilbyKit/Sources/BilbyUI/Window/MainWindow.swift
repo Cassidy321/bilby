@@ -20,7 +20,7 @@ public struct MainWindow: View {
     public var body: some View {
         NavigationSplitView {
             Sidebar(selection: $section, engines: engines, navigation: navigation)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } content: {
             Group {
                 if lacksEngine {
@@ -58,6 +58,7 @@ public struct MainWindow: View {
             SettingsSheet(navigation: navigation, engines: engines, automaticUpdates: automaticUpdates)
         }
         .failureAlert(engines, isActive: navigation.settings == nil)
+        .announcesEngineChanges(engines)
         .task {
             if !engines.isLoaded { await engines.load() }
         }

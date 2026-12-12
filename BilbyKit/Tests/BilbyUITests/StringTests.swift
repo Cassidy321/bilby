@@ -14,7 +14,7 @@ struct StringTests {
         ("medium level", "niveau moyen"),
         ("silent", "silence"),
         ("source missing", "source absente"),
-        ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l'appel\u{00A0}: %2$@"),
+        ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l’appel\u{00A0}: %2$@"),
     ])
     func frenchTranslation(key: String, expected: String) throws {
         let path = try #require(Bundle.module.path(forResource: "fr", ofType: "lproj"))
