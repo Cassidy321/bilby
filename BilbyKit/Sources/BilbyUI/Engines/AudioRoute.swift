@@ -1,5 +1,6 @@
 import BilbyEngines
 import Foundation
+import Network
 
 struct MaskedKey: Equatable {
     let ending: String
@@ -71,11 +72,22 @@ struct AudioRoute: Equatable {
         let host = url.host()?.lowercased() ?? ""
         if ["localhost", "127.0.0.1", "::1"].contains(host) { return .thisMac }
         if url.scheme?.lowercased() == "https" { return .secure }
-        let parts = host.split(separator: ".").compactMap { Int($0) }
-        let isPrivate =
-            parts.count == 4
-            && (parts[0] == 10 || (parts[0] == 192 && parts[1] == 168)
-                || (parts[0] == 172 && (16...31).contains(parts[1])) || (parts[0] == 169 && parts[1] == 254))
-        return isPrivate || host.hasSuffix(".local") || !host.contains(".") ? .network : .open
+        return isOnLocalNetwork(host) ? .network : .open
+    }
+
+    private static func isOnLocalNetwork(_ host: String) -> Bool {
+        if host.contains(":") {
+            guard let address = IPv6Address(host) else { return false }
+            return address.isLinkLocal || address.isUniqueLocal
+        }
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        let octets = labels.compactMap { UInt8($0) }
+        if labels.count == 4, octets.count == 4 {
+            switch (octets[0], octets[1]) {
+            case (10, _), (192, 168), (172, 16...31), (169, 254): return true
+            default: return false
+            }
+        }
+        return host.hasSuffix(".local") || (labels.count == 1 && !host.isEmpty)
     }
 }

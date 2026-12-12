@@ -59,7 +59,11 @@ struct AudioRouteTests {
         ("http://localhost:8000/v1", .thisMac), ("http://127.0.0.1:8000/v1", .thisMac),
         ("http://192.168.1.40:8000/v1", .network), ("http://10.0.0.2/v1", .network), ("http://172.20.0.2/v1", .network),
         ("http://studio.local:8000/v1", .network), ("http://studio:8000/v1", .network),
+        ("http://169.254.3.4/v1", .network), ("http://[fe80::1]:8000/v1", .network), ("http://[fd12::1]/v1", .network),
+        ("http://[::1]:8000/v1", .thisMac),
         ("http://172.40.0.2/v1", .open), ("http://api.example.com/v1", .open),
+        ("http://10.1.2.3.example.com/v1", .open), ("http://192.168.1.40.example.net/v1", .open),
+        ("http://10.1.2.999/v1", .open), ("http://[2001:db8::1]/v1", .open),
     ])
     func destinations(url: String, expected: AudioRoute.Destination) {
         #expect(route(url).destination == expected)

@@ -4,6 +4,10 @@ func localized(_ key: String.LocalizationValue) -> String {
     String(localized: key, bundle: .module)
 }
 
+private func fieldPrompt(_ prompt: String?) -> Text {
+    Text(verbatim: prompt ?? "").foregroundStyle(Color(.text3))
+}
+
 struct InputField: View {
     let label: String
     @Binding var text: String
@@ -31,9 +35,7 @@ struct InputField: View {
         .onTapGesture { isFocused = true }
     }
 
-    private var placeholder: Text? {
-        prompt.map { Text($0).foregroundStyle(Color(.text3)) }
-    }
+    private var placeholder: Text { fieldPrompt(prompt) }
 }
 
 struct SuggestionField: View {
@@ -48,7 +50,7 @@ struct SuggestionField: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            TextField(text: $text, prompt: prompt.map { Text($0).foregroundStyle(Color(.text3)) }) { Text(label) }
+            TextField(text: $text, prompt: fieldPrompt(prompt)) { Text(label) }
                 .textFieldStyle(.plain)
                 .labelsHidden()
                 .focused($isFocused)
@@ -193,7 +195,7 @@ private struct FieldFrame: ViewModifier {
                 shape.strokeBorder(isInvalid ? Color(.dangerInk) : isFocused ? Color(.focus) : Color(.text3))
             }
             .contentShape(.rect)
-            .opacity(isEnabled ? 1 : 0.5)
+            .opacity(isEnabled ? 1 : 0.75)
             .focusRing(isFocused, radius: Radius.control, offset: 1)
     }
 }
