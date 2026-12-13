@@ -52,9 +52,6 @@ private struct MeetingPage: View {
             guard !isImporting else { return }
             await meetings.read(meeting)
         }
-        .toolbar {
-            MeetingActions(meetings: meetings, meeting: meeting, navigation: navigation)
-        }
     }
 }
 
@@ -87,13 +84,23 @@ private struct MeetingHeader: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 6)
-            Text(facts)
-                .textStyle(.body)
-                .monospacedDigit()
-                .foregroundStyle(Color(.text2))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .help(meeting.origin.fileName ?? "")
+            HStack(spacing: Spacing.space2) {
+                Text(facts)
+                    .textStyle(.body)
+                    .monospacedDigit()
+                    .foregroundStyle(Color(.text2))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(meeting.origin.fileName ?? "")
+                HStack(spacing: 2) {
+                    if meetings.hasTranscript(meeting) {
+                        CopyButton(meetings: meetings, meeting: meeting)
+                    }
+                    MoreButton(meetings: meetings, meeting: meeting, navigation: navigation)
+                }
+                .fixedSize()
+                .disabled(!navigation.isMainWindowFree)
+            }
             if let origin {
                 Text(origin)
                     .textStyle(.small)
@@ -112,45 +119,11 @@ private struct MeetingHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .padding(.horizontal, ReaderSize.margin)
         .padding(.top, ReaderSize.top)
     }
 
     private func perform(_ action: StatusCard.Action) {
         meetings.perform(action, on: meeting.id, navigation: navigation)
-    }
-}
-
-private struct MeetingActions: ToolbarContent {
-    let meetings: MeetingsModel
-    let meeting: Meeting
-    let navigation: AppNavigation
-
-    var body: some ToolbarContent {
-        if meetings.hasTranscript(meeting) {
-            ColumnItem {
-                CopyButton(meetings: meetings, meeting: meeting)
-                    .disabled(!navigation.isMainWindowFree)
-            }
-        }
-        ColumnItem {
-            MoreButton(meetings: meetings, meeting: meeting, navigation: navigation)
-                .disabled(!navigation.isMainWindowFree)
-                .padding(.trailing, Spacing.space1)
-        }
-    }
-}
-
-private struct ColumnItem<Content: View>: ToolbarContent {
-    @ViewBuilder let content: Content
-
-    var body: some ToolbarContent {
-        if #available(macOS 26, *) {
-            ToolbarItem(placement: .primaryAction) { content }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .primaryAction) { content }
-        }
     }
 }
 
@@ -164,15 +137,21 @@ private struct CopyButton: View {
         Button {
             meetings.copyTranscript(of: meeting.id)
         } label: {
-            ZStack {
-                Text("Copy Transcript", bundle: .module)
-                    .opacity(isCopied ? 0 : 1)
-                Text("Copied", bundle: .module)
-                    .opacity(isCopied ? 1 : 0)
-                    .accessibilityHidden(true)
+            HStack(spacing: 5) {
+                Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                    .icon(IconSize.small)
+                    .frame(width: IconSize.small)
+                ZStack(alignment: .leading) {
+                    Text("Copy", bundle: .module)
+                        .opacity(isCopied ? 0 : 1)
+                    Text("Copied", bundle: .module)
+                        .opacity(isCopied ? 1 : 0)
+                }
             }
+            .foregroundStyle(Color(.text2))
         }
-        .buttonStyle(.bilby(isSmall: true))
+        .buttonStyle(.bilby(.quiet, isSmall: true))
+        .accessibilityLabel(Text("Copy Transcript", bundle: .module))
         .disabled(meetings.text(of: meeting.id) == nil)
         .help(Text("Copy the whole transcript as plain text (⇧⌘C)", bundle: .module))
     }
@@ -204,7 +183,7 @@ private struct MoreButton: View {
     private func showMenu() {
         menu.open(
             MeetingMenu.entries(meetings: meetings, meeting: meeting, navigation: navigation),
-            label: localized("Meeting actions"), placement: .trailingButton)
+            label: localized("Meeting actions"), placement: .actionsButton)
     }
 }
 

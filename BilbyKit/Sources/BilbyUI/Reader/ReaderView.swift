@@ -81,6 +81,10 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         NSPoint(x: ReaderSize.margin, y: headerHeight + ReaderSize.textGap)
     }
 
+    private var columnWidth: CGFloat {
+        max(0, min(TranscriptLayout.columnWidth, frame.width - ReaderSize.margin * 2))
+    }
+
     func configure() {
         isEditable = false
         isSelectable = false
@@ -110,15 +114,19 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        header.frame = CGRect(x: 0, y: 0, width: newSize.width, height: headerHeight)
-        let width = max(0, min(TranscriptLayout.columnWidth, newSize.width - ReaderSize.margin * 2))
+        placeHeader()
+        let width = columnWidth
         if let container = textContainer, container.size.width != width {
             container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
         }
     }
 
+    private func placeHeader() {
+        header.frame = CGRect(x: ReaderSize.margin, y: 0, width: columnWidth, height: headerHeight)
+    }
+
     private func placeText() {
-        header.frame = CGRect(x: 0, y: 0, width: frame.width, height: headerHeight)
+        placeHeader()
         textContainerInset = NSSize(
             width: ReaderSize.margin, height: (headerHeight + ReaderSize.textGap + ReaderSize.margin) / 2)
         invalidateTextContainerOrigin()

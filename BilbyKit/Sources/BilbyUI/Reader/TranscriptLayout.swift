@@ -7,11 +7,11 @@ struct Turn: Equatable, Sendable {
 
 struct TranscriptLayout {
     static let lineHeight: CGFloat = 1.6
-    static let passageGap: CGFloat = 16
-    static let continuationGap: CGFloat = 6
-    static let headGap: CGFloat = 3
+    static let turnGap: CGFloat = 22
+    static let paragraphGap: CGFloat = 8
+    static let headGap: CGFloat = 4
     static let voiceGap: CGFloat = 8
-    static let measure = 64
+    static let measure = 72
 
     let text: NSAttributedString
     let turns: [Turn]
@@ -33,7 +33,7 @@ struct TranscriptLayout {
             turns.append(Turn(range: NSRange(location: turnStart, length: text.length - turnStart), label: label))
         }
         for (index, passage) in passages.enumerated() {
-            let gap: CGFloat = index == 0 ? 0 : passage.continues ? Self.continuationGap : Self.passageGap
+            let gap: CGFloat = index == 0 ? 0 : passage.continues ? Self.paragraphGap : Self.turnGap
             if !passage.continues {
                 closeTurn()
                 turnStart = text.length

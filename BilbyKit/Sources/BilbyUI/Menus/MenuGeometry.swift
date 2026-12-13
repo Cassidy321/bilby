@@ -45,11 +45,10 @@ struct MenuPlacement {
     var edge: MenuEdge
     var gap: CGFloat
     var minWidth: CGFloat = 0
-    var alignsTrailing = false
 
     static let field = MenuPlacement(edge: .below, gap: 4, minWidth: 180)
     static let engineButton = MenuPlacement(edge: .above, gap: 6)
-    static let trailingButton = MenuPlacement(edge: .below, gap: 4, minWidth: 200, alignsTrailing: true)
+    static let actionsButton = MenuPlacement(edge: .below, gap: 4, minWidth: 220)
 
     func frame(anchor: CGRect, contentHeight: CGFloat, screen: CGRect) -> CGRect {
         let roomAbove = screen.maxY - anchor.maxY - gap
@@ -60,9 +59,8 @@ struct MenuPlacement {
         let opensAbove = (edge == .above) != flips
         let height = min(contentHeight, max(0, flips ? other : preferred))
         let width = min(max(anchor.width, minWidth), screen.width)
-        let x = alignsTrailing ? anchor.maxX - width : anchor.minX
         return CGRect(
-            x: min(max(x, screen.minX), screen.maxX - width),
+            x: min(max(anchor.minX, screen.minX), screen.maxX - width),
             y: opensAbove ? anchor.maxY + gap : anchor.minY - gap - height,
             width: width, height: height)
     }
