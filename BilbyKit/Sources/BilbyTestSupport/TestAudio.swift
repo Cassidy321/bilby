@@ -25,7 +25,7 @@ public enum TestAudio {
     }
 
     public static func temporaryURL(_ name: String) -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-audio-\(UUID().uuidString)")
+        let folder = Scratch.folder.appending(path: UUID().uuidString)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appending(path: name)
     }

@@ -8,24 +8,26 @@ import Testing
 @testable import BilbyUI
 
 @MainActor
+@Suite(.scratch)
 struct MeetingTextTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-texts-\(UUID().uuidString)")
+    private let folder = Scratch.folder.appending(path: "texts")
     private let engines: EnginesModel
     private let model: MeetingsModel
     private let calendar = Calendar.current
     private let now = Date(timeIntervalSince1970: 1_796_997_600)
 
-    init() {
+    init() throws {
         engines = EnginesModel(
             registry: EngineRegistry(
                 store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore()),
-            defaults: UserDefaults(suiteName: "bilby-texts-\(UUID().uuidString)") ?? .standard)
+            defaults: try Scratch.defaults())
         model = MeetingsModel(
             engines: engines,
             transcriber: Transcriber(
                 store: MeetingStore(root: folder.appending(path: "Meetings")),
                 client: EngineClient(session: StubProtocol.session()))
         ) { _, _ in }
+        Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
     }
 
     private func engine(_ name: String, at address: String, limit: Int? = nil) -> Engine {

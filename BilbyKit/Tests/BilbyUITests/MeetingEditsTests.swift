@@ -9,12 +9,12 @@ import os
 @testable import BilbyUI
 
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
 final class MeetingEditsTests {
     nonisolated private static let answer =
         #"{"text":"Hello","segments":[{"start":0,"end":1.2,"text":"Hello","speaker":"speaker_0"}]}"#
 
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-edits-\(UUID().uuidString)")
+    private let folder = Scratch.folder.appending(path: "edits")
     private let trash: URL
     private let client = EngineClient(session: StubProtocol.session())
     private let engines: EnginesModel
@@ -30,11 +30,12 @@ final class MeetingEditsTests {
             registry: EngineRegistry(
                 store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore()),
             tester: EngineTester(client: client, workFolder: folder),
-            defaults: UserDefaults(suiteName: "bilby-edits-\(UUID().uuidString)") ?? .standard)
+            defaults: try Scratch.defaults())
         store = MeetingStore(root: folder.appending(path: "Meetings"), trash: .folder(trash))
         model = MeetingsModel(engines: engines, transcriber: Transcriber(store: store)) { _, _ in }
         use(store)
         undo.groupsByEvent = false
+        Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
     }
 
     private func use(_ store: MeetingStore) {
@@ -190,6 +191,7 @@ final class MeetingEditsTests {
         undo.redo()
         #expect(model.meeting(id)?.title == "Point budget")
         try await wait { await titleOnDisk(id) == "Point budget" }
+        await model.diskWorkDone(for: id)
     }
 
     @Test func quickRenamesAreSavedInTheOrderTheyWereMade() async throws {
@@ -256,6 +258,7 @@ final class MeetingEditsTests {
         #expect(model.selectedID == meetings[0].id)
         undoable { model.moveToTrash(meetings[0].id) }
         #expect(model.selectedID == nil)
+        for meeting in meetings { await model.diskWorkDone(for: meeting.id) }
     }
 
     @Test func undoPutsATrashedMeetingBackAndRedoTrashesItAgain() async throws {
@@ -287,6 +290,7 @@ final class MeetingEditsTests {
         try await wait { try await store.meetings().count == 1 && trashed().isEmpty }
         #expect(model.meetings.map(\.id) == [meetings[0].id])
         #expect(model.failure == nil)
+        await model.diskWorkDone(for: meetings[0].id)
     }
 
     @Test func aMeetingPutBackShowsItsTranscriptAtOnce() async throws {
@@ -421,5 +425,6 @@ final class MeetingEditsTests {
         model.startRenaming(meetings[1].id)
         undoable { model.moveToTrash(meetings[1].id) }
         #expect(model.renamingID == nil)
+        await model.diskWorkDone(for: meetings[1].id)
     }
 }

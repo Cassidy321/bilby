@@ -8,13 +8,15 @@ import os
 @testable import BilbyUI
 
 @MainActor
+@Suite(.scratch)
 struct EnginesModelTests {
     private let host = "\(UUID().uuidString.lowercased()).test"
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-ui-\(UUID().uuidString)")
+    private let folder = Scratch.folder.appending(path: "ui")
     private let keys = MemoryKeyStore()
-    private let defaults = UserDefaults(suiteName: "bilby-ui-\(UUID().uuidString)") ?? .standard
+    private let defaults: UserDefaults
 
     init() throws {
+        defaults = try Scratch.defaults()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("fake audio".utf8).write(to: folder.appending(path: "sample.m4a"))
         let answer = #"{"text":"Hello","segments":[{"start":0,"end":1.2,"text":"Hello","speaker":"speaker_0"}]}"#
@@ -26,12 +28,14 @@ struct EnginesModelTests {
     }
 
     private func makeModel(file: String = "engines.json", keys: (any KeyStore)? = nil) -> EnginesModel {
-        EnginesModel(
+        let model = EnginesModel(
             registry: EngineRegistry(
                 store: EngineSettingsStore(file: folder.appending(path: file)), keys: keys ?? self.keys),
             tester: EngineTester(client: EngineClient(session: StubProtocol.session()), workFolder: folder),
             defaults: defaults,
             sample: folder.appending(path: "sample.m4a"))
+        Scratch.beforeCleanup { await model.waitForSaves() }
+        return model
     }
 
     private func settle(_ model: EnginesModel) async throws {

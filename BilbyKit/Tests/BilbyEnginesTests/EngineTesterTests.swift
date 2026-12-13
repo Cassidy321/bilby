@@ -6,10 +6,10 @@ import Testing
 
 @testable import BilbyEngines
 
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
 struct EngineTesterTests {
     private let stub = StubbedEngine()
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-tester-\(UUID().uuidString)")
+    private let folder = Scratch.folder.appending(path: "tester")
 
     init() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -5,8 +5,9 @@ import Testing
 
 @testable import BilbyStorage
 
+@Suite(.scratch)
 struct MeetingStoreTests {
-    private let root = FileManager.default.temporaryDirectory.appending(path: "bilby-tests-\(UUID().uuidString)")
+    private let root = Scratch.folder.appending(path: "tests")
     private let store: MeetingStore
 
     init() {
@@ -282,7 +283,7 @@ struct MeetingStoreTests {
     }
 
     @Test func theSystemTrashGivesBackWhereTheFolderWent() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-trash-test-\(UUID().uuidString)")
+        let folder = Scratch.folder.appending(path: "bilby-trash-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("{}".utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
 

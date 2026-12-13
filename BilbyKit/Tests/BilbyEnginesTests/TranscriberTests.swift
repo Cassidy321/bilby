@@ -7,10 +7,10 @@ import os
 
 @testable import BilbyEngines
 
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
 struct TranscriberTests {
     private let stub = StubbedEngine()
-    private let root = FileManager.default.temporaryDirectory.appending(path: "bilby-pipeline-\(UUID().uuidString)")
+    private let root = Scratch.folder.appending(path: "pipeline")
 
     private func importedMeeting(_ store: MeetingStore, parts: [(seconds: Double, loud: Bool)]) async throws -> Meeting
     {
@@ -21,7 +21,8 @@ struct TranscriberTests {
     }
 
     private func transcriber(_ store: MeetingStore) -> Transcriber {
-        Transcriber(store: store, client: stub.client)
+        Transcriber(
+            store: store, client: stub.client, workFolder: root.appending(path: "upload", directoryHint: .isDirectory))
     }
 
     @Test func transcribesAndStoresTheResult() async throws {

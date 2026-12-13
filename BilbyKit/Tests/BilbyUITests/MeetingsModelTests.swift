@@ -10,12 +10,12 @@ import os
 @testable import BilbyUI
 
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
 struct MeetingsModelTests {
     nonisolated private static let answer =
         #"{"text":"Hello","segments":[{"start":0,"end":1.2,"text":"Hello","speaker":"speaker_0"}]}"#
 
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-meetings-\(UUID().uuidString)")
+    private let folder = Scratch.folder.appending(path: "meetings")
     private let store: MeetingStore
     private let engines: EnginesModel
     private let model: MeetingsModel
@@ -29,8 +29,9 @@ struct MeetingsModelTests {
             registry: EngineRegistry(
                 store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore()),
             tester: EngineTester(client: client, workFolder: folder),
-            defaults: UserDefaults(suiteName: "bilby-meetings-\(UUID().uuidString)") ?? .standard)
+            defaults: try Scratch.defaults())
         model = Self.makeModel(engines: engines, store: store, client: client, folder: folder, said: said)
+        Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
     }
 
     private static func makeModel(
