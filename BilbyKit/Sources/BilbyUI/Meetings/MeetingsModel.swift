@@ -355,6 +355,10 @@ public final class MeetingsModel {
         }
     }
 
+    func diskWorkDone(for id: UUID) async {
+        await diskWork[id]?.value
+    }
+
     @discardableResult
     private func onDisk(_ id: UUID, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         let previous = diskWork[id]

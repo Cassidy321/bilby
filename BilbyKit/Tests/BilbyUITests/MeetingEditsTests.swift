@@ -275,6 +275,21 @@ final class MeetingEditsTests {
         #expect(model.failure == nil)
     }
 
+    @Test func aMeetingPutBackShowsItsTranscriptAtOnce() async throws {
+        let meeting = try #require(try await stored("Lundi").first)
+        let transcript = Transcript(
+            createdAt: .now, engine: EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m"),
+            timing: .segment, segments: [Segment(start: 0, end: 1, speaker: "speaker_1", text: "Bonjour")])
+        try await store.saveTranscript(transcript, responses: [], for: meeting.id)
+        undoable { model.moveToTrash(meeting.id) }
+        try await wait { try trashed().count == 1 }
+
+        undo.undo()
+        await model.read(try #require(model.meeting(meeting.id)))
+
+        #expect(model.text(of: meeting.id)?.passages.map(\.text) == ["Bonjour"])
+    }
+
     @Test func undoAfterRenameThenTrashBringsBackTheMeetingThenItsTitle() async throws {
         let id = try #require(try await stored("Appel 01").first?.id)
 
