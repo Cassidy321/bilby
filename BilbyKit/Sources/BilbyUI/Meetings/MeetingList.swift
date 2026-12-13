@@ -84,6 +84,7 @@ struct MeetingList: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .clipped()
             .onChange(of: meetings.selectedID) { _, id in
                 if let id { scroll.scrollTo(id) }
             }
