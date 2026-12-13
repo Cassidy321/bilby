@@ -110,6 +110,15 @@ public struct TranscriptionStatus: Codable, Hashable, Sendable {
         case engineID = "engineId"
         case result
     }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        state = try container.decode(State.self, forKey: .state)
+        error = try? container.decodeIfPresent(TranscriptionFailure.self, forKey: .error)
+        httpStatus = try? container.decodeIfPresent(Int.self, forKey: .httpStatus)
+        engineID = try container.decodeIfPresent(UUID.self, forKey: .engineID)
+        result = try? container.decodeIfPresent(TranscriptionResult.self, forKey: .result)
+    }
 }
 
 public struct TranscriptionResult: Codable, Hashable, Sendable {

@@ -158,4 +158,18 @@ struct MeetingStoreTests {
         try await store.create(stored)
         #expect(try await store.transcript(for: stored.id) == nil)
     }
+
+    @Test func aMeetingWithAFailureOrResultThisVersionDoesNotKnowIsStillListed() async throws {
+        let id = UUID()
+        let folder = store.folder(for: id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let json =
+            #"{"formatVersion":1,"id":"\#(id.uuidString)","title":"Later","createdAt":"2026-12-11T09:30:00Z","origin":{"kind":"imported"},"duration":60,"transcription":{"state":"failed","error":"quotaExceeded","result":{"timing":"phoneme"}}}"#
+        try Data(json.utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
+
+        let meeting = try #require(try await store.meetings().first)
+        #expect(meeting.transcription.state == .failed)
+        #expect(meeting.transcription.error == nil)
+        #expect(meeting.transcription.result == nil)
+    }
 }

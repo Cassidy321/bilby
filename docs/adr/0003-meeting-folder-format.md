@@ -48,7 +48,7 @@ An imported file is converted to `audio.m4a` (AAC, mono) and the original is not
 
 `transcription.state` is one of `none`, `queued`, `running`, `done`, `failed`. `error` names the class of failure from ADR 4, never a raw server message. At launch, a meeting left in `queued` or `running` goes back to `none`: the app never sends audio by itself after a restart.
 
-Optional fields, absent from the files written before them, which stay readable without a new `formatVersion`:
+Optional fields, absent from the files written before them, which stay readable without a new `formatVersion`. A value of `error` or `result` that an older Bilby does not know is ignored, so the meeting stays listed:
 
 | Field | Content |
 |---|---|
