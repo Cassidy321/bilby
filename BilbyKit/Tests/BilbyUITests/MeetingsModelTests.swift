@@ -391,4 +391,22 @@ struct MeetingsModelTests {
         #expect(model.meetings.count == 1)
         #expect(try await store.meetings().first?.transcription.state == .running)
     }
+
+    @Test func cancellingARetryThatHadNotStartedForgetsTheFailureForGood() async throws {
+        let engine = addEngine("Slow", .silent)
+        var failed = Meeting(title: "Failed", createdAt: .distantPast, origin: .imported("f.m4a"), duration: 60)
+        failed.transcription = TranscriptionStatus(state: .failed, error: .server, httpStatus: 504, engineID: engine.id)
+        try await store.create(failed)
+        await model.load()
+
+        model.transcribe([failed.id], with: engine)
+        #expect(model.jobs[failed.id] != nil)
+        model.cancel(failed.id)
+        #expect(model.meeting(failed.id)?.transcription.state == TranscriptionStatus.State.none)
+
+        try await wait {
+            try await store.meetings().first { $0.id == failed.id }?.transcription.state
+                == TranscriptionStatus.State.none
+        }
+    }
 }

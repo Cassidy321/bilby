@@ -160,9 +160,16 @@ public final class MeetingsModel {
 
     private func stop(_ job: MeetingJob) {
         jobs.removeValue(forKey: job.id)
-        job.task?.cancel()
-        endingTasks[job.id] = job.task
-        if !job.isImporting { setStatus(TranscriptionStatus(state: .none), of: job.id) }
+        let task = job.task
+        task?.cancel()
+        guard !job.isImporting else { return }
+        setStatus(TranscriptionStatus(state: .none), of: job.id)
+        endingTasks[job.id] = Task { [store] in
+            await task?.value
+            _ = try? await store.update(job.id) { meeting in
+                if meeting.transcription.state != .done { meeting.transcription = TranscriptionStatus(state: .none) }
+            }
+        }
     }
 
     private func remove(_ id: UUID) {
