@@ -60,6 +60,7 @@ private struct MeetingHeader: View {
     let meeting: Meeting
     let navigation: AppNavigation
     let focusList: () -> Void
+    @State private var isNarrow = false
 
     private var isTranscribing: Bool {
         if case .transcribing = meetings.jobs[meeting.id]?.step { true } else { false }
@@ -94,7 +95,7 @@ private struct MeetingHeader: View {
                     .help(meeting.origin.fileName ?? "")
                 HStack(spacing: 2) {
                     if meetings.hasTranscript(meeting) {
-                        CopyButton(meetings: meetings, meeting: meeting)
+                        CopyButton(meetings: meetings, meeting: meeting, showsLabel: !isNarrow)
                     }
                     MoreButton(meetings: meetings, meeting: meeting, navigation: navigation)
                 }
@@ -119,6 +120,11 @@ private struct MeetingHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < ReaderSize.compactHeader
+        } action: {
+            isNarrow = $0
+        }
         .padding(.top, ReaderSize.top)
     }
 
@@ -130,6 +136,7 @@ private struct MeetingHeader: View {
 private struct CopyButton: View {
     let meetings: MeetingsModel
     let meeting: Meeting
+    let showsLabel: Bool
 
     private var isCopied: Bool { meetings.copiedID == meeting.id }
 
@@ -141,11 +148,13 @@ private struct CopyButton: View {
                 Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                     .icon(IconSize.small)
                     .frame(width: IconSize.small)
-                ZStack(alignment: .leading) {
-                    Text("Copy", bundle: .module)
-                        .opacity(isCopied ? 0 : 1)
-                    Text("Copied", bundle: .module)
-                        .opacity(isCopied ? 1 : 0)
+                if showsLabel {
+                    ZStack(alignment: .leading) {
+                        Text("Copy", bundle: .module)
+                            .opacity(isCopied ? 0 : 1)
+                        Text("Copied", bundle: .module)
+                            .opacity(isCopied ? 1 : 0)
+                    }
                 }
             }
             .foregroundStyle(Color(.text2))

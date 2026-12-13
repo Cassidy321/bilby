@@ -32,6 +32,7 @@ enum ReaderSize {
     static let margin: CGFloat = 32
     static let top: CGFloat = 26
     static let textGap: CGFloat = 22
+    static let compactHeader: CGFloat = 470
 }
 
 enum ControlHeight {
