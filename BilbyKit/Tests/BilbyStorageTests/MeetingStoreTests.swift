@@ -128,6 +128,60 @@ struct MeetingStoreTests {
         #expect(try await store.meetings().first?.transcription.state == TranscriptionStatus.State.none)
     }
 
+    private func transcript(model: String) throws -> Transcript {
+        Transcript(
+            createdAt: Date(timeIntervalSince1970: 200),
+            engine: EngineReference(
+                name: "Voxtral mini", baseURL: try #require(URL(string: "https://api.example.com/v1")), model: model),
+            timing: .segment,
+            segments: [Segment(start: 0, end: 1.2, speaker: "speaker_1", text: "Bon, on commence.")]
+        )
+    }
+
+    @Test func aRetranscriptionCutByAQuitGoesBackToTheTranscriptItHad() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        let result = TranscriptionResult(
+            engine: try transcript(model: "first").engine, timing: .segment, voices: 2,
+            finishedAt: Date(timeIntervalSince1970: 300), elapsed: 12)
+        try await store.update(stored.id) {
+            $0.transcription = TranscriptionStatus(state: .running, engineID: UUID(), result: result)
+        }
+
+        try await store.resetInterruptedTranscriptions()
+
+        let reset = try #require(try await store.meetings().first)
+        #expect(reset.transcription.state == .done)
+        #expect(reset.transcription.result == result)
+    }
+
+    @Test func aTranscriptFromANewerBilbyIsNeitherReadNorOverwritten() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        let future = Data(#"{"formatVersion":2,"passages":[]}"#.utf8)
+        let file = store.url(of: MeetingStore.transcriptFile, for: stored.id)
+        try future.write(to: file)
+
+        await #expect(throws: MeetingStoreError.newerFormat(stored.id)) {
+            _ = try await store.transcript(for: stored.id)
+        }
+        await #expect(throws: MeetingStoreError.newerFormat(stored.id)) {
+            try await store.saveTranscript(try transcript(model: "older"), responses: [], for: stored.id)
+        }
+        #expect(try Data(contentsOf: file) == future)
+    }
+
+    @Test func anUnreadableTranscriptIsAnErrorNotAMissingOne() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try Data("{\"formatVersion\":1,\"segm".utf8).write(
+            to: store.url(of: MeetingStore.transcriptFile, for: stored.id))
+
+        await #expect(throws: (any Error).self) {
+            _ = try await store.transcript(for: stored.id)
+        }
+    }
+
     @Test func aMeetingThatWasWaitingIsResetAtLaunch() async throws {
         let stored = meeting("Weekly", at: 100)
         try await store.create(stored)

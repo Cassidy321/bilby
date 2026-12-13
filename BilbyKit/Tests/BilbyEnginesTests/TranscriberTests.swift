@@ -167,6 +167,76 @@ struct TranscriberTests {
         }
     }
 
+    private func fileData(_ file: String, of meeting: Meeting, in store: MeetingStore) throws -> Data {
+        try Data(contentsOf: store.url(of: file, for: meeting.id))
+    }
+
+    @Test func aFailedRetranscriptionKeepsTheTranscriptItWouldReplace() async throws {
+        StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
+        let store = MeetingStore(root: root)
+        let meeting = try await importedMeeting(store, parts: [(2, true)])
+        let first = try await transcriber(store).transcribe(meeting, with: stub.endpoint())
+        let transcript = try fileData(MeetingStore.transcriptFile, of: meeting, in: store)
+        let raw = try fileData(MeetingStore.rawTranscriptFile, of: meeting, in: store)
+
+        StubProtocol.register(host: stub.host) { _ in (500, [:], Data("busy".utf8)) }
+        await #expect(throws: EngineError.self) {
+            _ = try await transcriber(store).transcribe(first, with: stub.endpoint())
+        }
+
+        #expect(try fileData(MeetingStore.transcriptFile, of: meeting, in: store) == transcript)
+        #expect(try fileData(MeetingStore.rawTranscriptFile, of: meeting, in: store) == raw)
+        let stored = try #require(try await store.meetings().first)
+        #expect(stored.transcription.state == .failed)
+        #expect(stored.transcription.error == .server)
+        #expect(stored.transcription.result == first.transcription.result)
+    }
+
+    @Test func aRetranscriptionKeepsTheTranscriptUntilItEndsThenACancelLeavesItDone() async throws {
+        StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
+        let store = MeetingStore(root: root)
+        let meeting = try await importedMeeting(store, parts: [(2, true)])
+        let transcriber = transcriber(store)
+        let first = try await transcriber.transcribe(meeting, with: stub.endpoint())
+        let transcript = try fileData(MeetingStore.transcriptFile, of: meeting, in: store)
+
+        StubProtocol.register(host: stub.host) { _ in nil }
+        let endpoint = stub.endpoint()
+        let second = Task { try await transcriber.transcribe(first, with: endpoint) }
+        while StubProtocol.requests(for: stub.host).count < 2 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let running = try #require(try await store.meetings().first)
+        #expect(running.transcription.state == .running)
+        #expect(running.transcription.result == first.transcription.result)
+        #expect(try fileData(MeetingStore.transcriptFile, of: meeting, in: store) == transcript)
+
+        second.cancel()
+        await #expect(throws: CancellationError.self) { _ = try await second.value }
+
+        #expect(try fileData(MeetingStore.transcriptFile, of: meeting, in: store) == transcript)
+        let stored = try #require(try await store.meetings().first)
+        #expect(stored.transcription.state == .done)
+        #expect(stored.transcription.result == first.transcription.result)
+    }
+
+    @Test func aSuccessfulRetranscriptionReplacesTheTranscriptAndItsResult() async throws {
+        StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
+        let store = MeetingStore(root: root)
+        let meeting = try await importedMeeting(store, parts: [(2, true)])
+        let first = try await transcriber(store).transcribe(meeting, with: stub.endpoint())
+
+        StubProtocol.respond(host: stub.host, fixture: "groq-verbose")
+        let second = try await transcriber(store).transcribe(first, with: stub.endpoint(model: "whisper-large-v3"))
+
+        let transcript = try #require(try await store.transcript(for: meeting.id))
+        #expect(transcript.engine.model == "whisper-large-v3")
+        #expect(transcript.timing == .word)
+        #expect(second.transcription.result?.timing == .word)
+        #expect(second.transcription.result?.engine.model == "whisper-large-v3")
+        #expect(try await store.engineResponses(for: meeting.id).count == 1)
+    }
+
     @Test func leftoversOfAnUploadAreRemoved() async throws {
         let store = MeetingStore(root: root)
         let work = root.appending(path: "upload", directoryHint: .isDirectory)

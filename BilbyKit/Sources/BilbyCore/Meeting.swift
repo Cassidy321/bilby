@@ -103,6 +103,16 @@ public struct TranscriptionStatus: Codable, Hashable, Sendable {
         self.result = result
     }
 
+    public func replaced(by next: TranscriptionStatus) -> TranscriptionStatus {
+        guard next.result == nil, let result else { return next }
+        guard next.state == .none else {
+            var kept = next
+            kept.result = result
+            return kept
+        }
+        return state == .done ? self : TranscriptionStatus(state: .done, engineID: engineID, result: result)
+    }
+
     private enum CodingKeys: String, CodingKey {
         case state
         case error

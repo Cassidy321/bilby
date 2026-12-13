@@ -68,6 +68,11 @@ public actor MeetingStore {
     }
 
     public func saveTranscript(_ transcript: Transcript, responses: [EngineResponse], for id: UUID) throws {
+        if let stored = try? Data(contentsOf: url(of: Self.transcriptFile, for: id)),
+            Self.formatVersion(of: stored) > Transcript.currentFormatVersion
+        {
+            throw MeetingStoreError.newerFormat(id)
+        }
         try write(Self.rawFile(responses), to: Self.rawTranscriptFile, for: id)
         try write(BilbyJSON.encoder().encode(transcript), to: Self.transcriptFile, for: id)
     }
@@ -100,7 +105,9 @@ public actor MeetingStore {
         var reset: [UUID] = []
         let interrupted: Set<TranscriptionStatus.State> = [.queued, .running]
         for meeting in try meetings() where interrupted.contains(meeting.transcription.state) && !meeting.isReadOnly {
-            try update(meeting.id) { $0.transcription = TranscriptionStatus(state: .none) }
+            try update(meeting.id) {
+                $0.transcription = $0.transcription.replaced(by: TranscriptionStatus(state: .none))
+            }
             reset.append(meeting.id)
         }
         return reset
@@ -109,10 +116,18 @@ public actor MeetingStore {
     public func transcript(for id: UUID) throws -> Transcript? {
         do {
             let data = try Data(contentsOf: url(of: Self.transcriptFile, for: id))
+            guard Self.formatVersion(of: data) <= Transcript.currentFormatVersion else {
+                throw MeetingStoreError.newerFormat(id)
+            }
             return try BilbyJSON.decoder().decode(Transcript.self, from: data)
         } catch CocoaError.fileReadNoSuchFile {
             return nil
         }
+    }
+
+    public func fileToShow(for id: UUID) -> URL {
+        [Self.transcriptFile, Self.audioFile].map { url(of: $0, for: id) }
+            .first { fileManager.fileExists(atPath: $0.path) } ?? folder(for: id)
     }
 
     public func remove(_ id: UUID) throws {
@@ -131,6 +146,14 @@ public actor MeetingStore {
             }
         }
         return discarded
+    }
+
+    private struct Versioned: Decodable {
+        let formatVersion: Int
+    }
+
+    static func formatVersion(of data: Data) -> Int {
+        (try? JSONDecoder().decode(Versioned.self, from: data).formatVersion) ?? 0
     }
 
     private func load(_ id: UUID) throws -> Meeting {

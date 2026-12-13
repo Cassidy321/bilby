@@ -192,6 +192,6 @@ public struct Transcriber: Sendable {
 
     @discardableResult
     private func save(_ status: TranscriptionStatus, of meeting: Meeting) async throws -> Meeting {
-        try await store.update(meeting.id) { $0.transcription = status }
+        try await store.update(meeting.id) { $0.transcription = $0.transcription.replaced(by: status) }
     }
 }
