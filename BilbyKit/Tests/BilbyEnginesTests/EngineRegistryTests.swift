@@ -1,11 +1,13 @@
 import BilbyCore
+import BilbyTestSupport
 import Foundation
 import Testing
 
 @testable import BilbyEngines
 
+@Suite(.scratch)
 struct EngineRegistryTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-engines-\(UUID().uuidString)")
+    private let folder = Scratch.folder.appending(path: "engines")
     private let keys = MemoryKeyStore()
     private let mistral = Account(name: "Mistral", baseURL: URL(filePath: "/mistral"))
     private let groq = Account(name: "Groq", baseURL: URL(filePath: "/groq"))

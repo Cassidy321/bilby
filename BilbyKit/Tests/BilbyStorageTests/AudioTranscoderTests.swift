@@ -7,7 +7,7 @@ import os
 
 @testable import BilbyStorage
 
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
 struct AudioTranscoderTests {
     private func source() throws -> URL {
         let url = TestAudio.temporaryURL("source.wav")
@@ -105,7 +105,7 @@ struct AudioTranscoderTests {
     }
 
     @Test func aFailedImportRemovesTheMeeting() async throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "bilby-import-\(UUID().uuidString)")
+        let root = Scratch.folder.appending(path: "import")
         let store = MeetingStore(root: root)
         let importer = MeetingImporter(store: store)
         let silentVideo = TestAudio.temporaryURL("no-sound.txt")
@@ -121,7 +121,7 @@ struct AudioTranscoderTests {
     }
 
     @Test func leftoversOfAnInterruptedImportAreDiscarded() async throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "bilby-import-\(UUID().uuidString)")
+        let root = Scratch.folder.appending(path: "import")
         let store = MeetingStore(root: root)
         let importer = MeetingImporter(store: store)
         let file = TestAudio.temporaryURL("ok.wav")
@@ -160,7 +160,7 @@ struct AudioTranscoderTests {
     }
 
     @Test func importerCreatesTheMeetingThenItsAudio() async throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "bilby-import-\(UUID().uuidString)")
+        let root = Scratch.folder.appending(path: "import")
         let store = MeetingStore(root: root)
         let importer = MeetingImporter(store: store)
         let file = TestAudio.temporaryURL("entretien-lina-designer.wav")
@@ -183,8 +183,7 @@ struct AudioTranscoderTests {
     }
 
     @Test func aCancelledImportLeavesNothing() async throws {
-        let store = MeetingStore(
-            root: FileManager.default.temporaryDirectory.appending(path: "bilby-import-\(UUID().uuidString)"))
+        let store = MeetingStore(root: Scratch.folder.appending(path: "import"))
         let file = TestAudio.temporaryURL("long.wav")
         try TestAudio.tonesWithSilence(at: file, parts: [(120, true)])
         let meeting = MeetingImporter.meeting(for: file)

@@ -1,8 +1,10 @@
+import BilbyTestSupport
 import Foundation
 import Testing
 
 @testable import BilbyEngines
 
+@Suite(.scratch)
 struct EngineSettingsTests {
     private let mistral = Account(name: "Mistral", baseURL: URL(filePath: "/").appending(path: "mistral"))
 
@@ -57,7 +59,7 @@ struct EngineSettingsTests {
     }
 
     @Test func settingsRoundTripThroughTheStore() async throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "bilby-\(UUID().uuidString)/engines.json")
+        let file = Scratch.folder.appending(path: "settings/engines.json")
         let store = EngineSettingsStore(file: file)
         var settings = EngineSettings()
         settings.add(
@@ -73,7 +75,7 @@ struct EngineSettingsTests {
     }
 
     @Test func noFileMeansNoEngine() async throws {
-        let store = EngineSettingsStore(file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
+        let store = EngineSettingsStore(file: Scratch.folder.appending(path: "engines.json"))
         #expect(try await store.load() == EngineSettings())
     }
 

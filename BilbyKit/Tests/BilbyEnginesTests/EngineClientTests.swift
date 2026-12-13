@@ -5,9 +5,10 @@ import Testing
 
 @testable import BilbyEngines
 
+@Suite(.scratch)
 struct EngineClientTests {
     private let stub = StubbedEngine()
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-client-\(UUID().uuidString)")
+    private let folder = Scratch.folder.appending(path: "client")
 
     init() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
