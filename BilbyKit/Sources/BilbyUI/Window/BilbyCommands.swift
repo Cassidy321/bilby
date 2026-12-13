@@ -92,6 +92,32 @@ private struct MeetingCommands: View {
         }
         .keyboardShortcut(".")
         .disabled(action?.cancels != true)
+        Button {
+            guard let meeting, !NSApp.currentEvent.isKeyRepeat else { return }
+            meetings.retranscribe(meeting.id, navigation: navigation)
+        } label: {
+            Text("Transcribe Again", bundle: .module)
+        }
+        .disabled(meeting.map(meetings.canRetranscribe) != true)
+        Divider()
+        Button {
+            if let meeting { meetings.copyTranscript(of: meeting.id) }
+        } label: {
+            Text("Copy Transcript", bundle: .module)
+        }
+        .keyboardShortcut("c", modifiers: [.command, .shift])
+        .disabled(meeting.flatMap { meetings.text(of: $0.id) } == nil)
+        Button {
+            if let meeting { meetings.showInFinder(meeting.id) }
+        } label: {
+            Text("Show in Finder", bundle: .module)
+        }
+        .keyboardShortcut("r", modifiers: [.command, .shift])
+        .disabled(meeting == nil || meeting.map { meetings.jobs[$0.id]?.isImporting == true } == true)
+    }
+
+    private var meeting: Meeting? {
+        navigation.isMainWindowFree ? meetings.selected : nil
     }
 
     private func run(_ action: StatusCard.Action?) {

@@ -1,0 +1,146 @@
+import AppKit
+import BilbyCore
+import Foundation
+import Testing
+
+@testable import BilbyUI
+
+struct ReaderTests {
+    private let engine = EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m")
+
+    private func transcript(_ timing: Timing, _ segments: [Segment]) -> Transcript {
+        Transcript(createdAt: .now, engine: engine, timing: timing, segments: segments)
+    }
+
+    private func voice(_ number: Int) -> String { localized("Voice \(number)") }
+
+    @Test func voicesAreNumberedInTheOrderTheySpeakAndNotRepeatedWhenTheyGoOn() {
+        let passages = Passage.passages(
+            of: transcript(
+                .segment,
+                [
+                    Segment(start: 0, end: 4, speaker: "speaker_2", text: " On commence par le"),
+                    Segment(start: 4, end: 7, speaker: "speaker_2", text: "budget."),
+                    Segment(start: 9.5, end: 11, speaker: "speaker_2", text: "Ensuite, l’export."),
+                    Segment(start: 11, end: 12, speaker: "speaker_0", text: "D’accord."),
+                    Segment(start: 12, end: 13, speaker: "speaker_2", text: "Bien."),
+                ]))
+
+        #expect(passages.map(\.text) == ["On commence par le budget.", "Ensuite, l’export.", "D’accord.", "Bien."])
+        #expect(passages.map(\.voice) == [1, 1, 2, 1])
+        #expect(passages.map(\.continues) == [false, true, false, false])
+        #expect(passages.map(\.hasHead) == [true, false, true, true])
+        #expect(passages.map(\.voiceName) == [voice(1), voice(1), voice(2), voice(1)])
+    }
+
+    @Test func aLongMonologueBreaksAtASentenceEndNotInTheMiddleOfOne() {
+        let sentence = String(repeating: "On reprend le point sur le budget et les retours de la bêta, ", count: 9)
+        let passages = Passage.passages(
+            of: transcript(
+                .segment,
+                [
+                    Segment(start: 0, end: 30, speaker: "a", text: sentence + "fin."),
+                    Segment(start: 30, end: 40, speaker: "a", text: "Puis l’export,"),
+                    Segment(start: 40, end: 50, speaker: "a", text: "qui attend."),
+                ]))
+
+        #expect(passages.count == 2)
+        #expect(passages[1].text == "Puis l’export, qui attend.")
+        #expect(passages[1].continues)
+    }
+
+    @Test func withoutVoicesEachParagraphKeepsItsTime() {
+        let passages = Passage.passages(
+            of: transcript(
+                .word,
+                [
+                    Segment(start: 0, end: 3, text: "Bonjour,"),
+                    Segment(start: 3, end: 4, text: "on y va."),
+                    Segment(
+                        start: 7, end: 9, text: "Premier point.", words: [Word(start: 7, end: 7.5, text: "Premier")]),
+                ]))
+
+        #expect(passages.map(\.text) == ["Bonjour, on y va.", "Premier point."])
+        #expect(passages.map(\.voice) == [nil, nil])
+        #expect(passages.map(\.time) == ["0:00", "0:07"])
+        #expect(passages.allSatisfy { $0.hasHead && !$0.continues })
+    }
+
+    @Test func withoutTimingTheTextIsPlainParagraphs() {
+        let passages = Passage.passages(
+            of: transcript(
+                .none, [Segment(start: 0, text: "Premier paragraphe.\n\nSecond paragraphe.\n"), Segment(text: "  ")]))
+
+        #expect(passages.map(\.text) == ["Premier paragraphe.", "Second paragraphe."])
+        #expect(passages.allSatisfy { $0.time == nil && $0.voice == nil && !$0.hasHead })
+        #expect(passages.map(\.continues) == [false, true])
+    }
+
+    @Test(arguments: [(9.7, "0:09"), (65, "1:05"), (3599, "59:59"), (3725.2, "1:02:05"), (36000, "10:00:00")])
+    func timesShowTheHourOnlyPastOne(seconds: Double, expected: String) {
+        #expect(Passage(start: seconds, text: "").time == expected)
+    }
+
+    @Test func theCopiedTextReadsLikeTheScreen() {
+        let passages = Passage.passages(
+            of: transcript(
+                .segment,
+                [
+                    Segment(start: 0, end: 4, speaker: "a", text: "On commence"),
+                    Segment(start: 4, end: 7, speaker: "a", text: "par le budget."),
+                    Segment(start: 10, end: 12, speaker: "a", text: "Puis l’export."),
+                    Segment(start: 3725, end: 3730, speaker: "b", text: "D’accord."),
+                ]))
+
+        #expect(
+            Passage.plainText(of: passages)
+                == "\(voice(1)) · 0:00\nOn commence par le budget.\nPuis l’export.\n\n\(voice(2)) · 1:02:05\nD’accord.\n"
+        )
+        #expect(Passage.plainText(of: []) == "")
+    }
+
+    @Test func plainTextWithoutHeads() {
+        let passages = Passage.passages(of: transcript(.none, [Segment(text: "Un."), Segment(text: "Deux.")]))
+
+        #expect(Passage.plainText(of: passages) == "Un.\n\nDeux.\n")
+    }
+
+    @Test func theScreenTextIsOneTextWithOneTurnPerVoiceChange() {
+        let passages = Passage.passages(
+            of: transcript(
+                .segment,
+                [
+                    Segment(start: 0, speaker: "a", text: "On commence."),
+                    Segment(start: 4, speaker: "a", text: "Par le budget."),
+                    Segment(start: 9, speaker: "b", text: "D’accord."),
+                ]))
+
+        let layout = TranscriptLayout(passages)
+
+        #expect(
+            layout.text.string
+                == "\(voice(1))\u{00A0}0:00\nOn commence.\nPar le budget.\n\(voice(2))\u{00A0}0:09\nD’accord.")
+        #expect(layout.turns.count == 2)
+        let first = (layout.text.string as NSString).substring(with: layout.turns[0].range)
+        #expect(first.hasSuffix("Par le budget.\n"))
+        #expect(layout.turns[1].range.upperBound == layout.text.length)
+        #expect(layout.turns[1].label.contains(voice(2)))
+        #expect(layout.turns[1].label.contains("D’accord."))
+    }
+
+    @Test func aLongTranscriptIsLaidOutQuickly() {
+        let segments = (0..<1500).map { index in
+            Segment(
+                start: Double(index) * 6, speaker: "speaker_\(index % 3)",
+                text: "Passage \(index) : on reprend le point sur le budget, les retours de la bêta et l’export.")
+        }
+        let clock = ContinuousClock()
+        var layout: TranscriptLayout?
+        let elapsed = clock.measure {
+            layout = TranscriptLayout(Passage.passages(of: transcript(.segment, segments)))
+        }
+
+        #expect(layout?.turns.count == 1500)
+        #expect(elapsed < .milliseconds(250))
+    }
+}

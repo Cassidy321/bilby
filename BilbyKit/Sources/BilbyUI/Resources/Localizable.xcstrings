@@ -61,6 +61,16 @@
         }
       }
     },
+    "%@ didn’t return any timing: the transcript doesn’t follow the audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas renvoyé de minutage : la transcription ne suit pas l’audio."
+          }
+        }
+      }
+    },
     "%@ files will be ignored." : {
       "localizations" : {
         "fr" : {
@@ -227,6 +237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, sur ton réseau"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$@"
           }
         }
       }
@@ -607,6 +627,16 @@
         }
       }
     },
+    "Bilby can’t read this transcript" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne peut pas lire cette transcription"
+          }
+        }
+      }
+    },
     "Bilby can’t read “%@”" : {
       "localizations" : {
         "fr" : {
@@ -893,6 +923,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connexion pas sûre"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiée"
+          }
+        }
+      }
+    },
+    "Copy the whole transcript as plain text (⇧⌘C)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier toute la transcription en texte brut (⇧⌘C)"
+          }
+        }
+      }
+    },
+    "Copy Transcript" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier la transcription"
           }
         }
       }
@@ -1267,6 +1327,26 @@
         }
       }
     },
+    "Its file is damaged. The audio is kept: you can transcribe it again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son fichier est abîmé. L’audio est gardé : tu peux la retranscrire."
+          }
+        }
+      }
+    },
+    "Its file is no longer in the meeting’s folder. The audio is kept: you can transcribe it again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son fichier n’est plus dans le dossier de la réunion. L’audio est gardé : tu peux la retranscrire."
+          }
+        }
+      }
+    },
     "It’s taking longer than usual: %@ hasn’t answered yet. You can wait, or cancel and change engines." : {
       "localizations" : {
         "fr" : {
@@ -1403,6 +1483,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réunion"
+          }
+        }
+      }
+    },
+    "Meeting actions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions de la réunion"
           }
         }
       }
@@ -1587,16 +1677,6 @@
         }
       }
     },
-    "no timing" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sans minutage"
-          }
-        }
-      }
-    },
     "None" : {
       "localizations" : {
         "fr" : {
@@ -1717,6 +1797,16 @@
         }
       }
     },
+    "Passages" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passages"
+          }
+        }
+      }
+    },
     "Preparation" : {
       "localizations" : {
         "fr" : {
@@ -1743,6 +1833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Progression"
+          }
+        }
+      }
+    },
+    "Read only" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture seule"
           }
         }
       }
@@ -2017,6 +2117,16 @@
         }
       }
     },
+    "Show in Finder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans le Finder"
+          }
+        }
+      }
+    },
     "Shown" : {
       "localizations" : {
         "fr" : {
@@ -2257,6 +2367,16 @@
         }
       }
     },
+    "This meeting comes from a newer version of Bilby. You can read it; update Bilby to transcribe it again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette réunion vient d’une version plus récente de Bilby. Tu peux la lire ; mets Bilby à jour pour la retranscrire."
+          }
+        }
+      }
+    },
     "This meeting will go to %@ after the transcriptions in progress." : {
       "localizations" : {
         "fr" : {
@@ -2277,22 +2397,12 @@
         }
       }
     },
-    "timing per passage" : {
+    "This transcript comes from a newer version of Bilby" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "minutage par passage"
-          }
-        }
-      }
-    },
-    "timing per passage and per word" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "minutage par passage et par mot"
+            "value" : "Cette transcription vient d’une version plus récente de Bilby"
           }
         }
       }
@@ -2347,12 +2457,22 @@
         }
       }
     },
-    "Transcribed by %@ (%@) · %@" : {
+    "Transcribe Again" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Transcrite par %1$@ (%2$@) · %3$@"
+            "value" : "Retranscrire"
+          }
+        }
+      }
+    },
+    "Transcribed by %@ (%@)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcrite par %1$@ (%2$@)"
           }
         }
       }
@@ -2363,6 +2483,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transcription · %@"
+          }
+        }
+      }
+    },
+    "Transcript" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription"
+          }
+        }
+      }
+    },
+    "Transcript copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription copiée"
+          }
+        }
+      }
+    },
+    "Transcript not found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription introuvable"
           }
         }
       }
@@ -2487,6 +2637,16 @@
         }
       }
     },
+    "Update Bilby to read it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mets Bilby à jour pour la lire."
+          }
+        }
+      }
+    },
     "Updates:" : {
       "localizations" : {
         "fr" : {
@@ -2583,6 +2743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Des versions avant leur sortie, pour aider à tester Bilby."
+          }
+        }
+      }
+    },
+    "Voice %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix %lld"
           }
         }
       }

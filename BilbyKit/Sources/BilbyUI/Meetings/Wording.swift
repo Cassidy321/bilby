@@ -61,8 +61,12 @@ enum Wording {
         guard count < 10 else { return count.formatted() }
         let formatter = NumberFormatter()
         formatter.numberStyle = .spellOut
-        formatter.locale = Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en")
+        formatter.locale = locale
         return capitalized(formatter.string(from: count as NSNumber) ?? count.formatted())
+    }
+
+    static var locale: Locale {
+        Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en")
     }
 
     static func shortened(_ name: String) -> String {

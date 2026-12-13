@@ -102,6 +102,14 @@ struct MenuTests {
         #expect(tall.height == 436)
     }
 
+    @Test func aButtonAtTheRightEdgeOpensItsMenuTowardTheWindow() {
+        let button = CGRect(x: 1300, y: 700, width: 26, height: 22)
+        let frame = MenuPlacement.trailingButton.frame(anchor: button, contentHeight: 64, screen: screen)
+        #expect(frame == CGRect(x: 1126, y: 632, width: 200, height: 64))
+        let nearLeft = CGRect(x: 20, y: 700, width: 26, height: 22)
+        #expect(MenuPlacement.trailingButton.frame(anchor: nearLeft, contentHeight: 64, screen: screen).minX == 0)
+    }
+
     @Test func layoutAndHitTestingAgree() {
         let layout = MenuLayout(entries)
         #expect(layout.height == 181)

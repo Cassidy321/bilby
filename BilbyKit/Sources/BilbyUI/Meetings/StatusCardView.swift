@@ -55,6 +55,8 @@ struct StatusCardView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if card.isFailure {
                     StatusIcon(badge: .failure)
+                } else if card.isWarning {
+                    StatusIcon(badge: .warning)
                 }
                 Text(card.title)
                     .textStyle(.strong)
@@ -88,7 +90,7 @@ struct StatusCardView: View {
         } label: {
             Text(action.title)
         }
-        .buttonStyle(.bilby(action.cancels ? .normal : .primary))
+        .buttonStyle(.bilby(action.cancels || card.isWarning ? .normal : .primary))
         .focused($buttonIsFocused)
         .disabled(action == .addEngine && !canAddEngine)
         .padding(.top, Spacing.space1)
