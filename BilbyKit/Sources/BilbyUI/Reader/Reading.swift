@@ -56,6 +56,7 @@ extension MeetingsModel {
         let version = meeting.transcription.result
         if let reading, reading.id == meeting.id, reading.version == version, reading.content != .loading { return }
         if reading?.id != meeting.id { show(Reading(id: meeting.id, version: version, content: .loading)) }
+        await diskWorkDone(for: meeting.id)
         let content = await Self.load(meeting.id, from: store)
         guard !Task.isCancelled, reading?.id == meeting.id else { return }
         show(Reading(id: meeting.id, version: version, content: content))

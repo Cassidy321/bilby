@@ -8,4 +8,12 @@ public enum MeetingTitle {
         guard let first = title.first else { return fileName }
         return first.uppercased() + title.dropFirst()
     }
+
+    public static func cleaned(_ typed: String) -> String {
+        typed.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }

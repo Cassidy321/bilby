@@ -17,6 +17,20 @@ public enum MeetingStoreError: Error, Equatable {
     case newerFormat(UUID)
 }
 
+public struct MeetingTrash: Sendable {
+    let move: @Sendable (URL) throws -> URL?
+
+    public init(move: @escaping @Sendable (URL) throws -> URL?) {
+        self.move = move
+    }
+
+    public static let system = MeetingTrash { folder in
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: folder, resultingItemURL: &trashed)
+        return trashed as URL?
+    }
+}
+
 public actor MeetingStore {
     public static let meetingFile = "meeting.json"
     public static let audioFile = "audio.m4a"
@@ -27,11 +41,13 @@ public actor MeetingStore {
         path: "Bilby/Meetings", directoryHint: .isDirectory)
 
     public let root: URL
+    private let trash: MeetingTrash
     private let fileManager = FileManager.default
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Bilby", category: "storage")
 
-    public init(root: URL = MeetingStore.defaultRoot) {
+    public init(root: URL = MeetingStore.defaultRoot, trash: MeetingTrash = .system) {
         self.root = root
+        self.trash = trash
     }
 
     public nonisolated func folder(for id: UUID) -> URL {
@@ -58,6 +74,10 @@ public actor MeetingStore {
         change(&meeting)
         try write(BilbyJSON.encoder().encode(meeting), to: Self.meetingFile, for: id)
         return meeting
+    }
+
+    public func meeting(_ id: UUID) throws -> Meeting {
+        try load(id)
     }
 
     public func meetings() throws -> [Meeting] {
@@ -132,6 +152,22 @@ public actor MeetingStore {
 
     public func remove(_ id: UUID) throws {
         try fileManager.removeItem(at: folder(for: id))
+    }
+
+    public func moveToTrash(_ id: UUID) throws -> URL? {
+        let folder = folder(for: id)
+        guard fileManager.fileExists(atPath: folder.path) else { throw MeetingStoreError.notFound(id) }
+        return try trash.move(folder)
+    }
+
+    public func putBack(_ id: UUID, from trashed: URL?) throws -> Meeting {
+        let folder = folder(for: id)
+        if !fileManager.fileExists(atPath: folder.path) {
+            guard let trashed else { throw MeetingStoreError.notFound(id) }
+            try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+            try fileManager.moveItem(at: trashed, to: folder)
+        }
+        return try load(id)
     }
 
     @discardableResult

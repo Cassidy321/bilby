@@ -27,10 +27,13 @@ public final class MeetingsModel {
     private(set) var retryDates: [UUID: Date] = [:]
     private(set) var reading: Reading?
     private(set) var copiedID: UUID?
+    private(set) var renamingID: UUID?
+    private(set) var listFocusRequests = 0
     var selectedID: UUID?
     var hover: FileHover?
     var failure: String?
     @ObservationIgnored var pasteboard = NSPasteboard.general
+    @ObservationIgnored weak var undoManager: UndoManager?
 
     let engines: EnginesModel
     let store: MeetingStore
@@ -39,7 +42,8 @@ public final class MeetingsModel {
     let announce: Announce
     private var turns = 0
     private var loading: Task<Void, Never>?
-    private var endingTasks: [UUID: Task<Void, Never>] = [:]
+    private var diskWork: [UUID: Task<Void, Never>] = [:]
+    private var trashedFolders: [UUID: URL] = [:]
     private var activity: (any NSObjectProtocol)?
     private var copyFeedback: Task<Void, Never>?
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "meetings")
@@ -182,6 +186,132 @@ public final class MeetingsModel {
         startWaitingJobs()
     }
 
+    func canRename(_ meeting: Meeting) -> Bool {
+        !meeting.isReadOnly
+    }
+
+    func startRenaming(_ id: UUID) {
+        guard let meeting = meeting(id), canRename(meeting) else { return }
+        selectedID = id
+        renamingID = id
+    }
+
+    func endRenaming(_ id: UUID, keeping typed: String?) {
+        guard renamingID == id else { return }
+        renamingID = nil
+        if let typed { rename(id, to: typed) }
+    }
+
+    func rename(_ id: UUID, to typed: String) {
+        guard let meeting = meeting(id), canRename(meeting) else { return }
+        let title = MeetingTitle.cleaned(typed)
+        let previous = meeting.title
+        guard !title.isEmpty, title != previous else { return }
+        setTitle(title, of: id)
+        registerUndo(localized("Rename")) { $0.rename(id, to: previous) }
+        guard jobs[id]?.isImporting != true else { return }
+        saveTitle(title, of: id, revertingTo: previous)
+    }
+
+    private func saveTitle(_ title: String, of id: UUID, revertingTo previous: String) {
+        onDisk(id) { [store] in
+            do {
+                try await store.update(id) { $0.title = title }
+            } catch {
+                self.logger.error("Title not saved: \(String(describing: type(of: error)), privacy: .public)")
+                guard self.meeting(id)?.title == title else { return }
+                let kept = (try? await store.meeting(id))?.title ?? previous
+                guard self.meeting(id)?.title == title else { return }
+                self.setTitle(kept, of: id)
+                self.failure = localized("Bilby couldn’t rename “\(kept)”: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func moveToTrash(_ id: UUID) {
+        guard meeting(id) != nil else { return }
+        if renamingID == id { renamingID = nil }
+        let job = jobs[id]
+        let source = job?.isImporting == true ? job?.source : nil
+        if let job { stop(job) }
+        guard let meeting = meeting(id) else { return }
+        remove(id)
+        retryDates[id] = nil
+        if copiedID == id { copiedID = nil }
+        if reading?.id == id { reading = nil }
+        listFocusRequests += 1
+        announce(localized("\(meeting.title) moved to the Trash"), .high)
+        registerUndo(localized("Move to Trash")) { $0.putBack(meeting, reimporting: source) }
+        if source == nil {
+            onDisk(id) { [store] in
+                do {
+                    self.trashedFolders[id] = try await store.moveToTrash(id)
+                } catch {
+                    self.notTrashed(meeting, error)
+                }
+            }
+        }
+        startWaitingJobs()
+    }
+
+    private func notTrashed(_ meeting: Meeting, _ error: any Error) {
+        logger.error("Meeting not moved to the Trash: \(String(describing: type(of: error)), privacy: .public)")
+        guard self.meeting(meeting.id) == nil else { return }
+        insert(meeting)
+        failure = localized("Bilby couldn’t move “\(meeting.title)” to the Trash: \(error.localizedDescription)")
+    }
+
+    private func putBack(_ meeting: Meeting, reimporting source: URL?) {
+        guard self.meeting(meeting.id) == nil else { return }
+        if let source {
+            var draft = meeting
+            draft.duration = 0
+            insert(draft)
+            jobs[meeting.id] = MeetingJob(
+                id: meeting.id, turn: nextTurn(), engineID: engines.defaultEngine?.id, importing: source)
+        } else {
+            insert(meeting)
+        }
+        selectedID = meeting.id
+        announce(localized("\(meeting.title) put back"), .high)
+        registerUndo(localized("Move to Trash")) { $0.moveToTrash(meeting.id) }
+        if source == nil {
+            restoreFolder(of: meeting)
+        } else {
+            startWaitingJobs()
+        }
+    }
+
+    private func restoreFolder(of meeting: Meeting) {
+        onDisk(meeting.id) { [store] in
+            let folder = self.trashedFolders.removeValue(forKey: meeting.id)
+            do {
+                let restored = try await store.putBack(meeting.id, from: folder)
+                self.replace(restored)
+                if let title = self.meeting(meeting.id)?.title, title != restored.title {
+                    self.saveTitle(title, of: meeting.id, revertingTo: restored.title)
+                }
+            } catch {
+                self.notPutBack(meeting, error)
+            }
+        }
+    }
+
+    private func notPutBack(_ meeting: Meeting, _ error: any Error) {
+        logger.error("Meeting not put back: \(String(describing: type(of: error)), privacy: .public)")
+        guard self.meeting(meeting.id) != nil else { return }
+        remove(meeting.id)
+        failure = localized("Bilby couldn’t put “\(meeting.title)” back: \(error.localizedDescription)")
+    }
+
+    private func registerUndo(_ name: String, _ action: @escaping @MainActor (MeetingsModel) -> Void) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated { action(model) }
+        }
+        undoManager.setActionName(name)
+    }
+
     func jobs(using engine: Engine) -> [MeetingJob] {
         jobs.values.filter { $0.engineID == engine.id }
     }
@@ -213,15 +343,33 @@ public final class MeetingsModel {
         jobs.removeValue(forKey: job.id)
         let task = job.task
         task?.cancel()
-        guard !job.isImporting else { return }
+        guard !job.isImporting else {
+            if let task { onDisk(job.id) { await task.value } }
+            return
+        }
         setStatus(TranscriptionStatus(state: .none), of: job.id)
-        endingTasks[job.id] = Task { [store] in
+        onDisk(job.id) { [store] in
             await task?.value
             let stored = try? await store.update(job.id) { meeting in
                 meeting.transcription = meeting.transcription.replaced(by: TranscriptionStatus(state: .none))
             }
-            if let stored { replace(stored) }
+            if let stored { self.replace(stored) }
         }
+    }
+
+    func diskWorkDone(for id: UUID) async {
+        await diskWork[id]?.value
+    }
+
+    @discardableResult
+    private func onDisk(_ id: UUID, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let previous = diskWork[id]
+        let task = Task {
+            await previous?.value
+            await work()
+        }
+        diskWork[id] = task
+        return task
     }
 
     private func remove(_ id: UUID) {
@@ -232,9 +380,23 @@ public final class MeetingsModel {
         }
     }
 
+    private func insert(_ meeting: Meeting) {
+        guard self.meeting(meeting.id) == nil else { return }
+        meetings.append(meeting)
+        meetings.sort(by: Meeting.newestFirst)
+    }
+
     private func replace(_ meeting: Meeting) {
         guard let index = meetings.firstIndex(where: { $0.id == meeting.id }) else { return }
-        meetings[index] = meeting
+        var replaced = meeting
+        replaced.title = meetings[index].title
+        meetings[index] = replaced
+    }
+
+    private func setTitle(_ title: String, of id: UUID) {
+        guard let index = meetings.firstIndex(where: { $0.id == id }) else { return }
+        meetings[index].title = title
+        meetings.sort(by: Meeting.newestFirst)
     }
 
     private func setStatus(_ status: TranscriptionStatus, of id: UUID) {
@@ -251,11 +413,15 @@ public final class MeetingsModel {
             if job.isImporting, let source = job.source {
                 guard importSlots > 0 else { continue }
                 importSlots -= 1
-                job.task = Task(priority: .utility) { await runImport(job, of: source) }
+                let previous = diskWork[job.id]
+                job.task = Task(priority: .utility) {
+                    await previous?.value
+                    await runImport(job, of: source)
+                }
             } else if let engineID = job.engineID, transcriptionSlots > 0 {
                 transcriptionSlots -= 1
                 job.step = .preparing(0)
-                let previous = endingTasks.removeValue(forKey: job.id)
+                let previous = diskWork[job.id]
                 job.task = Task {
                     await previous?.value
                     await runTranscription(job, with: engineID)
@@ -295,6 +461,9 @@ public final class MeetingsModel {
             }
             replace(imported)
             finishImport(job)
+            if let title = meeting(job.id)?.title, title != imported.title {
+                saveTitle(title, of: job.id, revertingTo: imported.title)
+            }
         } catch {
             guard isCurrent(job) else { return }
             logger.error("Import failed: \(error)")
@@ -325,13 +494,15 @@ public final class MeetingsModel {
             let target = try await engines.endpoint(for: engineID)
             endpoint = target
             let done = try await reporting { (phase: TranscriptionPhase) in
-                self.show(phase, of: job, title: meeting.title, engine: target.engine)
+                self.show(phase, of: job, engine: target.engine)
             } work: { [transcriber] phases in
                 try await transcriber.transcribe(meeting, with: target) { phases.yield($0) }
             }
             replace(done)
             learn(from: done, endpoint: target)
-            if isCurrent(job) { announce(localized("\(meeting.title): transcript ready"), .medium) }
+            if isCurrent(job), let title = self.meeting(job.id)?.title {
+                announce(localized("\(title): transcript ready"), .medium)
+            }
         } catch {
             fail(job, with: error, endpoint: endpoint)
         }
@@ -339,8 +510,8 @@ public final class MeetingsModel {
         startWaitingJobs()
     }
 
-    private func show(_ phase: TranscriptionPhase, of job: MeetingJob, title: String, engine: Engine) {
-        guard isCurrent(job) else { return }
+    private func show(_ phase: TranscriptionPhase, of job: MeetingJob, engine: Engine) {
+        guard isCurrent(job), let title = meeting(job.id)?.title else { return }
         switch phase {
         case .preparing(let done):
             job.step = .preparing(done)

@@ -1,4 +1,5 @@
 import BilbyCore
+import BilbyTestSupport
 import Foundation
 import Testing
 
@@ -225,5 +226,70 @@ struct MeetingStoreTests {
         #expect(meeting.transcription.state == .failed)
         #expect(meeting.transcription.error == nil)
         #expect(meeting.transcription.result == nil)
+    }
+
+    private var trash: URL { root.deletingLastPathComponent().appending(path: "\(root.lastPathComponent)-trash") }
+
+    private func storeWithTrash() -> MeetingStore {
+        MeetingStore(root: root, trash: .folder(trash))
+    }
+
+    @Test func aTrashedMeetingLeavesWithAllItsFilesAndComesBack() async throws {
+        let store = storeWithTrash()
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try Data("audio".utf8).write(to: store.audioURL(for: stored.id))
+
+        let trashed = try #require(try await store.moveToTrash(stored.id))
+
+        #expect(try await store.meetings().isEmpty)
+        #expect(
+            Set(try FileManager.default.contentsOfDirectory(atPath: trashed.path)) == [
+                MeetingStore.meetingFile, MeetingStore.audioFile,
+            ])
+        #expect(try await store.putBack(stored.id, from: trashed) == stored)
+        #expect(try await store.meetings() == [stored])
+        #expect(try Data(contentsOf: store.audioURL(for: stored.id)) == Data("audio".utf8))
+        #expect(!FileManager.default.fileExists(atPath: trashed.path))
+    }
+
+    @Test func aMeetingAlreadyPutBackFromTheFinderIsKept() async throws {
+        let store = storeWithTrash()
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        let trashed = try #require(try await store.moveToTrash(stored.id))
+        try FileManager.default.moveItem(at: trashed, to: store.folder(for: stored.id))
+
+        #expect(try await store.putBack(stored.id, from: trashed) == stored)
+        #expect(try await store.putBack(stored.id, from: nil) == stored)
+    }
+
+    @Test func aMeetingNoLongerInTheTrashCannotComeBack() async throws {
+        let store = storeWithTrash()
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        let trashed = try #require(try await store.moveToTrash(stored.id))
+        try FileManager.default.removeItem(at: trashed)
+
+        await #expect(throws: CocoaError.self) { try await store.putBack(stored.id, from: trashed) }
+        await #expect(throws: MeetingStoreError.notFound(stored.id)) { try await store.putBack(stored.id, from: nil) }
+        #expect(try await store.meetings().isEmpty)
+    }
+
+    @Test func aMissingMeetingIsNotTrashed() async throws {
+        let id = UUID()
+        await #expect(throws: MeetingStoreError.notFound(id)) { try await storeWithTrash().moveToTrash(id) }
+    }
+
+    @Test func theSystemTrashGivesBackWhereTheFolderWent() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "bilby-trash-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
+
+        let trashed = try #require(try MeetingTrash.system.move(folder))
+        defer { try? FileManager.default.removeItem(at: trashed) }
+
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        #expect(FileManager.default.fileExists(atPath: trashed.appending(path: MeetingStore.meetingFile).path))
     }
 }

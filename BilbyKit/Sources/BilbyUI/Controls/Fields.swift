@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 func localized(_ key: String.LocalizationValue) -> String {
@@ -224,5 +225,104 @@ private struct FieldFrame: ViewModifier {
             .contentShape(.rect)
             .opacity(isEnabled ? 1 : 0.75)
             .focusRing(isFocused, radius: Radius.control, offset: 1)
+    }
+}
+
+struct TitleEditor: View {
+    private static let inset = CGSize(width: 6, height: 2)
+
+    let label: String
+    let end: (_ typed: String?, _ byKeyboard: Bool) -> Void
+    @State private var draft: String
+    @State private var isEnded = false
+    @FocusState private var isFocused: Bool
+
+    init(label: String, title: String, end: @escaping (_ typed: String?, _ byKeyboard: Bool) -> Void) {
+        self.label = label
+        self.end = end
+        _draft = State(initialValue: title)
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control)
+        TextField(text: $draft, axis: .vertical) { Text(label) }
+            .textFieldStyle(.plain)
+            .labelsHidden()
+            .textStyle(.title)
+            .foregroundStyle(Color(.text))
+            .focused($isFocused)
+            .accessibilityLabel(label)
+            .onSubmit { finish(keeping: true, byKeyboard: true) }
+            .onExitCommand { finish(keeping: false, byKeyboard: true) }
+            .onChange(of: isFocused) { _, focused in
+                if !focused { finish(keeping: true, byKeyboard: false) }
+            }
+            .task { isFocused = true }
+            .onDisappear { finish(keeping: true, byKeyboard: false) }
+            .padding(.horizontal, Self.inset.width)
+            .padding(.vertical, Self.inset.height)
+            .background {
+                shape.fill(Color(.bgSunken))
+                shape.strokeBorder(Color(.focus))
+            }
+            .background(ClickOutside { finish(keeping: true, byKeyboard: false) })
+            .focusRing(isFocused, radius: Radius.control, offset: 1)
+            .padding(.horizontal, -Self.inset.width)
+            .padding(.vertical, -Self.inset.height)
+    }
+
+    private func finish(keeping: Bool, byKeyboard: Bool) {
+        guard !isEnded else { return }
+        isEnded = true
+        end(keeping ? draft : nil, byKeyboard)
+    }
+}
+
+private struct ClickOutside: NSViewRepresentable {
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> Watcher {
+        let view = Watcher()
+        view.action = action
+        return view
+    }
+
+    func updateNSView(_ view: Watcher, context: Context) {
+        view.action = action
+    }
+
+    static func dismantleNSView(_ view: Watcher, coordinator: ()) {
+        view.stop()
+    }
+
+    final class Watcher: NSView {
+        var action: (() -> Void)?
+        private var monitor: Any?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard let window else { return }
+            if let holder = window.firstResponder as? NSView, isDescendant(of: holder) {
+                window.makeFirstResponder(nil)
+            }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
+                [weak self] event in
+                self?.notice(event)
+                return event
+            }
+        }
+
+        func stop() {
+            monitor.map(NSEvent.removeMonitor)
+            monitor = nil
+        }
+
+        private func notice(_ event: NSEvent) {
+            guard let window, event.window === window else { return }
+            if !bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
+        }
     }
 }

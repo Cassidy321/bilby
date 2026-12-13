@@ -160,6 +160,18 @@ struct MeetingFormatTests {
         #expect(MeetingTitle.fromFileName(fileName) == title)
     }
 
+    @Test(arguments: [
+        ("  Point budget  ", "Point budget"),
+        ("Point  budget", "Point  budget"),
+        ("Point\nbudget\n", "Point budget"),
+        ("Point \n\n budget", "Point budget"),
+        ("\t\u{00A0}", ""),
+        ("", ""),
+    ])
+    func typedTitleIsCleaned(typed: String, title: String) {
+        #expect(MeetingTitle.cleaned(typed) == title)
+    }
+
     private var result: TranscriptionResult {
         TranscriptionResult(
             engine: EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m"), timing: .segment,

@@ -105,6 +105,10 @@ public struct MainWindow: View {
             if !engines.isLoaded { await engines.load() }
         }
         .task { await meetings.load() }
+        .onChange(of: window, initial: true) { _, window in
+            meetings.undoManager = window?.undoManager
+        }
+        .onChange(of: meetings.listFocusRequests) { focusList() }
         .onChange(of: appearance, initial: true) { _, appearance in
             NSApp.appearance = appearance.appKit
         }
