@@ -1,3 +1,4 @@
+import AppKit
 import BilbyCore
 import BilbyEngines
 import SwiftUI
@@ -146,7 +147,7 @@ private struct MeetingTitleView: View {
                 .foregroundStyle(Color(.text))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-                .onTapGesture(count: 2, perform: rename)
+                .overlay(DoubleClick(action: rename).accessibilityHidden(true))
                 .accessibilityActions {
                     if meetings.canRename(meeting) {
                         Button(action: rename) { Text("Rename", bundle: .module) }
@@ -157,6 +158,28 @@ private struct MeetingTitleView: View {
 
     private func rename() {
         meetings.startRenaming(meeting.id)
+    }
+}
+
+private struct DoubleClick: NSViewRepresentable {
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> Catcher {
+        let view = Catcher()
+        view.action = action
+        return view
+    }
+
+    func updateNSView(_ view: Catcher, context: Context) {
+        view.action = action
+    }
+
+    final class Catcher: NSView {
+        var action: (() -> Void)?
+
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 { action?() }
+        }
     }
 }
 

@@ -257,7 +257,7 @@ struct TitleEditor: View {
             .onChange(of: isFocused) { _, focused in
                 if !focused { finish(keeping: true, byKeyboard: false) }
             }
-            .onAppear { isFocused = true }
+            .task { isFocused = true }
             .onDisappear { finish(keeping: true, byKeyboard: false) }
             .padding(.horizontal, Self.inset.width)
             .padding(.vertical, Self.inset.height)
@@ -304,7 +304,10 @@ private struct ClickOutside: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             stop()
-            guard window != nil else { return }
+            guard let window else { return }
+            if let holder = window.firstResponder as? NSView, isDescendant(of: holder) {
+                window.makeFirstResponder(nil)
+            }
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
                 [weak self] event in
                 self?.notice(event)
