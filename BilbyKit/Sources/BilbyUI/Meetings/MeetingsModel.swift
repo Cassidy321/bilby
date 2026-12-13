@@ -315,7 +315,8 @@ public final class MeetingsModel {
             setStatus(TranscriptionStatus(state: .none), of: job.id)
             return
         }
-        logger.error("Transcription failed: \(TranscriptionStatus.failed(error, engineID: nil).error?.rawValue ?? "")")
+        let failure = TranscriptionStatus.failed(error, engineID: nil).error?.rawValue ?? ""
+        logger.error("Transcription failed: \(failure, privacy: .public)")
         setStatus(.failed(error, engineID: job.engineID), of: job.id)
         if let endpoint, let error = error as? EngineError {
             retryDates[job.id] = error.retryAfter.map(Date.now.addingTimeInterval)

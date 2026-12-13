@@ -9,6 +9,7 @@ public struct MainWindow: View {
     let automaticUpdates: Binding<Bool>
     @State private var section: SidebarSection = .meetings
     @State private var listFocusRequests = 0
+    @State private var listWidth: CGFloat = 300
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .automatic
 
     private var engines: EnginesModel { meetings.engines }
@@ -26,11 +27,21 @@ public struct MainWindow: View {
         } content: {
             MeetingList(meetings: meetings, focusRequests: listFocusRequests)
                 .columnBackground()
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    listWidth = $0
+                }
                 .navigationTitle(section.title)
                 .withoutNativeTitle()
                 .toolbar {
-                    ColumnTitle(title: section.title)
-                    ImportButton(navigation: navigation)
+                    ColumnTitle(title: section.title, width: listWidth) {
+                        Button(action: navigation.chooseFiles) {
+                            Text("Import…", bundle: .module)
+                        }
+                        .buttonStyle(.bilby(isSmall: true))
+                        .disabled(!navigation.isMainWindowFree)
+                    }
                 }
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
         } detail: {
@@ -171,28 +182,10 @@ extension View {
     }
 }
 
-private struct ImportButton: ToolbarContent {
-    let navigation: AppNavigation
-
-    var body: some ToolbarContent {
-        if #available(macOS 26, *) {
-            ToolbarItem(placement: .primaryAction) { button }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .primaryAction) { button }
-        }
-    }
-
-    private var button: some View {
-        Button(action: navigation.chooseFiles) {
-            Text("Import…", bundle: .module)
-        }
-        .buttonStyle(.bilby(isSmall: true))
-    }
-}
-
-private struct ColumnTitle: ToolbarContent {
+private struct ColumnTitle<Accessory: View>: ToolbarContent {
     let title: String
+    let width: CGFloat
+    @ViewBuilder let accessory: Accessory
 
     var body: some ToolbarContent {
         if #available(macOS 26, *) {
@@ -204,12 +197,17 @@ private struct ColumnTitle: ToolbarContent {
     }
 
     private var label: some View {
-        Text(title)
-            .textStyle(.column)
-            .foregroundStyle(Color(.text))
-            .fixedSize()
-            .padding(.leading, Spacing.space3)
-            .accessibilityAddTraits(.isHeader)
+        HStack(spacing: Spacing.space2) {
+            Text(title)
+                .textStyle(.column)
+                .foregroundStyle(Color(.text))
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            accessory
+        }
+        .padding(.leading, Spacing.space3)
+        .frame(width: max(0, width - Spacing.space4 - Spacing.space1))
     }
 }
 
