@@ -33,7 +33,7 @@ struct StatusCardView: View {
         .padding(.horizontal, 18)
         .padding(.top, 15)
         .padding(.bottom, Spacing.space4)
-        .frame(maxWidth: ReaderSize.card, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.bgSunken), in: .rect(cornerRadius: Radius.panel))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.panel)

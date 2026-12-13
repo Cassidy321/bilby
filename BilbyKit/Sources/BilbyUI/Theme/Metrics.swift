@@ -28,7 +28,6 @@ enum BarHeight {
 }
 
 enum ReaderSize {
-    static let card: CGFloat = 560
     static let margin: CGFloat = 32
     static let top: CGFloat = 26
     static let textGap: CGFloat = 22

@@ -2417,6 +2417,16 @@
         }
       }
     },
+    "To get timing, choose another engine in the sidebar, then transcribe again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour avoir un minutage, choisis un autre moteur en bas à gauche, puis retranscris."
+          }
+        }
+      }
+    },
     "Today · %@" : {
       "localizations" : {
         "fr" : {

@@ -561,6 +561,24 @@ struct MeetingsModelTests {
         #expect(model.text(of: id)?.passages.allSatisfy { $0.time == nil } == true)
     }
 
+    @Test func transcribingAgainSaysWhereTheAudioGoesAndWarnsWhenTheEngineIsTheSame() async throws {
+        let id = try await stored("Démo client", result: result(.none), transcript: transcriptFile(.none))
+        let other = addEngine("Mini")
+        await model.load()
+        let meeting = try #require(model.meeting(id))
+        await model.read(meeting)
+        let account = try #require(engines.account(for: other))
+
+        let elsewhere = try #require(model.card(for: meeting, now: .now))
+        #expect(elsewhere.note.hasSuffix(localized("It will go to \(AudioRoute.place(of: account)).")))
+
+        engines.makeDefault(addEngine("Home server"))
+        let same = try #require(model.card(for: meeting, now: .now))
+        #expect(
+            same.note.hasSuffix(
+                localized("To get timing, choose another engine in the sidebar, then transcribe again.")))
+    }
+
     @Test(arguments: [nil, "{\"formatVersion\":1,\"segm"])
     func aLostOrDamagedTranscriptOffersToTranscribeAgain(file: String?) async throws {
         let id = try await stored("Démo client", result: result(), transcript: file)

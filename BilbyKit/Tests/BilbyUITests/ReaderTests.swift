@@ -143,4 +143,33 @@ struct ReaderTests {
         #expect(layout?.turns.count == 1500)
         #expect(elapsed < .milliseconds(250))
     }
+
+    private func linePitches(of layout: TranscriptLayout, width: CGFloat) -> [CGFloat] {
+        let storage = NSTextContentStorage()
+        let manager = NSTextLayoutManager()
+        storage.addTextLayoutManager(manager)
+        let container = NSTextContainer(size: CGSize(width: width, height: 0))
+        container.lineFragmentPadding = 0
+        manager.textContainer = container
+        storage.textStorage?.setAttributedString(layout.text)
+        manager.ensureLayout(for: manager.documentRange)
+        var tops: [CGFloat] = []
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) {
+            fragment in
+            let origin = fragment.layoutFragmentFrame.minY
+            tops += fragment.textLineFragments.map { origin + $0.typographicBounds.minY }
+            return true
+        }
+        return zip(tops.dropFirst(), tops).map { $0 - $1 }
+    }
+
+    @Test func linesOfAPassageAreSpacedForReading() {
+        let sentence = String(repeating: "On reprend le point sur le budget et les retours de la bêta. ", count: 6)
+        let layout = TranscriptLayout(Passage.passages(of: transcript(.none, [Segment(text: sentence)])))
+
+        let pitches = linePitches(of: layout, width: 400)
+
+        #expect(pitches.count > 2)
+        #expect(pitches.allSatisfy { abs($0 - 14 * TranscriptLayout.lineHeight) < 1 }, "\(pitches)")
+    }
 }

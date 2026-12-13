@@ -157,9 +157,8 @@ private struct CopyButton: View {
                     }
                 }
             }
-            .foregroundStyle(Color(.text2))
         }
-        .buttonStyle(.bilby(.quiet, isSmall: true))
+        .buttonStyle(.bilby(isSmall: true))
         .accessibilityLabel(Text("Copy Transcript", bundle: .module))
         .disabled(meetings.text(of: meeting.id) == nil)
         .help(Text("Copy the whole transcript as plain text (⇧⌘C)", bundle: .module))

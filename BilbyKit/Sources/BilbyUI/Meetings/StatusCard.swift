@@ -111,23 +111,39 @@ extension MeetingsModel {
         case .missing:
             return StatusCard(
                 title: localized("Transcript not found"),
-                note: localized(
-                    "Its file is no longer in the meeting’s folder. The audio is kept: you can transcribe it again."),
+                note: withRoute(
+                    localized(
+                        "Its file is no longer in the meeting’s folder. The audio is kept: you can transcribe it again."
+                    )),
                 action: .retranscribe, isFailure: true)
         case .unreadable:
             return StatusCard(
                 title: localized("Bilby can’t read this transcript"),
-                note: localized("Its file is damaged. The audio is kept: you can transcribe it again."),
+                note: withRoute(localized("Its file is damaged. The audio is kept: you can transcribe it again.")),
                 action: .retranscribe, isFailure: true)
         case .text, .loading, nil:
             let engine = meeting.transcription.result?.engine ?? text(of: meeting.id)?.engine
             let timing = meeting.transcription.result?.timing ?? text(of: meeting.id)?.timing
             guard timing == Timing.none, let engine else { return nil }
+            let missing = localized("\(engine.name) didn’t return any timing: the transcript doesn’t follow the audio.")
+            guard let chosen = engines.defaultEngine,
+                chosen.id == meeting.transcription.engineID || chosen.name == engine.name
+            else {
+                return StatusCard(
+                    title: localized("No timing"), note: withRoute(missing), action: .retranscribe, isWarning: true)
+            }
             return StatusCard(
                 title: localized("No timing"),
-                note: localized("\(engine.name) didn’t return any timing: the transcript doesn’t follow the audio."),
+                note:
+                    "\(missing) \(localized("To get timing, choose another engine in the sidebar, then transcribe again."))",
                 action: .retranscribe, isWarning: true)
         }
+    }
+
+    private func withRoute(_ note: String) -> String {
+        guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else { return note }
+        let place = AudioRoute.place(of: account)
+        return "\(note) \(localized("It will go to \(place)."))"
     }
 
     private func card(for meeting: Meeting, job: MeetingJob, now: Date) -> StatusCard {

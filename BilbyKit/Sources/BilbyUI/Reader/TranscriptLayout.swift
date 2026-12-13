@@ -9,7 +9,7 @@ struct TranscriptLayout {
     static let lineHeight: CGFloat = 1.6
     static let turnGap: CGFloat = 22
     static let paragraphGap: CGFloat = 8
-    static let headGap: CGFloat = 4
+    static let headGap: CGFloat = 0
     static let voiceGap: CGFloat = 8
     static let measure = 72
 
@@ -90,17 +90,12 @@ struct TranscriptLayout {
 
     private static func body(_ text: String, gap: CGFloat, isLast: Bool) -> NSAttributedString {
         let font = bodyFont
-        let height = (font.pointSize * lineHeight).rounded()
         let natural = font.ascender - font.descender + font.leading
         let style = NSMutableParagraphStyle()
-        style.minimumLineHeight = height
-        style.maximumLineHeight = height
+        style.lineSpacing = font.pointSize * lineHeight - natural
         style.paragraphSpacingBefore = gap
         return NSAttributedString(
             string: isLast ? text : text + "\n",
-            attributes: [
-                .font: font, .foregroundColor: NSColor(resource: .text), .paragraphStyle: style,
-                .baselineOffset: ((height - natural) / 2).rounded(),
-            ])
+            attributes: [.font: font, .foregroundColor: NSColor(resource: .text), .paragraphStyle: style])
     }
 }
