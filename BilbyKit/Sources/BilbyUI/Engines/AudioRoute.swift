@@ -68,6 +68,16 @@ struct AudioRoute: Equatable {
         }
     }
 
+    static func place(of account: Account) -> String {
+        let host = account.host
+        return switch destination(of: account.baseURL) {
+        case .thisMac: localized("\(host), on this Mac")
+        case .network: localized("\(host), on your network")
+        case .secure: localized("\(host) over HTTPS")
+        case .open: host
+        }
+    }
+
     static func destination(of url: URL) -> Destination {
         let host = url.host()?.lowercased() ?? ""
         if ["localhost", "127.0.0.1", "::1"].contains(host) { return .thisMac }

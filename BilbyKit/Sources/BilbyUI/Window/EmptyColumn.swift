@@ -1,17 +1,17 @@
 import SwiftUI
 
 struct EmptyColumn: View {
-    let title: LocalizedStringKey
-    let message: LocalizedStringKey
+    let title: Text
+    let message: Text
     var action: (title: LocalizedStringKey, perform: () -> Void)?
 
     var body: some View {
         VStack(spacing: 6) {
-            Text(title, bundle: .module)
+            title
                 .textStyle(.column)
                 .foregroundStyle(Color(.text))
                 .accessibilityAddTraits(.isHeader)
-            Text(message, bundle: .module)
+            message
                 .textStyle(.body)
                 .foregroundStyle(Color(.text2))
             if let action {

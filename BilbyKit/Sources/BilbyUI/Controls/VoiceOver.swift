@@ -5,9 +5,13 @@ import SwiftUI
 @MainActor
 enum VoiceOver {
     static func say(_ text: String) {
+        say(text, priority: .high)
+    }
+
+    static func say(_ text: String, priority: NSAccessibilityPriorityLevel) {
         NSAccessibility.post(
             element: NSApplication.shared, notification: .announcementRequested,
-            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+            userInfo: [.announcement: text, .priority: priority.rawValue])
     }
 }
 

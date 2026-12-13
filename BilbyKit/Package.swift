@@ -16,7 +16,7 @@ let package = Package(
     targets: [
         .target(
             name: "BilbyUI",
-            dependencies: ["BilbyCore", "BilbyEngines"],
+            dependencies: ["BilbyCore", "BilbyStorage", "BilbyEngines"],
             resources: [.process("Resources")],
             swiftSettings: swiftSettings
         ),
@@ -29,7 +29,8 @@ let package = Package(
             resources: [.process("Resources")],
             swiftSettings: swiftSettings
         ),
-        .testTarget(name: "BilbyUITests", dependencies: ["BilbyUI", "BilbyEngines", "BilbyTestSupport"]),
+        .testTarget(
+            name: "BilbyUITests", dependencies: ["BilbyUI", "BilbyStorage", "BilbyEngines", "BilbyTestSupport"]),
         .testTarget(name: "BilbyCoreTests", dependencies: ["BilbyCore"]),
         .testTarget(name: "BilbyStorageTests", dependencies: ["BilbyStorage", "BilbyTestSupport"]),
         .testTarget(

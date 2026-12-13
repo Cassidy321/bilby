@@ -3,9 +3,10 @@ import SwiftUI
 
 struct SettingsSheet: View {
     let navigation: AppNavigation
-    let engines: EnginesModel
+    let meetings: MeetingsModel
     let automaticUpdates: Binding<Bool>
 
+    private var engines: EnginesModel { meetings.engines }
     private var tab: SettingsTab { navigation.settings ?? .general }
 
     var body: some View {
@@ -14,7 +15,7 @@ struct SettingsSheet: View {
             Group {
                 switch tab {
                 case .general: GeneralSettings(automaticUpdates: automaticUpdates)
-                case .engines: EnginesPane(navigation: navigation, engines: engines)
+                case .engines: EnginesPane(navigation: navigation, meetings: meetings)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -25,7 +26,7 @@ struct SettingsSheet: View {
         .background(Color(.bgPanel))
         .focusEffectDisabled()
         .sheet(item: dialog) { dialog in
-            SettingsDialogView(dialog: dialog, engines: engines, navigation: navigation)
+            SettingsDialogView(dialog: dialog, meetings: meetings, navigation: navigation)
         }
         .failureAlert(engines, isActive: navigation.dialog == nil)
     }
@@ -96,23 +97,25 @@ struct SettingsSheet: View {
     }
 }
 
-private struct SettingsDialogView: View {
+struct SettingsDialogView: View {
     let dialog: SettingsDialog
-    let engines: EnginesModel
+    let meetings: MeetingsModel
     let navigation: AppNavigation
+
+    private var engines: EnginesModel { meetings.engines }
 
     var body: some View {
         Group {
             switch dialog {
             case .addEngine:
-                AddEngineSheet(engines: engines, navigation: navigation)
+                AddEngineSheet(meetings: meetings, navigation: navigation)
             case .changeKey(let id):
                 if let engine = engine(id) {
                     KeySheet(engines: engines, engine: engine, navigation: navigation)
                 }
             case .removeEngine(let id):
                 if let engine = engine(id) {
-                    RemoveEngineSheet(engines: engines, engine: engine, navigation: navigation)
+                    RemoveEngineSheet(meetings: meetings, engine: engine, navigation: navigation)
                 }
             }
         }
