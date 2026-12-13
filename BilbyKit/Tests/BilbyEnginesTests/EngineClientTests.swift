@@ -116,4 +116,13 @@ struct EngineClientTests {
         #expect(ChunkPlanner.targetCuts(duration: 7800, size: 31_200_000, limit: 25_000_000) == [3900])
         #expect(ChunkPlanner.ranges(duration: 10, cuts: [6, 3]) == [0...3, 3...6, 6...10])
     }
+
+    @Test func aConnectionThatFailsBelowHTTPIsOfflineNotALocalProblem() async throws {
+        StubProtocol.fail(host: stub.host, with: NSError(domain: kCFErrorDomainCFNetwork as String, code: 310))
+
+        let error = await #expect(throws: EngineError.self) {
+            _ = try await stub.client.transcribe(file: try audioFile(), with: stub.endpoint(), workFolder: folder)
+        }
+        #expect(error?.failure == .offline)
+    }
 }

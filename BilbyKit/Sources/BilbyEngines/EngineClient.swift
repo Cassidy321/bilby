@@ -49,6 +49,9 @@ public struct EngineClient: Sendable {
             throw CancellationError()
         } catch let error as URLError {
             throw EngineError.classify(error, host: host, wasReached: delegate.hasSentData)
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw EngineError(failure: .offline, host: host, message: error.localizedDescription)
         }
 
         guard let http = response as? HTTPURLResponse else {
