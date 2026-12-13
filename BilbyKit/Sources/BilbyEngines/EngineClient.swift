@@ -1,5 +1,6 @@
 import BilbyCore
 import Foundation
+import os
 
 public struct EngineClient: Sendable {
     private let session: URLSession
@@ -41,13 +42,13 @@ public struct EngineClient: Sendable {
 
         let data: Data
         let response: URLResponse
+        let delegate = TaskDelegate(onUpload)
         do {
-            (data, response) = try await session.upload(
-                for: request, fromFile: body, delegate: TaskDelegate(onUpload))
+            (data, response) = try await session.upload(for: request, fromFile: body, delegate: delegate)
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch let error as URLError {
-            throw EngineError.classify(error, host: host)
+            throw EngineError.classify(error, host: host, wasReached: delegate.hasSentData)
         }
 
         guard let http = response as? HTTPURLResponse else {
@@ -69,6 +70,9 @@ public struct EngineClient: Sendable {
 
 private final class TaskDelegate: NSObject, URLSessionTaskDelegate, Sendable {
     private let report: @Sendable (Int64, Int64) -> Void
+    private let sent = OSAllocatedUnfairLock(initialState: false)
+
+    var hasSentData: Bool { sent.withLock { $0 } }
 
     init(_ report: @escaping @Sendable (Int64, Int64) -> Void) {
         self.report = report
@@ -78,6 +82,7 @@ private final class TaskDelegate: NSObject, URLSessionTaskDelegate, Sendable {
         _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64,
         totalBytesExpectedToSend: Int64
     ) {
+        sent.withLock { $0 = true }
         report(totalBytesSent, totalBytesExpectedToSend)
     }
 

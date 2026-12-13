@@ -64,7 +64,7 @@ public actor MeetingStore {
         guard fileManager.fileExists(atPath: root.path) else { return [] }
         let folders = try fileManager.contentsOfDirectory(
             at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
-        return folders.compactMap(read).sorted { $0.createdAt > $1.createdAt }
+        return folders.compactMap(read).sorted(by: Meeting.newestFirst)
     }
 
     public func saveTranscript(_ transcript: Transcript, responses: [EngineResponse], for id: UUID) throws {
@@ -98,7 +98,8 @@ public actor MeetingStore {
     @discardableResult
     public func resetInterruptedTranscriptions() throws -> [UUID] {
         var reset: [UUID] = []
-        for meeting in try meetings() where meeting.transcription.state == .running && !meeting.isReadOnly {
+        let interrupted: Set<TranscriptionStatus.State> = [.queued, .running]
+        for meeting in try meetings() where interrupted.contains(meeting.transcription.state) && !meeting.isReadOnly {
             try update(meeting.id) { $0.transcription = TranscriptionStatus(state: .none) }
             reset.append(meeting.id)
         }
@@ -118,12 +119,13 @@ public actor MeetingStore {
         try fileManager.removeItem(at: folder(for: id))
     }
 
+    @discardableResult
     public func discardIncompleteImports() throws -> [UUID] {
         var discarded: [UUID] = []
-        for meeting in try meetings() where meeting.origin.kind == .imported {
+        for meeting in try meetings() where meeting.origin.kind == .imported && !meeting.isReadOnly {
             let audio = audioURL(for: meeting.id)
             try? fileManager.removeItem(at: AudioTranscoder.partialURL(for: audio))
-            if !fileManager.fileExists(atPath: audio.path) {
+            if meeting.duration == 0, !fileManager.fileExists(atPath: audio.path) {
                 try remove(meeting.id)
                 discarded.append(meeting.id)
             }

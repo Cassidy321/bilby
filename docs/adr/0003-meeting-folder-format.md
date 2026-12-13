@@ -46,7 +46,29 @@ An imported file is converted to `audio.m4a` (AAC, mono) and the original is not
 }
 ```
 
-`transcription.state` is one of `none`, `queued`, `running`, `done`, `failed`. `error` names the class of failure from ADR 4, never a raw server message.
+`transcription.state` is one of `none`, `queued`, `running`, `done`, `failed`. `error` names the class of failure from ADR 4, never a raw server message. At launch, a meeting left in `queued` or `running` goes back to `none`: the app never sends audio by itself after a restart.
+
+Optional fields, absent from the files written before them, which stay readable without a new `formatVersion`:
+
+| Field | Content |
+|---|---|
+| `origin.fileSize` | size of the imported file, in bytes |
+| `transcription.httpStatus` | HTTP status of a failure, so the app can still name it after a restart |
+| `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload, `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent |
+
+```json
+"transcription": {
+  "state": "done",
+  "engineId": "E2B1…",
+  "result": {
+    "engine": { "name": "Voxtral mini", "baseURL": "https://api.mistral.ai/v1", "model": "voxtral-mini-transcribe-3" },
+    "timing": "segment",
+    "voices": 3,
+    "finishedAt": "2026-12-11T09:41:12Z",
+    "elapsed": 65.2
+  }
+}
+```
 
 ### `transcript.json`
 

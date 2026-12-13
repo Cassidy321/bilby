@@ -31,7 +31,7 @@ Two levels, so a key is entered once and models can be switched in a click:
 - An **account** is a base URL and an optional API key. The key lives in the Keychain only, under the account's id. A local server has no key.
 - An **engine** is an account, a model, extra parameters, an upload limit and a name chosen by the user ("Voxtral mini", "Voxtral small, careful"). Users keep as many engines as they want; one is the default.
 
-The engine used for a file can be changed at import time without changing the default. Every transcription records the engine it came from (ADR 3).
+A transcription uses the default engine at the moment the user asks for it (drop, import, Transcribe, Try Again); changing the default later does not touch it. The default is chosen in one place, the engine menu or the settings, never in the import window. Every transcription records the engine it came from (ADR 3).
 
 Accounts and engines, without keys, are stored in `Application Support/Bilby/engines.json`.
 
@@ -73,7 +73,8 @@ Each failure is put in one class, with one action in the interface:
 
 | Class | Cause | Action |
 |---|---|---|
-| `offline` | no network, DNS, timeout | Retry |
+| `offline` | no network, DNS, no connection | Retry |
+| `timedOut` | connected, but no answer in time | Retry |
 | `server` | HTTP 5xx | Retry |
 | `rateLimited` | HTTP 429 | Retry later, after `Retry-After` when given |
 | `unauthorized` | HTTP 401, 403 | Change the key |

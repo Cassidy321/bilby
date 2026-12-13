@@ -32,6 +32,15 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         formatVersion > Self.currentFormatVersion
     }
 
+    public static func newestFirst(_ lhs: Meeting, _ rhs: Meeting) -> Bool {
+        if lhs.createdAt != rhs.createdAt { return lhs.createdAt > rhs.createdAt }
+        switch lhs.title.localizedStandardCompare(rhs.title) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return lhs.id.uuidString < rhs.id.uuidString
+        }
+    }
+
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.currentFormatVersion, forKey: .formatVersion)
@@ -52,14 +61,16 @@ public struct Origin: Codable, Hashable, Sendable {
 
     public var kind: Kind
     public var fileName: String?
+    public var fileSize: Int64?
 
-    public init(kind: Kind, fileName: String? = nil) {
+    public init(kind: Kind, fileName: String? = nil, fileSize: Int64? = nil) {
         self.kind = kind
         self.fileName = fileName
+        self.fileSize = fileSize
     }
 
-    public static func imported(_ fileName: String) -> Origin {
-        Origin(kind: .imported, fileName: fileName)
+    public static func imported(_ fileName: String, size: Int64? = nil) -> Origin {
+        Origin(kind: .imported, fileName: fileName, fileSize: size)
     }
 }
 
@@ -74,23 +85,54 @@ public struct TranscriptionStatus: Codable, Hashable, Sendable {
 
     public var state: State
     public var error: TranscriptionFailure?
+    public var httpStatus: Int?
     public var engineID: UUID?
+    public var result: TranscriptionResult?
 
-    public init(state: State, error: TranscriptionFailure? = nil, engineID: UUID? = nil) {
+    public init(
+        state: State,
+        error: TranscriptionFailure? = nil,
+        httpStatus: Int? = nil,
+        engineID: UUID? = nil,
+        result: TranscriptionResult? = nil
+    ) {
         self.state = state
         self.error = error
+        self.httpStatus = httpStatus
         self.engineID = engineID
+        self.result = result
     }
 
     private enum CodingKeys: String, CodingKey {
         case state
         case error
+        case httpStatus
         case engineID = "engineId"
+        case result
+    }
+}
+
+public struct TranscriptionResult: Codable, Hashable, Sendable {
+    public var engine: EngineReference
+    public var timing: Timing
+    public var voices: Int?
+    public var finishedAt: Date
+    public var elapsed: TimeInterval
+
+    public init(
+        engine: EngineReference, timing: Timing, voices: Int? = nil, finishedAt: Date, elapsed: TimeInterval
+    ) {
+        self.engine = engine
+        self.timing = timing
+        self.voices = voices
+        self.finishedAt = BilbyJSON.wholeSeconds(finishedAt)
+        self.elapsed = elapsed
     }
 }
 
 public enum TranscriptionFailure: String, Codable, Hashable, Sendable {
     case offline
+    case timedOut
     case server
     case rateLimited
     case unauthorized

@@ -26,6 +26,49 @@ struct MeetingFormatTests {
         #expect(json.contains("\"createdAt\" : \"2026-12-11T"))
     }
 
+    @Test func readsAMeetingWrittenBeforeTheNewFields() throws {
+        let json = """
+            {
+              "createdAt" : "2026-12-11T09:30:00Z",
+              "duration" : 2537.4,
+              "formatVersion" : 1,
+              "id" : "8F1C2A4E-5B7D-4C1E-9A3F-2D6B8E0C1F47",
+              "origin" : { "fileName" : "weekly-sync.mp3", "kind" : "imported" },
+              "title" : "Weekly sync",
+              "transcription" : {
+                "engineId" : "E2B1D3C4-0000-4000-8000-000000000001", "error" : "unauthorized", "state" : "failed"
+              }
+            }
+            """
+        let meeting = try BilbyJSON.decoder().decode(Meeting.self, from: Data(json.utf8))
+
+        #expect(meeting.transcription.error == .unauthorized)
+        #expect(meeting.transcription.httpStatus == nil)
+        #expect(meeting.transcription.result == nil)
+        #expect(meeting.origin.fileSize == nil)
+    }
+
+    @Test func theNewFieldsUseTheKeysOfTheADR() throws {
+        let engine = EngineReference(
+            name: "Voxtral mini", baseURL: try #require(URL(string: "https://api.mistral.ai/v1")), model: "m")
+        let meeting = Meeting(
+            title: "Weekly sync", createdAt: date, origin: .imported("weekly-sync.mp3", size: 41_000_000),
+            transcription: TranscriptionStatus(
+                state: .done,
+                result: TranscriptionResult(
+                    engine: engine, timing: .segment, voices: 3, finishedAt: date, elapsed: 65.2)))
+        let data = try BilbyJSON.encoder().encode(meeting)
+        let json = try #require(String(data: data, encoding: .utf8))
+
+        for key in [
+            "\"fileSize\" : 41000000", "\"elapsed\" : 65.2", "\"voices\" : 3", "\"finishedAt\" : \"2026-12-11T",
+        ] {
+            #expect(json.contains(key))
+        }
+        #expect(!json.contains("httpStatus"))
+        #expect(try BilbyJSON.decoder().decode(Meeting.self, from: data) == meeting)
+    }
+
     @Test func meetingRoundTrips() throws {
         let meeting = Meeting(title: "Point produit", createdAt: date, origin: .imported("point.m4a"), duration: 12)
         let data = try BilbyJSON.encoder().encode(meeting)
