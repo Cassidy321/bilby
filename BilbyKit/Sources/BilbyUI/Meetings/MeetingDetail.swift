@@ -79,11 +79,7 @@ private struct MeetingHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(meeting.title)
-                .textStyle(.title)
-                .foregroundStyle(Color(.text))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            MeetingTitleView(meetings: meetings, meeting: meeting, focusList: focusList)
                 .padding(.bottom, 6)
             HStack(spacing: Spacing.space2) {
                 Text(facts)
@@ -130,6 +126,37 @@ private struct MeetingHeader: View {
 
     private func perform(_ action: StatusCard.Action) {
         meetings.perform(action, on: meeting.id, navigation: navigation)
+    }
+}
+
+private struct MeetingTitleView: View {
+    let meetings: MeetingsModel
+    let meeting: Meeting
+    let focusList: () -> Void
+
+    var body: some View {
+        if meetings.renamingID == meeting.id {
+            TitleEditor(label: localized("Meeting title"), title: meeting.title) { typed, byKeyboard in
+                meetings.endRenaming(meeting.id, keeping: typed)
+                if byKeyboard { focusList() }
+            }
+        } else {
+            Text(meeting.title)
+                .textStyle(.title)
+                .foregroundStyle(Color(.text))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .onTapGesture(count: 2, perform: rename)
+                .accessibilityActions {
+                    if meetings.canRename(meeting) {
+                        Button(action: rename) { Text("Rename", bundle: .module) }
+                    }
+                }
+        }
+    }
+
+    private func rename() {
+        meetings.startRenaming(meeting.id)
     }
 }
 
@@ -200,6 +227,10 @@ enum MeetingMenu {
     static func entries(meetings: MeetingsModel, meeting: Meeting, navigation: AppNavigation) -> [MenuEntry] {
         [
             .item(
+                MenuItem(title: localized("Rename"), symbol: "pencil", isEnabled: meetings.canRename(meeting)) {
+                    meetings.startRenaming(meeting.id)
+                }),
+            .item(
                 MenuItem(
                     title: localized("Transcribe Again"), symbol: "arrow.clockwise",
                     isEnabled: meetings.canRetranscribe(meeting)
@@ -209,6 +240,11 @@ enum MeetingMenu {
                     title: localized("Show in Finder"), symbol: "folder", shortcut: "⇧⌘R",
                     isEnabled: meetings.jobs[meeting.id]?.isImporting != true
                 ) { meetings.showInFinder(meeting.id) }),
+            .separator,
+            .item(
+                MenuItem(title: localized("Move to Trash"), symbol: "trash", shortcut: "⌘⌫") {
+                    meetings.moveToTrash(meeting.id)
+                }),
         ]
     }
 }

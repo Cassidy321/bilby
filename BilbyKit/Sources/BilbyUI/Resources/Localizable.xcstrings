@@ -1557,6 +1557,16 @@
         }
       }
     },
+    "Meeting title" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titre de la réunion"
+          }
+        }
+      }
+    },
     "Meetings" : {
       "localizations" : {
         "fr" : {

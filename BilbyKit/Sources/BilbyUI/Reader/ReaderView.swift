@@ -112,6 +112,11 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         if layout == nil, window?.firstResponder === self { window?.makeFirstResponder(nil) }
     }
 
+    override func mouseDown(with event: NSEvent) {
+        guard !header.frame.contains(convert(event.locationInWindow, from: nil)) else { return }
+        super.mouseDown(with: event)
+    }
+
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         placeHeader()

@@ -114,6 +114,21 @@ private struct MeetingCommands: View {
         }
         .keyboardShortcut("r", modifiers: [.command, .shift])
         .disabled(meeting == nil || meeting.map { meetings.jobs[$0.id]?.isImporting == true } == true)
+        Divider()
+        Button {
+            if let meeting { meetings.startRenaming(meeting.id) }
+        } label: {
+            Text("Rename", bundle: .module)
+        }
+        .disabled(meetings.renamingID != nil || meeting.map(meetings.canRename) != true)
+        Button {
+            guard let meeting, !NSApp.currentEvent.isKeyRepeat else { return }
+            meetings.moveToTrash(meeting.id)
+        } label: {
+            Text("Move to Trash", bundle: .module)
+        }
+        .keyboardShortcut(.delete, modifiers: .command)
+        .disabled(meetings.renamingID != nil || meeting == nil)
     }
 
     private var meeting: Meeting? {
