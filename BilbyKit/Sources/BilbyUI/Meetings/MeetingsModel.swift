@@ -117,6 +117,22 @@ public final class MeetingsModel {
         startWaitingJobs()
     }
 
+    func perform(_ action: StatusCard.Action, on id: UUID, navigation: AppNavigation) {
+        switch action {
+        case .cancel, .cancelImport: cancel(id)
+        case .transcribe, .retry: transcribe([id], with: engines.defaultEngine)
+        case .addEngine: navigation.addEngine(toTranscribe: [id])
+        }
+    }
+
+    func importFiles(_ files: [URL], navigation: AppNavigation) {
+        let ids = importFiles(files)
+        guard !ids.isEmpty, engines.isLoaded, engines.settings.engines.isEmpty, !engines.settings.isReadOnly else {
+            return
+        }
+        navigation.addEngine(toTranscribe: ids)
+    }
+
     func canTranscribe(_ meeting: Meeting) -> Bool {
         jobs[meeting.id] == nil && !meeting.isReadOnly && meeting.transcription.state != .done
     }

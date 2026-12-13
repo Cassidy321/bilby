@@ -89,21 +89,3 @@ private struct MeetingPage: View {
         meetings.perform(action, on: meeting.id, navigation: navigation)
     }
 }
-
-extension MeetingsModel {
-    func perform(_ action: StatusCard.Action, on id: UUID, navigation: AppNavigation) {
-        switch action {
-        case .cancel, .cancelImport: cancel(id)
-        case .transcribe, .retry: transcribe([id], with: engines.defaultEngine)
-        case .addEngine: navigation.addEngine(toTranscribe: [id])
-        }
-    }
-
-    func importFiles(_ files: [URL], navigation: AppNavigation) {
-        let ids = importFiles(files)
-        guard !ids.isEmpty, engines.isLoaded, engines.settings.engines.isEmpty, !engines.settings.isReadOnly else {
-            return
-        }
-        navigation.addEngine(toTranscribe: ids)
-    }
-}
