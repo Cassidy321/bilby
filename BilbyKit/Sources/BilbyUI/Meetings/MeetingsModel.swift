@@ -17,6 +17,7 @@ public final class MeetingsModel {
     typealias Announce = (String, NSAccessibilityPriorityLevel) -> Void
 
     static let transcriptionSlots = 2
+    static let copiedFeedback = Duration.seconds(1.5)
     static let importSlots = max(4, ProcessInfo.processInfo.activeProcessorCount)
 
     private(set) var isLoaded = false
@@ -24,19 +25,23 @@ public final class MeetingsModel {
     private(set) var jobs: [UUID: MeetingJob] = [:]
     private(set) var refusedImports: [RefusedImport] = []
     private(set) var retryDates: [UUID: Date] = [:]
+    private(set) var reading: Reading?
+    private(set) var copiedID: UUID?
     var selectedID: UUID?
     var hover: FileHover?
     var failure: String?
+    @ObservationIgnored var pasteboard = NSPasteboard.general
 
     let engines: EnginesModel
-    private let store: MeetingStore
+    let store: MeetingStore
     private let importer: MeetingImporter
     private let transcriber: Transcriber
-    private let announce: Announce
+    let announce: Announce
     private var turns = 0
     private var loading: Task<Void, Never>?
     private var endingTasks: [UUID: Task<Void, Never>] = [:]
     private var activity: (any NSObjectProtocol)?
+    private var copyFeedback: Task<Void, Never>?
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "meetings")
 
     init(engines: EnginesModel, transcriber: Transcriber, announce: @escaping Announce) {
@@ -121,8 +126,20 @@ public final class MeetingsModel {
         switch action {
         case .cancel, .cancelImport: cancel(id)
         case .transcribe, .retry: transcribe([id], with: engines.defaultEngine)
+        case .retranscribe: retranscribe(id, navigation: navigation)
         case .addEngine: navigation.addEngine(toTranscribe: [id])
         }
+    }
+
+    func retranscribe(_ id: UUID, navigation: AppNavigation) {
+        guard let meeting = meeting(id), canRetranscribe(meeting) else { return }
+        guard let engine = engines.defaultEngine else {
+            if engines.isLoaded, engines.settings.engines.isEmpty, !engines.settings.isReadOnly {
+                navigation.addEngine(toTranscribe: [id])
+            }
+            return
+        }
+        transcribe([id], with: engine)
     }
 
     func importFiles(_ files: [URL], navigation: AppNavigation) {
@@ -134,7 +151,11 @@ public final class MeetingsModel {
     }
 
     func canTranscribe(_ meeting: Meeting) -> Bool {
-        jobs[meeting.id] == nil && !meeting.isReadOnly && meeting.transcription.state != .done
+        jobs[meeting.id] == nil && !meeting.isReadOnly && reading(of: meeting.id) != .newer
+    }
+
+    func canRetranscribe(_ meeting: Meeting) -> Bool {
+        canTranscribe(meeting) && hasTranscript(meeting)
     }
 
     func cancel(_ id: UUID) {
@@ -169,6 +190,20 @@ public final class MeetingsModel {
         refusedImports.removeAll(where: shown.contains)
     }
 
+    func show(_ reading: Reading) {
+        self.reading = reading
+    }
+
+    func showCopied(_ id: UUID) {
+        copiedID = id
+        copyFeedback?.cancel()
+        copyFeedback = Task {
+            try? await Task.sleep(for: Self.copiedFeedback)
+            guard !Task.isCancelled else { return }
+            copiedID = nil
+        }
+    }
+
     private func nextTurn() -> Int {
         turns += 1
         return turns
@@ -182,9 +217,10 @@ public final class MeetingsModel {
         setStatus(TranscriptionStatus(state: .none), of: job.id)
         endingTasks[job.id] = Task { [store] in
             await task?.value
-            _ = try? await store.update(job.id) { meeting in
-                if meeting.transcription.state != .done { meeting.transcription = TranscriptionStatus(state: .none) }
+            let stored = try? await store.update(job.id) { meeting in
+                meeting.transcription = meeting.transcription.replaced(by: TranscriptionStatus(state: .none))
             }
+            if let stored { replace(stored) }
         }
     }
 
@@ -203,7 +239,7 @@ public final class MeetingsModel {
 
     private func setStatus(_ status: TranscriptionStatus, of id: UUID) {
         guard let index = meetings.firstIndex(where: { $0.id == id }) else { return }
-        meetings[index].transcription = status
+        meetings[index].transcription = meetings[index].transcription.replaced(by: status)
     }
 
     private func startWaitingJobs() {

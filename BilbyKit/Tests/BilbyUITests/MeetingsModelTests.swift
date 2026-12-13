@@ -1,3 +1,4 @@
+import AppKit
 import BilbyCore
 import BilbyEngines
 import BilbyStorage
@@ -408,5 +409,239 @@ struct MeetingsModelTests {
             try await store.meetings().first { $0.id == failed.id }?.transcription.state
                 == TranscriptionStatus.State.none
         }
+    }
+
+    private func answer(_ text: String, on engine: Engine) {
+        let body = #"{"text":"\#(text)","segments":[{"start":0,"end":1.2,"text":"\#(text)","speaker":"speaker_0"}]}"#
+        StubProtocol.register(host: host(of: engine)) { _ in (200, [:], Data(body.utf8)) }
+    }
+
+    private func transcribed(_ name: String = "point.wav", by engine: Engine) async throws -> Meeting {
+        await model.load()
+        let id = model.importFiles([try audio(name)])[0]
+        try await wait { model.jobs.isEmpty }
+        let meeting = try #require(model.meeting(id))
+        #expect(meeting.transcription.state == .done)
+        await model.read(meeting)
+        return meeting
+    }
+
+    private func shownText(of id: UUID) -> [String]? {
+        model.text(of: id)?.passages.map(\.text)
+    }
+
+    private func readAgain(_ id: UUID) async throws {
+        await model.read(try #require(model.meeting(id)))
+    }
+
+    private func stored(
+        _ title: String, version: Int = 1, result: TranscriptionResult?, transcript: String?
+    ) async throws -> UUID {
+        let id = UUID()
+        let folder = store.folder(for: id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var meeting = Meeting(id: id, title: title, createdAt: .distantPast, origin: .imported("a.m4a"), duration: 60)
+        meeting.transcription = TranscriptionStatus(state: result == nil ? .none : .done, result: result)
+        var json = String(decoding: try BilbyJSON.encoder().encode(meeting), as: UTF8.self)
+        json = json.replacingOccurrences(of: "\"formatVersion\" : 1", with: "\"formatVersion\" : \(version)")
+        try Data(json.utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
+        if let transcript {
+            try Data(transcript.utf8).write(to: folder.appending(path: MeetingStore.transcriptFile))
+        }
+        return id
+    }
+
+    private func result(_ timing: Timing = .segment) -> TranscriptionResult {
+        TranscriptionResult(
+            engine: EngineReference(name: "Home server", baseURL: URL(filePath: "/"), model: "whisper"), timing: timing,
+            finishedAt: .distantPast, elapsed: 4)
+    }
+
+    private func transcriptFile(_ timing: Timing = .segment, version: Int = 1) -> String {
+        #"{"formatVersion":\#(version),"createdAt":"2026-12-11T09:41:12Z","engine":{"name":"Home server","baseURL":"http://192.168.1.40:8000/v1","model":"whisper"},"timing":"\#(timing.rawValue)","segments":[{"start":0,"end":3,"text":"Merci d’être là."}]}"#
+    }
+
+    @Test func aTranscriptIsReadOffTheMainActorAndShownAfterItsHeader() async throws {
+        let engine = addEngine("Mini")
+        let meeting = try await transcribed(by: engine)
+
+        #expect(shownText(of: meeting.id) == ["Hello"])
+        #expect(model.card(for: meeting, now: .now) == nil)
+        #expect(model.canRetranscribe(meeting))
+        #expect(model.facts(of: meeting).contains(localized("1 voice")))
+    }
+
+    @Test func transcribingAgainKeepsTheOldTextUntilTheNewOneArrives() async throws {
+        let first = addEngine("Mini")
+        let second = addEngine("Large")
+        let meeting = try await transcribed(by: first)
+        answer("Bonjour", on: second)
+        engines.makeDefault(second)
+
+        model.retranscribe(meeting.id, navigation: AppNavigation())
+        engines.makeDefault(first)
+
+        #expect(model.jobs[meeting.id]?.engineID == second.id)
+        #expect(shownText(of: meeting.id) == ["Hello"])
+        #expect(model.card(for: try #require(model.meeting(meeting.id)), now: .now)?.action == .cancel)
+        try await wait { model.jobs.isEmpty }
+        try await readAgain(meeting.id)
+
+        #expect(shownText(of: meeting.id) == ["Bonjour"])
+        #expect(model.meeting(meeting.id)?.transcription.result?.engine.name == "Large")
+    }
+
+    @Test func aCancelledRetranscriptionLeavesTheTranscriptAsItWas() async throws {
+        let engine = addEngine("Mini")
+        let meeting = try await transcribed(by: engine)
+        set(host(of: engine), to: .silent)
+
+        model.retranscribe(meeting.id, navigation: AppNavigation())
+        try await wait { StubProtocol.requests(for: host(of: engine)).count == 2 }
+        model.cancel(meeting.id)
+
+        let kept = try #require(model.meeting(meeting.id))
+        #expect(kept.transcription.state == .done)
+        #expect(kept.transcription.result == meeting.transcription.result)
+        #expect(model.card(for: kept, now: .now) == nil)
+        try await readAgain(meeting.id)
+        #expect(shownText(of: meeting.id) == ["Hello"])
+        try await wait {
+            try await store.meetings().first?.transcription == meeting.transcription
+        }
+        #expect(try await store.transcript(for: meeting.id)?.text == "Hello")
+    }
+
+    @Test func aFailedRetranscriptionShowsItsErrorAboveTheTranscriptItKept() async throws {
+        let engine = addEngine("Mini")
+        let meeting = try await transcribed(by: engine)
+        set(host(of: engine), to: .status(500, "busy"))
+
+        model.retranscribe(meeting.id, navigation: AppNavigation())
+        try await wait { model.jobs.isEmpty }
+        try await readAgain(meeting.id)
+
+        let failed = try #require(model.meeting(meeting.id))
+        #expect(failed.transcription.state == .failed)
+        #expect(failed.transcription.result == meeting.transcription.result)
+        #expect(shownText(of: meeting.id) == ["Hello"])
+        let card = try #require(model.card(for: failed, now: .now))
+        #expect(card.isFailure)
+        #expect(card.action == .retry)
+        #expect(model.rowStatus(of: failed) == .failure(localized("Service down")))
+        #expect(try await store.transcript(for: meeting.id)?.text == "Hello")
+    }
+
+    @Test func transcribingAgainWithoutEngineAsksForOneAndWaitsForIt() async throws {
+        let id = try await stored("Démo client", result: result(), transcript: transcriptFile())
+        await model.load()
+        await engines.load()
+        let navigation = AppNavigation()
+
+        model.retranscribe(id, navigation: navigation)
+
+        #expect(navigation.dialog == .addEngine)
+        #expect(navigation.meetingsAwaitingEngine == [id])
+        #expect(model.jobs.isEmpty)
+    }
+
+    @Test func aTranscriptWithoutTimingSaysSoAndOffersToTranscribeAgain() async throws {
+        let id = try await stored("Démo client", result: result(.none), transcript: transcriptFile(.none))
+        await model.load()
+        let meeting = try #require(model.meeting(id))
+        await model.read(meeting)
+
+        let card = try #require(model.card(for: meeting, now: .now))
+        #expect(card.isWarning)
+        #expect(card.title == localized("No timing"))
+        #expect(
+            card.note
+                == localized("\("Home server") didn’t return any timing: the transcript doesn’t follow the audio."))
+        #expect(card.action == .retranscribe)
+        #expect(model.text(of: id)?.passages.allSatisfy { $0.time == nil } == true)
+    }
+
+    @Test func transcribingAgainSaysWhereTheAudioGoesAndWarnsWhenTheEngineIsTheSame() async throws {
+        let id = try await stored("Démo client", result: result(.none), transcript: transcriptFile(.none))
+        let other = addEngine("Mini")
+        await model.load()
+        let meeting = try #require(model.meeting(id))
+        await model.read(meeting)
+        let account = try #require(engines.account(for: other))
+
+        let elsewhere = try #require(model.card(for: meeting, now: .now))
+        #expect(elsewhere.note.hasSuffix(localized("It will go to \(AudioRoute.place(of: account)).")))
+
+        engines.makeDefault(addEngine("Home server"))
+        let same = try #require(model.card(for: meeting, now: .now))
+        #expect(
+            same.note.hasSuffix(
+                localized("To get timing, choose another engine in the sidebar, then transcribe again.")))
+    }
+
+    @Test(arguments: [nil, "{\"formatVersion\":1,\"segm"])
+    func aLostOrDamagedTranscriptOffersToTranscribeAgain(file: String?) async throws {
+        let id = try await stored("Démo client", result: result(), transcript: file)
+        await model.load()
+        let meeting = try #require(model.meeting(id))
+        await model.read(meeting)
+
+        #expect(model.reading(of: id) == (file == nil ? .missing : .unreadable))
+        let card = try #require(model.card(for: meeting, now: .now))
+        #expect(card.isFailure)
+        #expect(card.action == .retranscribe)
+        #expect(model.canRetranscribe(meeting))
+    }
+
+    @Test func aMeetingFromANewerBilbyIsReadOnly() async throws {
+        let id = try await stored("Futur", version: 2, result: result(), transcript: transcriptFile())
+        await model.load()
+        let meeting = try #require(model.meeting(id))
+        await model.read(meeting)
+
+        #expect(shownText(of: id) == ["Merci d’être là."])
+        #expect(!model.canRetranscribe(meeting))
+        #expect(model.card(for: meeting, now: .now)?.title == localized("Read only"))
+        #expect(model.card(for: meeting, now: .now)?.action == nil)
+    }
+
+    @Test func aTranscriptFromANewerBilbyIsNeitherShownNorReplaced() async throws {
+        addEngine("Mini")
+        let id = try await stored("Futur", result: result(), transcript: transcriptFile(version: 2))
+        await model.load()
+        let meeting = try #require(model.meeting(id))
+        await model.read(meeting)
+
+        #expect(model.reading(of: id) == .newer)
+        #expect(!model.canRetranscribe(meeting))
+        model.retranscribe(id, navigation: AppNavigation())
+        #expect(model.jobs.isEmpty)
+        #expect(model.card(for: meeting, now: .now)?.action == nil)
+    }
+
+    @Test func copyingPutsThePlainTextOnThePasteboardAndSaysSo() async throws {
+        model.pasteboard = NSPasteboard(name: NSPasteboard.Name("bilby-tests-\(UUID().uuidString)"))
+        defer { model.pasteboard.releaseGlobally() }
+        let engine = addEngine("Mini")
+        let meeting = try await transcribed(by: engine)
+
+        model.copyTranscript(of: meeting.id)
+
+        #expect(model.pasteboard.string(forType: .string) == "\(localized("Voice \(1)")) · 0:00\nHello\n")
+        #expect(model.copiedID == meeting.id)
+        #expect(said.withLock { $0.last } == localized("Transcript copied"))
+        try await wait { model.copiedID == nil }
+    }
+
+    @Test func switchingMeetingsNeverShowsTheTextOfAnother() async throws {
+        let other = try await stored("Autre", result: result(), transcript: transcriptFile())
+        let engine = addEngine("Mini")
+        let first = try await transcribed(by: engine)
+
+        #expect(model.text(of: first.id) != nil)
+        await model.read(try #require(model.meeting(other)))
+
+        #expect(model.text(of: first.id) == nil)
+        #expect(shownText(of: other) == ["Merci d’être là."])
     }
 }

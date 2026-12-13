@@ -14,6 +14,7 @@ struct StatusCard: Equatable {
         case cancel
         case transcribe
         case retry
+        case retranscribe
         case addEngine
 
         var title: String {
@@ -22,6 +23,7 @@ struct StatusCard: Equatable {
             case .cancel: localized("Cancel")
             case .transcribe: localized("Transcribe")
             case .retry: localized("Try Again")
+            case .retranscribe: localized("Transcribe Again")
             case .addEngine: localized("Add an Engine…")
             }
         }
@@ -36,6 +38,7 @@ struct StatusCard: Equatable {
     var note: String
     var action: Action?
     var isFailure = false
+    var isWarning = false
 }
 
 extension Meeting {
@@ -58,12 +61,9 @@ extension MeetingsModel {
 
     func card(for meeting: Meeting, now: Date) -> StatusCard? {
         if let job = jobs[meeting.id] { return card(for: meeting, job: job, now: now) }
+        if meeting.isReadOnly { return readOnlyCard(for: meeting) }
+        if hasTranscript(meeting), problem(of: meeting) == nil { return transcriptCard(for: meeting) }
         if meeting.transcription.state == .done { return nil }
-        if meeting.isReadOnly {
-            return StatusCard(
-                title: localized("Not transcribed yet"),
-                note: localized("This meeting comes from a newer version of Bilby. Update Bilby to transcribe it."))
-        }
         guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else {
             guard engines.isLoaded else { return nil }
             return StatusCard(
@@ -81,6 +81,69 @@ extension MeetingsModel {
         let advice = hasNewEngine ? localized("It will go to \(place).") : problem.advice
         return StatusCard(
             title: problem.title, note: localized("The audio is kept. \(advice)"), action: .retry, isFailure: true)
+    }
+
+    private func readOnlyCard(for meeting: Meeting) -> StatusCard? {
+        if reading(of: meeting.id) == .newer { return newerTranscriptCard }
+        guard hasTranscript(meeting) else {
+            return StatusCard(
+                title: localized("Not transcribed yet"),
+                note: localized("This meeting comes from a newer version of Bilby. Update Bilby to transcribe it."))
+        }
+        return StatusCard(
+            title: localized("Read only"),
+            note: localized(
+                "This meeting comes from a newer version of Bilby. You can read it; update Bilby to transcribe it again."
+            )
+        )
+    }
+
+    private var newerTranscriptCard: StatusCard {
+        StatusCard(
+            title: localized("This transcript comes from a newer version of Bilby"),
+            note: localized("Update Bilby to read it."))
+    }
+
+    private func transcriptCard(for meeting: Meeting) -> StatusCard? {
+        switch reading(of: meeting.id) {
+        case .newer:
+            return newerTranscriptCard
+        case .missing:
+            return StatusCard(
+                title: localized("Transcript not found"),
+                note: withRoute(
+                    localized(
+                        "Its file is no longer in the meeting’s folder. The audio is kept: you can transcribe it again."
+                    )),
+                action: .retranscribe, isFailure: true)
+        case .unreadable:
+            return StatusCard(
+                title: localized("Bilby can’t read this transcript"),
+                note: withRoute(localized("Its file is damaged. The audio is kept: you can transcribe it again.")),
+                action: .retranscribe, isFailure: true)
+        case .text, .loading, nil:
+            let engine = meeting.transcription.result?.engine ?? text(of: meeting.id)?.engine
+            let timing = meeting.transcription.result?.timing ?? text(of: meeting.id)?.timing
+            guard timing == Timing.none, let engine else { return nil }
+            let missing = localized("\(engine.name) didn’t return any timing: the transcript doesn’t follow the audio.")
+            guard let chosen = engines.defaultEngine,
+                chosen.id == meeting.transcription.engineID || chosen.name == engine.name
+            else {
+                return StatusCard(
+                    title: localized("No timing"), note: withRoute(missing), action: .retranscribe, isWarning: true)
+            }
+            return StatusCard(
+                title: localized("No timing"),
+                note:
+                    "\(missing) \(localized("To get timing, choose another engine in the sidebar, then transcribe again."))",
+                action: .retranscribe, isWarning: true)
+        }
+    }
+
+    private func withRoute(_ note: String) -> String {
+        guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else { return note }
+        let place = AudioRoute.place(of: account)
+        return "\(note) \(localized("It will go to \(place)."))"
     }
 
     private func card(for meeting: Meeting, job: MeetingJob, now: Date) -> StatusCard {

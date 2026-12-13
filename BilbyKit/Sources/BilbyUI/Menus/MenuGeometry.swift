@@ -48,6 +48,7 @@ struct MenuPlacement {
 
     static let field = MenuPlacement(edge: .below, gap: 4, minWidth: 180)
     static let engineButton = MenuPlacement(edge: .above, gap: 6)
+    static let actionsButton = MenuPlacement(edge: .below, gap: 4, minWidth: 220)
 
     func frame(anchor: CGRect, contentHeight: CGFloat, screen: CGRect) -> CGRect {
         let roomAbove = screen.maxY - anchor.maxY - gap

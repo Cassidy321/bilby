@@ -29,12 +29,12 @@ extension MeetingsModel {
             }
         }
         if let problem = problem(of: meeting) { return .failure(problem.label) }
-        guard meeting.transcription.state == .done else { return .plain(localized("Not transcribed yet")) }
-        return meeting.transcription.result?.timing == Timing.none ? .warning(localized("No timing")) : nil
+        guard let result = meeting.transcription.result else { return .plain(localized("Not transcribed yet")) }
+        return result.timing == Timing.none ? .warning(localized("No timing")) : nil
     }
 
     func facts(of meeting: Meeting) -> [String] {
-        let voices = meeting.transcription.state == .done ? meeting.transcription.result?.voices : nil
+        let voices = meeting.transcription.result?.voices
         return [
             Wording.time(meeting.createdAt),
             meeting.duration > 0 ? Wording.audioLength(meeting.duration) : nil,
@@ -42,13 +42,7 @@ extension MeetingsModel {
         ].compactMap { $0 }
     }
 
-    func origin(of result: TranscriptionResult) -> String {
-        let timing =
-            switch result.timing {
-            case .word: localized("timing per passage and per word")
-            case .segment: localized("timing per passage")
-            case .none: localized("no timing")
-            }
-        return localized("Transcribed by \(result.engine.name) (\(result.engine.model)) · \(timing)")
+    func origin(of engine: EngineReference) -> String {
+        localized("Transcribed by \(engine.name) (\(engine.model))")
     }
 }

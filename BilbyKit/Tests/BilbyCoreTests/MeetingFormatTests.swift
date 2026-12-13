@@ -159,4 +159,41 @@ struct MeetingFormatTests {
     func titleFromFileName(fileName: String, title: String) {
         #expect(MeetingTitle.fromFileName(fileName) == title)
     }
+
+    private var result: TranscriptionResult {
+        TranscriptionResult(
+            engine: EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m"), timing: .segment,
+            finishedAt: date, elapsed: 3)
+    }
+
+    @Test func aNewAttemptKeepsTheTranscriptThatExists() {
+        let done = TranscriptionStatus(state: .done, engineID: UUID(), result: result)
+        let other = UUID()
+
+        let running = done.replaced(by: TranscriptionStatus(state: .running, engineID: other))
+        #expect(running.state == .running)
+        #expect(running.engineID == other)
+        #expect(running.result == result)
+
+        let failed = running.replaced(by: TranscriptionStatus(state: .failed, error: .server, engineID: other))
+        #expect(failed.state == .failed)
+        #expect(failed.error == .server)
+        #expect(failed.result == result)
+
+        let stopped = failed.replaced(by: TranscriptionStatus(state: .none))
+        #expect(stopped.state == .done)
+        #expect(stopped.error == nil)
+        #expect(stopped.result == result)
+        #expect(done.replaced(by: TranscriptionStatus(state: .none)) == done)
+    }
+
+    @Test func aNewResultReplacesTheOldOne() {
+        let done = TranscriptionStatus(state: .done, result: result)
+        var newer = result
+        newer.timing = .word
+
+        #expect(done.replaced(by: TranscriptionStatus(state: .done, result: newer)).result == newer)
+        #expect(TranscriptionStatus(state: .none).replaced(by: TranscriptionStatus(state: .running)).state == .running)
+        #expect(TranscriptionStatus(state: .failed).replaced(by: TranscriptionStatus(state: .none)).state == .none)
+    }
 }
