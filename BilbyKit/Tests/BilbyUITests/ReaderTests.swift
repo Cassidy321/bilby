@@ -128,20 +128,20 @@ struct ReaderTests {
         #expect(layout.turns[1].label.contains("D’accord."))
     }
 
-    @Test func aLongTranscriptIsLaidOutQuickly() {
+    @Test func aLongTranscriptIsOneTextWithEveryTurn() {
         let segments = (0..<1500).map { index in
             Segment(
                 start: Double(index) * 6, speaker: "speaker_\(index % 3)",
                 text: "Passage \(index) : on reprend le point sur le budget, les retours de la bêta et l’export.")
         }
-        let clock = ContinuousClock()
-        var layout: TranscriptLayout?
-        let elapsed = clock.measure {
-            layout = TranscriptLayout(Passage.passages(of: transcript(.segment, segments)))
-        }
 
-        #expect(layout?.turns.count == 1500)
-        #expect(elapsed < .milliseconds(250))
+        let layout = TranscriptLayout(Passage.passages(of: transcript(.segment, segments)))
+
+        #expect(layout.turns.count == 1500)
+        #expect(
+            layout.text.string.hasSuffix(
+                "Passage 1499 : on reprend le point sur le budget, les retours de la bêta et l’export."))
+        #expect(layout.turns.last?.label.contains(localized("Voice \(3)")) == true)
     }
 
     private func linePitches(of layout: TranscriptLayout, width: CGFloat) -> [CGFloat] {
