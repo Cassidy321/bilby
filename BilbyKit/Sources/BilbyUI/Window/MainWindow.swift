@@ -9,7 +9,12 @@ public struct MainWindow: View {
     let automaticUpdates: Binding<Bool>
     @State private var section: SidebarSection = .meetings
     @State private var listFocusRequests = 0
-    @State private var listWidth: CGFloat = 300
+    @State private var listFrame = CGRect(x: 0, y: 0, width: ColumnWidth.listIdeal, height: 0)
+    @State private var window: NSWindow?
+    @State private var preferredColumns = NavigationSplitViewVisibility.all
+    @State private var columns = NavigationSplitViewVisibility.all
+    @State private var foldedAt = Date.distantPast
+    @State private var growsUntil = Date.distantPast
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .automatic
 
     private var engines: EnginesModel { meetings.engines }
@@ -21,21 +26,23 @@ public struct MainWindow: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: shownColumns) {
             Sidebar(selection: $section, engines: engines, navigation: navigation)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
+                .navigationSplitViewColumnWidth(
+                    min: ColumnWidth.sidebar.lowerBound, ideal: ColumnWidth.sidebarIdeal,
+                    max: ColumnWidth.sidebar.upperBound)
         } content: {
             MeetingList(meetings: meetings, focusRequests: listFocusRequests)
                 .columnBackground()
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.width
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
                 } action: {
-                    listWidth = $0
+                    listFrame = $0
                 }
                 .navigationTitle(section.title)
                 .withoutNativeTitle()
                 .toolbar {
-                    ColumnTitle(title: section.title, width: listWidth) {
+                    ColumnTitle(title: section.title, listFrame: listFrame) {
                         Button(action: navigation.chooseFiles) {
                             Text("Import…", bundle: .module)
                         }
@@ -43,14 +50,25 @@ public struct MainWindow: View {
                         .disabled(!navigation.isMainWindowFree)
                     }
                 }
-                .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
+                .navigationSplitViewColumnWidth(
+                    min: ColumnWidth.list.lowerBound, ideal: ColumnWidth.listIdeal, max: ColumnWidth.list.upperBound)
         } detail: {
             MeetingDetail(meetings: meetings, navigation: navigation, focusList: focusList)
                 .columnBackground()
-                .frame(minWidth: 560)
+                .frame(minWidth: ColumnWidth.detail)
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: { width in
+            let fitting = ColumnFold.columns(preferredColumns, fitting: width)
+            guard fitting != columns, Date.now > growsUntil else { return }
+            foldedAt = .now
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) { columns = fitting }
         }
         .toolbarBackground(.hidden, for: .windowToolbar)
-        .background(WindowChrome())
+        .background(WindowChrome { window = $0 })
         .focusEffectDisabled()
         .overlay { DropBorder(hover: meetings.hover) }
         .overlay {
@@ -90,6 +108,28 @@ public struct MainWindow: View {
         .onChange(of: appearance, initial: true) { _, appearance in
             NSApp.appearance = appearance.appKit
         }
+    }
+
+    private var shownColumns: Binding<NavigationSplitViewVisibility> {
+        Binding {
+            columns
+        } set: { chosen in
+            guard chosen != columns, Date.now.timeIntervalSince(foldedAt) > ColumnFold.settling else { return }
+            preferredColumns = chosen
+            columns = chosen
+            makeRoom(for: chosen)
+        }
+    }
+
+    private func makeRoom(for chosen: NavigationSplitViewVisibility) {
+        guard let window, let screen = window.screen?.visibleFrame else { return }
+        let missing = ColumnFold.neededWidth(for: chosen) - window.contentLayoutRect.width
+        guard missing > 0 else { return }
+        var frame = window.frame
+        frame.size.width = min(frame.width + missing, screen.width)
+        frame.origin.x = min(max(frame.minX, screen.minX), screen.maxX - frame.width)
+        growsUntil = .now.addingTimeInterval(window.animationResizeTime(frame) + ColumnFold.settling)
+        window.setFrame(frame, display: true, animate: true)
     }
 
     private func focusList() {
@@ -184,7 +224,7 @@ extension View {
 
 private struct ColumnTitle<Accessory: View>: ToolbarContent {
     let title: String
-    let width: CGFloat
+    let listFrame: CGRect
     @ViewBuilder let accessory: Accessory
 
     var body: some ToolbarContent {
@@ -197,31 +237,105 @@ private struct ColumnTitle<Accessory: View>: ToolbarContent {
     }
 
     private var label: some View {
-        HStack(spacing: Spacing.space2) {
-            Text(title)
-                .textStyle(.column)
-                .foregroundStyle(Color(.text))
-                .fixedSize()
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            accessory
+        ColumnTitleLabel(title: title, listFrame: listFrame, accessory: accessory)
+    }
+}
+
+private struct ColumnTitleLabel<Accessory: View>: View {
+    let title: String
+    let listFrame: CGRect
+    let accessory: Accessory
+    @State private var start: CGFloat?
+
+    private var width: CGFloat {
+        max(0, listFrame.maxX - (start ?? listFrame.minX) - Spacing.space4 - Spacing.space1)
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.space2) {
+                heading
+                Spacer(minLength: 0)
+                accessory
+            }
+            HStack(spacing: 0) {
+                heading
+                    .frame(width: 0)
+                    .opacity(0)
+                Spacer(minLength: 0)
+                accessory
+            }
         }
         .padding(.leading, Spacing.space3)
-        .frame(width: max(0, width - Spacing.space4 - Spacing.space1))
+        .frame(width: width)
+        .background(WindowPosition(trigger: listFrame) { start = $0 })
+    }
+
+    private var heading: some View {
+        Text(title)
+            .textStyle(.column)
+            .foregroundStyle(Color(.text))
+            .fixedSize()
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct WindowPosition: NSViewRepresentable {
+    let trigger: CGRect
+    let report: (CGFloat) -> Void
+
+    func makeNSView(context: Context) -> PositionView { PositionView() }
+
+    func updateNSView(_ view: PositionView, context: Context) {
+        view.report = report
+        view.measureSoon()
+    }
+
+    final class PositionView: NSView {
+        var report: ((CGFloat) -> Void)?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            measureSoon()
+        }
+
+        override func layout() {
+            super.layout()
+            measureSoon()
+        }
+
+        func measureSoon() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, window != nil else { return }
+                let x = convert(bounds, to: nil).minX
+                report?(x)
+            }
+        }
     }
 }
 
 private struct WindowChrome: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { ChromeView() }
+    let found: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = ChromeView()
+        view.found = found
+        return view
+    }
 
     func updateNSView(_ view: NSView, context: Context) {
         (view as? ChromeView)?.style()
     }
 
     private final class ChromeView: NSView {
+        var found: ((NSWindow) -> Void)?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             style()
+            if let window { found?(window) }
         }
 
         func style() {
