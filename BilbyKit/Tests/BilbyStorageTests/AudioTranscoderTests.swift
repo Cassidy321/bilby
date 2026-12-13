@@ -136,6 +136,23 @@ struct AudioTranscoderTests {
         #expect(try await store.meetings().map(\.id) == [finished.id])
     }
 
+    @Test func moreConversionsThanCoresAllFinish() async throws {
+        let source = try source()
+        let count = ProcessInfo.processInfo.activeProcessorCount + 2
+
+        let durations = try await withThrowingTaskGroup(of: TimeInterval.self) { group in
+            for index in 0..<count {
+                group.addTask(priority: .utility) {
+                    try await AudioTranscoder.transcode(
+                        source, to: TestAudio.temporaryURL("parallel-\(index).m4a"), format: .playback)
+                }
+            }
+            return try await group.reduce(into: [TimeInterval]()) { $0.append($1) }
+        }
+
+        #expect(durations.count == count)
+    }
+
     @Test func findsTheSilenceNearAPoint() async throws {
         let point = try await AudioAnalysis.quietestPoint(in: try source(), around: 4.2, within: 1.5)
 

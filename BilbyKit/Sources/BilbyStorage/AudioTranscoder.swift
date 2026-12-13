@@ -37,6 +37,24 @@ public enum AudioTranscoder {
         range: ClosedRange<TimeInterval>? = nil,
         progress: @Sendable (Double) -> Void = { _ in }
     ) async throws -> TimeInterval {
+        try await AudioWork().transcode(source, to: destination, format: format, range: range, progress: progress)
+    }
+}
+
+actor AudioWork {
+    private let queue = DispatchSerialQueue(label: "io.github.cassidy321.bilby.audio", qos: .utility)
+
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
+
+    func transcode(
+        _ source: URL,
+        to destination: URL,
+        format: AudioFormat,
+        range: ClosedRange<TimeInterval>?,
+        progress: @Sendable (Double) -> Void
+    ) async throws -> TimeInterval {
         let asset = AVURLAsset(url: source)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw AudioTranscoderError.noAudioTrack
@@ -67,7 +85,7 @@ public enum AudioTranscoder {
             ])
         reader.add(output)
 
-        let partial = partialURL(for: destination)
+        let partial = AudioTranscoder.partialURL(for: destination)
         try? FileManager.default.removeItem(at: partial)
         defer { try? FileManager.default.removeItem(at: partial) }
         let writer = try AVAssetWriter(outputURL: partial, fileType: .m4a)
