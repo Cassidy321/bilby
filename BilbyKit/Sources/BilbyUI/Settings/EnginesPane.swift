@@ -3,7 +3,9 @@ import SwiftUI
 
 struct EnginesPane: View {
     let navigation: AppNavigation
-    let engines: EnginesModel
+    let meetings: MeetingsModel
+
+    private var engines: EnginesModel { meetings.engines }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.space3) {
@@ -12,7 +14,7 @@ struct EnginesPane: View {
                     .padding(.trailing, Spacing.space6)
             }
             HStack(alignment: .top, spacing: 20) {
-                EngineList(navigation: navigation, engines: engines)
+                EngineList(navigation: navigation, meetings: meetings)
                     .frame(width: PanelSize.engineList)
                 if let engine = engines.selectedEngine {
                     EngineDetail(engines: engines, engine: engine, navigation: navigation)
@@ -45,8 +47,9 @@ struct EnginesPane: View {
 
 private struct EngineList: View {
     let navigation: AppNavigation
-    let engines: EnginesModel
+    let meetings: MeetingsModel
 
+    private var engines: EnginesModel { meetings.engines }
     private var canEdit: Bool { !engines.settings.isReadOnly }
 
     var body: some View {
@@ -150,10 +153,10 @@ private struct EngineList: View {
 
     private func removeSelected() {
         guard canEdit, let engine = engines.selectedEngine else { return }
-        if engines.needsConfirmation(toRemove: engine) {
+        if meetings.needsConfirmation(toRemove: engine) {
             navigation.open(.removeEngine(engine.id))
         } else {
-            engines.remove(engine)
+            meetings.remove(engine)
         }
     }
 }

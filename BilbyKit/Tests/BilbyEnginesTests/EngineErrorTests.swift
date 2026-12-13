@@ -41,11 +41,15 @@ struct EngineErrorTests {
     }
 
     @Test(arguments: [
-        (URLError.Code.notConnectedToInternet, TranscriptionFailure.offline), (.timedOut, .offline),
+        (URLError.Code.notConnectedToInternet, TranscriptionFailure.offline), (.timedOut, .timedOut),
         (.cannotConnectToHost, .offline), (.appTransportSecurityRequiresSecureConnection, .rejected),
         (.serverCertificateUntrusted, .rejected), (.badURL, .rejected),
     ])
     func transportErrors(code: URLError.Code, failure: TranscriptionFailure) {
-        #expect(EngineError.classify(URLError(code), host: "h").failure == failure)
+        #expect(EngineError.classify(URLError(code), host: "h", wasReached: true).failure == failure)
+    }
+
+    @Test func aServerThatNeverConnectedIsOfflineNotLate() {
+        #expect(EngineError.classify(URLError(.timedOut), host: "h", wasReached: false).failure == .offline)
     }
 }

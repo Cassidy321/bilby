@@ -97,6 +97,7 @@ enum EngineStatus: Equatable {
                 guard let status else { return Text("Key refused by \(host)", bundle: .module) }
                 return Text("Key refused by \(host) (error \(String(status)))", bundle: .module)
             case .offline: return Text("\(host) isn’t responding", bundle: .module)
+            case .timedOut: return Text("\(host) didn’t answer in time", bundle: .module)
             case .server: return Text("Server error at \(host)\(code)", bundle: .module)
             case .rateLimited: return Text("Too many requests to \(host)\(code), try again shortly", bundle: .module)
             case .tooLarge: return Text("\(host) refuses the upload size\(code)", bundle: .module)
@@ -114,6 +115,7 @@ enum EngineStatus: Equatable {
         switch failure {
         case .unauthorized: localized("Key refused")
         case .offline: localized("Not responding")
+        case .timedOut: localized("No answer")
         case .server: localized("Server error")
         case .rateLimited: localized("Too many requests")
         case .tooLarge: localized("Upload too large")

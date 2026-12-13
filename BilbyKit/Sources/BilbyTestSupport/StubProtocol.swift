@@ -7,9 +7,14 @@ public final class StubProtocol: URLProtocol {
     private static let handlers = OSAllocatedUnfairLock(initialState: [String: Handler]())
     private static let seen = OSAllocatedUnfairLock(initialState: [String: [URLRequest]]())
     private static let stopped = OSAllocatedUnfairLock(initialState: [String: Int]())
+    private static let failures = OSAllocatedUnfairLock(initialState: [String: NSError]())
 
     public static func register(host: String, _ handler: @escaping Handler) {
         handlers.withLock { $0[host] = handler }
+    }
+
+    public static func fail(host: String, with error: NSError) {
+        failures.withLock { $0[host] = error }
     }
 
     public static func requests(for host: String) -> [URLRequest] {
@@ -33,6 +38,10 @@ public final class StubProtocol: URLProtocol {
         let request = self.request
         let host = request.url?.host() ?? ""
         Self.seen.withLock { $0[host, default: []].append(request) }
+        if let failure = Self.failures.withLock({ $0[host] }) {
+            client?.urlProtocol(self, didFailWithError: failure)
+            return
+        }
         guard let handler = Self.handlers.withLock({ $0[host] }), let url = request.url else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
             return

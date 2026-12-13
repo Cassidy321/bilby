@@ -45,6 +45,11 @@ extension NSEvent? {
         guard let self, self.type == .leftMouseUp, self.clickCount > 1 else { return false }
         return ProcessInfo.processInfo.systemUptime - self.timestamp < NSEvent.doubleClickInterval
     }
+
+    var isKeyRepeat: Bool {
+        guard let self, self.type == .keyDown else { return false }
+        return self.isARepeat
+    }
 }
 
 extension View {

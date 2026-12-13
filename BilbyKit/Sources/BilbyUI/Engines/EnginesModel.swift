@@ -108,13 +108,36 @@ public final class EnginesModel {
         sharing(engine).isEmpty && keyEndings[engine.accountID] != nil
     }
 
+    func engine(_ id: UUID?) -> Engine? {
+        settings.engines.first { $0.id == id }
+    }
+
+    func separatesVoices(_ engine: Engine) -> Bool {
+        if case .answered(_, speakers: true) = tests[engine.id]?.outcome { return true }
+        return false
+    }
+
     func lacksTimes(_ engine: Engine) -> Bool {
         if case .answered(timing: .none, _) = tests[engine.id]?.outcome { return true }
         return false
     }
 
+    func endpoint(for id: UUID) async throws -> Endpoint {
+        await pending?.value
+        return try await registry.endpoint(for: id)
+    }
+
+    func learn(_ outcome: EngineTestResult.Outcome, from endpoint: Endpoint) {
+        let used = endpoint.engine
+        guard let engine = settings.engines.first(where: { $0.id == used.id }), runs[engine.id] == nil,
+            engine.model == used.model, engine.parameters == used.parameters,
+            keyEndings[engine.accountID] == endpoint.key.map({ String($0.suffix(4)) })
+        else { return }
+        record(EngineTestResult(host: endpoint.account.host, outcome: outcome), for: engine)
+    }
+
     @discardableResult
-    func add(_ engine: Engine, account: Account, key: String?) -> Engine {
+    func add(_ engine: Engine, account: Account, key: String?, testing: Bool = true) -> Engine {
         let key = key?.trimmingCharacters(in: .whitespacesAndNewlines)
         settings.add(engine, account: account)
         selectedID = engine.id
@@ -122,7 +145,7 @@ public final class EnginesModel {
             keyEndings[account.id] = String(key.suffix(4))
         }
         persist { try await $0.add(engine, account: account, key: key) }
-        test(engine)
+        if testing { test(engine) }
         return engine
     }
 
@@ -179,14 +202,18 @@ public final class EnginesModel {
             guard !Task.isCancelled else { return }
             runs.removeValue(forKey: engine.id)
             guard settings.engines.contains(where: { $0.id == engine.id }) else { return }
-            tests[engine.id] = result
-            if case .failed(.unauthorized, _) = result.outcome {
-                for other in sharing(engine) where runs[other.id] == nil {
-                    tests[other.id] = result
-                }
-            }
-            saveTests()
+            record(result, for: engine)
         }
+    }
+
+    private func record(_ result: EngineTestResult, for engine: Engine) {
+        tests[engine.id] = result
+        if case .failed(.unauthorized, _) = result.outcome {
+            for other in sharing(engine) where runs[other.id] == nil {
+                tests[other.id] = result
+            }
+        }
+        saveTests()
     }
 
     func cancelTest(_ engine: Engine) {

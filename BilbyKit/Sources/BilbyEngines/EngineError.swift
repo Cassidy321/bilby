@@ -22,13 +22,14 @@ public struct EngineError: Error, Hashable, Sendable {
             retryAfter: retryAfter.flatMap(TimeInterval.init))
     }
 
-    public static func classify(_ error: URLError, host: String) -> EngineError {
+    public static func classify(_ error: URLError, host: String, wasReached: Bool) -> EngineError {
         let failure: TranscriptionFailure =
             switch error.code {
             case .appTransportSecurityRequiresSecureConnection, .secureConnectionFailed, .serverCertificateUntrusted,
                 .serverCertificateHasBadDate, .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
                 .clientCertificateRejected, .clientCertificateRequired, .badURL, .unsupportedURL:
                 .rejected
+            case .timedOut where wasReached: .timedOut
             default: .offline
             }
         return EngineError(failure: failure, host: host, message: error.localizedDescription)

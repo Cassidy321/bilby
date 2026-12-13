@@ -1,12 +1,102 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ (error %@)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (erreur %2$@)"
+          }
+        }
+      }
+    },
+    "%@ accepts %@ MB per upload: Bilby cut the audio at a silence, at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ accepte %2$@ Mo par envoi : Bilby a coupé l’audio sur un silence, à %3$@."
+          }
+        }
+      }
+    },
+    "%@ accepts %@ MB per upload: Bilby cut the audio at silences." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ accepte %2$@ Mo par envoi : Bilby a coupé l’audio sur des silences."
+          }
+        }
+      }
+    },
     "%@ answered in an unknown format" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ a répondu dans un format inconnu"
+          }
+        }
+      }
+    },
+    "%@ asks to wait until %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ demande d’attendre jusqu’à %2$@."
+          }
+        }
+      }
+    },
+    "%@ didn’t answer in time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas répondu à temps"
+          }
+        }
+      }
+    },
+    "%@ files will be ignored." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fichiers seront ignorés."
+          }
+        }
+      }
+    },
+    "%@ has a problem" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a un problème"
+          }
+        }
+      }
+    },
+    "%@ is neither audio nor video." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est ni un audio ni une vidéo."
+          }
+        }
+      }
+    },
+    "%@ is transcribing %@ of audio" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ transcrit %2$@ d’audio"
           }
         }
       }
@@ -21,12 +111,72 @@
         }
       }
     },
+    "%@ isn’t responding (%@)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne répond pas (%2$@)"
+          }
+        }
+      }
+    },
+    "%@ meetings, one per file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ réunions, une par fichier."
+          }
+        }
+      }
+    },
+    "%@ of %@ MB" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sur %2$@ Mo"
+          }
+        }
+      }
+    },
+    "%@ over HTTPS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en HTTPS"
+          }
+        }
+      }
+    },
+    "%@ refused the request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a refusé la demande"
+          }
+        }
+      }
+    },
     "%@ refused the request%@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ a refusé la demande%2$@"
+          }
+        }
+      }
+    },
+    "%@ refuses %@ MB at once. Lower its upload limit in Settings, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ refuse %2$@ Mo d’un coup. Baisse son envoi max dans les réglages, puis réessaie."
           }
         }
       }
@@ -41,12 +191,178 @@
         }
       }
     },
+    "%@ will be ignored." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sera ignoré."
+          }
+        }
+      }
+    },
     "%@ will become the default engine." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ deviendra le moteur par défaut."
+          }
+        }
+      }
+    },
+    "%@, on this Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, sur ce Mac"
+          }
+        }
+      }
+    },
+    "%@, on your network" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, sur ton réseau"
+          }
+        }
+      }
+    },
+    "%@: neither audio nor video" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : ni audio ni vidéo"
+          }
+        }
+      }
+    },
+    "%@: transcript ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : transcription prête"
+          }
+        }
+      }
+    },
+    "%@: transcription in progress" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : transcription en cours"
+          }
+        }
+      }
+    },
+    "%@: uploading to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : envoi à %2$@"
+          }
+        }
+      }
+    },
+    "%lld files were not imported" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fichiers n’ont pas été importés"
+          }
+        }
+      }
+    },
+    "%lld h" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        }
+      }
+    },
+    "%lld h %@ min" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld h %2$@ min"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        }
+      }
+    },
+    "%lld min %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld min %2$@ s"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld min %2$@"
+          }
+        }
+      }
+    },
+    "%lld s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
+          }
+        }
+      }
+    },
+    "%lld transcriptions in progress will stop. The audio is kept." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transcriptions en cours s’arrêteront, l’audio est gardé."
+          }
+        }
+      }
+    },
+    "%lld voices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld voix"
+          }
+        }
+      }
+    },
+    "1 voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 voix"
           }
         }
       }
@@ -141,6 +457,16 @@
         }
       }
     },
+    "Add and Transcribe" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter et transcrire"
+          }
+        }
+      }
+    },
     "Address" : {
       "localizations" : {
         "fr" : {
@@ -187,6 +513,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aussi utilisée par %@."
+          }
+        }
+      }
+    },
+    "and %lld more" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %lld autres"
+          }
+        }
+      }
+    },
+    "and 1 more" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et 1 autre"
           }
         }
       }
@@ -241,12 +587,62 @@
         }
       }
     },
+    "Bilby can’t read these files" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne lit pas ces fichiers"
+          }
+        }
+      }
+    },
+    "Bilby can’t read this file" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne lit pas ce fichier"
+          }
+        }
+      }
+    },
+    "Bilby can’t read “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’arrive pas à lire « %@ »"
+          }
+        }
+      }
+    },
+    "Bilby couldn’t keep “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas pu garder « %@ »"
+          }
+        }
+      }
+    },
     "Bilby couldn’t prepare the test" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’a pas pu préparer le test"
+          }
+        }
+      }
+    },
+    "Bilby couldn’t prepare the upload" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas pu préparer l’envoi"
           }
         }
       }
@@ -261,12 +657,62 @@
         }
       }
     },
+    "Bilby couldn’t read your meetings: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas pu lire tes réunions : %@"
+          }
+        }
+      }
+    },
     "Bilby couldn’t save your engines: %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’a pas pu enregistrer tes moteurs : %@"
+          }
+        }
+      }
+    },
+    "Bilby keeps a copy. It needs an engine to be transcribed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby en garde une copie. Il faudra un moteur pour la transcrire."
+          }
+        }
+      }
+    },
+    "Bilby keeps a copy. You can transcribe it afterwards." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby en garde une copie. Tu pourras la transcrire ensuite."
+          }
+        }
+      }
+    },
+    "Bilby only keeps the sound. Nothing was imported." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne garde que le son. Rien n’a été importé."
+          }
+        }
+      }
+    },
+    "Bilby only sends your audio and your key over a secure connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’envoie ton audio et ta clé que par une connexion sûre."
           }
         }
       }
@@ -321,6 +767,36 @@
         }
       }
     },
+    "Cancel Import" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler l’import"
+          }
+        }
+      }
+    },
+    "Cancel Transcription" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler la transcription"
+          }
+        }
+      }
+    },
+    "Change the %@ account’s key in Settings, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change la clé du compte %@ dans les réglages, puis réessaie."
+          }
+        }
+      }
+    },
     "Change…" : {
       "localizations" : {
         "fr" : {
@@ -341,6 +817,46 @@
         }
       }
     },
+    "Check that the server is on, and on the same network as your Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie que le serveur est allumé et sur le même réseau que ton Mac."
+          }
+        }
+      }
+    },
+    "Check that the server is running." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie que le serveur est allumé."
+          }
+        }
+      }
+    },
+    "Check the model and the parameters of %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie le modèle et les paramètres de %@."
+          }
+        }
+      }
+    },
+    "Check your connection, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie ta connexion, puis réessaie."
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "fr" : {
@@ -357,6 +873,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Branche un moteur de transcription"
+          }
+        }
+      }
+    },
+    "Connection lost" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion coupée"
+          }
+        }
+      }
+    },
+    "Connection not secure" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion pas sûre"
+          }
+        }
+      }
+    },
+    "could not be saved" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible à enregistrer"
+          }
+        }
+      }
+    },
+    "Couldn’t prepare" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation impossible"
           }
         }
       }
@@ -407,6 +963,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteur par défaut : %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Drag an audio or video file into the window." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glisse un fichier audio ou vidéo dans la fenêtre."
+          }
+        }
+      }
+    },
+    "Drop to import" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépose pour importer"
+          }
+        }
+      }
+    },
+    "Drop to transcribe with %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépose pour transcrire avec %@"
+          }
+        }
+      }
+    },
+    "Earlier today, %@ took %@ for %@ of audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui, %1$@ a mis %2$@ pour %3$@ d’audio."
           }
         }
       }
@@ -481,12 +1077,32 @@
         }
       }
     },
+    "File" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier"
+          }
+        }
+      }
+    },
     "Follows your Mac’s appearance: Light or Dark." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suit l’apparence de ton Mac : Clair ou Sombre."
+          }
+        }
+      }
+    },
+    "for %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "depuis %@"
           }
         }
       }
@@ -557,6 +1173,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "niveau fort"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import"
+          }
+        }
+      }
+    },
+    "Import cancelled: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import annulé : %@"
+          }
+        }
+      }
+    },
+    "Importing %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import de %@"
+          }
+        }
+      }
+    },
+    "Importing %lld files" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import de %lld fichiers"
+          }
+        }
+      }
+    },
+    "Importing the audio" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import de l’audio"
+          }
+        }
+      }
+    },
+    "Import…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer…"
+          }
+        }
+      }
+    },
+    "It needs audio or video files." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il lui faut des fichiers audio ou vidéo."
+          }
+        }
+      }
+    },
+    "It will go to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il partira vers %@."
+          }
+        }
+      }
+    },
+    "It will then go to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il partira ensuite vers %@."
+          }
+        }
+      }
+    },
+    "It’s taking longer than usual: %@ hasn’t answered yet. You can wait, or cancel and change engines." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est plus long que d’habitude : %@ n’a pas encore répondu. Tu peux attendre, ou annuler et changer de moteur."
           }
         }
       }
@@ -681,6 +1397,16 @@
         }
       }
     },
+    "Meeting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunion"
+          }
+        }
+      }
+    },
     "Meetings" : {
       "localizations" : {
         "fr" : {
@@ -771,6 +1497,26 @@
         }
       }
     },
+    "No answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de réponse"
+          }
+        }
+      }
+    },
+    "No connection to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de connexion à %@"
+          }
+        }
+      }
+    },
     "No engine" : {
       "localizations" : {
         "fr" : {
@@ -821,12 +1567,32 @@
         }
       }
     },
+    "no sound" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pas de son"
+          }
+        }
+      }
+    },
     "No timing" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans minutage"
+          }
+        }
+      }
+    },
+    "no timing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sans minutage"
           }
         }
       }
@@ -871,12 +1637,32 @@
         }
       }
     },
+    "Not transcribed yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore transcrite"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "On %@, %@ took %@ for %@ of audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le %1$@, %2$@ a mis %3$@ pour %4$@ d’audio."
           }
         }
       }
@@ -927,6 +1713,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paramètres :"
+          }
+        }
+      }
+    },
+    "Preparation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation"
+          }
+        }
+      }
+    },
+    "Preparing the upload" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation de l’envoi"
+          }
+        }
+      }
+    },
+    "Progress" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progression"
           }
         }
       }
@@ -1121,6 +1937,16 @@
         }
       }
     },
+    "Server not responding" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveur sans réponse"
+          }
+        }
+      }
+    },
     "Server on your network" : {
       "localizations" : {
         "fr" : {
@@ -1137,6 +1963,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Service"
+          }
+        }
+      }
+    },
+    "Service down" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service en panne"
           }
         }
       }
@@ -1311,12 +2147,162 @@
         }
       }
     },
+    "The audio is going to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio part vers %@."
+          }
+        }
+      }
+    },
+    "The audio is kept in Bilby. It needs an engine to be transcribed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio est gardé dans Bilby. Il faut un moteur pour le transcrire."
+          }
+        }
+      }
+    },
+    "The audio is kept in Bilby. It will go to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio est gardé dans Bilby. Il partira vers %@."
+          }
+        }
+      }
+    },
+    "The audio is kept. %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio est gardé. %@"
+          }
+        }
+      }
+    },
+    "The audio will go to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio partira vers %@."
+          }
+        }
+      }
+    },
+    "The audio, reduced from %@ to %@ MB, is going to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio, allégé de %1$@ à %2$@ Mo, part vers %3$@."
+          }
+        }
+      }
+    },
+    "The file may be damaged, or in a format your Mac can’t open. Nothing was imported." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier est peut-être abîmé, ou dans un format que ton Mac n’ouvre pas. Rien n’a été importé."
+          }
+        }
+      }
+    },
+    "The server answered, but without a transcript: check the model of %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur a répondu, mais sans transcription : vérifie le modèle de %@."
+          }
+        }
+      }
+    },
+    "The transcription in progress will stop. The audio is kept." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription en cours s’arrêtera, l’audio est gardé."
+          }
+        }
+      }
+    },
     "These settings come from a newer version of Bilby. Update Bilby to change them." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ces réglages viennent d’une version plus récente de Bilby. Mets Bilby à jour pour les modifier."
+          }
+        }
+      }
+    },
+    "This meeting comes from a newer version of Bilby. Update Bilby to transcribe it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette réunion vient d’une version plus récente de Bilby. Mets Bilby à jour pour la transcrire."
+          }
+        }
+      }
+    },
+    "This meeting will go to %@ after the transcriptions in progress." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette réunion partira vers %@ après les transcriptions en cours."
+          }
+        }
+      }
+    },
+    "This morning, %@ took %@ for %@ of audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce matin, %1$@ a mis %2$@ pour %3$@ d’audio."
+          }
+        }
+      }
+    },
+    "timing per passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minutage par passage"
+          }
+        }
+      }
+    },
+    "timing per passage and per word" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minutage par passage et par mot"
+          }
+        }
+      }
+    },
+    "Today · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui · %@"
           }
         }
       }
@@ -1331,12 +2317,82 @@
         }
       }
     },
+    "Too many requests to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de demandes pour %@"
+          }
+        }
+      }
+    },
     "Too many requests to %@%@, try again shortly" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trop de demandes à %1$@%2$@, réessaie dans un moment"
+          }
+        }
+      }
+    },
+    "Transcribe" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcrire"
+          }
+        }
+      }
+    },
+    "Transcribed by %@ (%@) · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcrite par %1$@ (%2$@) · %3$@"
+          }
+        }
+      }
+    },
+    "Transcribing · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription · %@"
+          }
+        }
+      }
+    },
+    "Transcription" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription"
+          }
+        }
+      }
+    },
+    "Transcription by %@, part %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription par %1$@, morceau %2$lld sur %3$lld"
+          }
+        }
+      }
+    },
+    "Transcription cancelled. The audio is kept." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription annulée. L’audio est gardé."
           }
         }
       }
@@ -1351,6 +2407,66 @@
         }
       }
     },
+    "Transcription in progress" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription en cours"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        }
+      }
+    },
+    "Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessaie dans un moment."
+          }
+        }
+      }
+    },
+    "Try again later, or change engines." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessaie plus tard, ou change de moteur."
+          }
+        }
+      }
+    },
+    "Unexpected answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse inattendue"
+          }
+        }
+      }
+    },
+    "Unexpected answer from %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse inattendue de %@"
+          }
+        }
+      }
+    },
     "Unknown answer" : {
       "localizations" : {
         "fr" : {
@@ -1361,12 +2477,32 @@
         }
       }
     },
+    "unreadable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "illisible"
+          }
+        }
+      }
+    },
     "Updates:" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mises à jour :"
+          }
+        }
+      }
+    },
+    "Upload" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi"
           }
         }
       }
@@ -1401,6 +2537,36 @@
         }
       }
     },
+    "Upload too large for %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi trop gros pour %@"
+          }
+        }
+      }
+    },
+    "Uploading to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi à %@"
+          }
+        }
+      }
+    },
+    "Uploading to %@, part %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi à %1$@, morceau %2$lld sur %3$lld"
+          }
+        }
+      }
+    },
     "Use as Default" : {
       "localizations" : {
         "fr" : {
@@ -1421,6 +2587,16 @@
         }
       }
     },
+    "Waiting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
+          }
+        }
+      }
+    },
     "Where to find my %@ key" : {
       "localizations" : {
         "fr" : {
@@ -1437,6 +2613,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Où trouver ma clé %@ ↗"
+          }
+        }
+      }
+    },
+    "Yesterday · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier · %@"
+          }
+        }
+      }
+    },
+    "Yesterday, %@ took %@ for %@ of audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier, %1$@ a mis %2$@ pour %3$@ d’audio."
+          }
+        }
+      }
+    },
+    "You can do something else." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peux passer à autre chose."
           }
         }
       }
@@ -1511,12 +2717,22 @@
         }
       }
     },
-    "Your recorded calls and imported audio files show up here." : {
+    "Your Mac may be short of space." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tes appels enregistrés et tes fichiers audio importés s’affichent ici."
+            "value" : "Il manque peut-être de la place sur ton Mac."
+          }
+        }
+      }
+    },
+    "Your Mac may be short of space. Nothing was imported." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il manque peut-être de la place sur ton Mac. Rien n’a été importé."
           }
         }
       }
@@ -1527,6 +2743,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ta voix : %1$@, l’appel : %2$@"
+          }
+        }
+      }
+    },
+    "You’ll choose the engine that transcribes right after." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu choisiras juste après le moteur qui transcrit."
+          }
+        }
+      }
+    },
+    "“%@” has no sound" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n’a pas de son"
           }
         }
       }

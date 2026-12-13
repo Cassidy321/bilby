@@ -35,6 +35,11 @@ public struct Transcript: Codable, Hashable, Sendable {
         try container.encode(segments, forKey: .segments)
     }
 
+    public var voices: Int? {
+        let labels = Set(segments.compactMap(\.speaker))
+        return labels.isEmpty ? nil : labels.count
+    }
+
     public var text: String {
         segments.map { $0.text.trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
     }

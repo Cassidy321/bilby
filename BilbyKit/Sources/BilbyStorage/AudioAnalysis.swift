@@ -8,6 +8,14 @@ public enum AudioAnalysis {
         within radius: TimeInterval,
         step: TimeInterval = 0.1
     ) async throws -> TimeInterval {
+        try await AudioWork().quietestPoint(in: source, around: time, within: radius, step: step)
+    }
+}
+
+extension AudioWork {
+    func quietestPoint(
+        in source: URL, around time: TimeInterval, within radius: TimeInterval, step: TimeInterval
+    ) async throws -> TimeInterval {
         let asset = AVURLAsset(url: source)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw AudioTranscoderError.noAudioTrack

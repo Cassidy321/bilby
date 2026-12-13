@@ -1,69 +1,120 @@
 import AppKit
 import BilbyEngines
+import BilbyStorage
 import SwiftUI
 
 public struct MainWindow: View {
-    let engines: EnginesModel
+    let meetings: MeetingsModel
     let navigation: AppNavigation
     let automaticUpdates: Binding<Bool>
     @State private var section: SidebarSection = .meetings
+    @State private var listFocusRequests = 0
+    @State private var listWidth: CGFloat = 300
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .automatic
 
-    public init(engines: EnginesModel, navigation: AppNavigation, automaticUpdates: Binding<Bool>) {
-        self.engines = engines
+    private var engines: EnginesModel { meetings.engines }
+
+    public init(meetings: MeetingsModel, navigation: AppNavigation, automaticUpdates: Binding<Bool>) {
+        self.meetings = meetings
         self.navigation = navigation
         self.automaticUpdates = automaticUpdates
     }
-
-    private var lacksEngine: Bool { engines.isLoaded && engines.settings.engines.isEmpty }
 
     public var body: some View {
         NavigationSplitView {
             Sidebar(selection: $section, engines: engines, navigation: navigation)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } content: {
-            Group {
-                if lacksEngine {
-                    Color.clear
-                        .accessibilityHidden(true)
-                } else {
-                    EmptyColumn(title: section.emptyTitle, message: section.emptyMessage)
+            MeetingList(meetings: meetings, focusRequests: listFocusRequests)
+                .columnBackground()
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    listWidth = $0
                 }
-            }
-            .columnBackground()
-            .navigationTitle(section.title)
-            .withoutNativeTitle()
-            .toolbar { ColumnTitle(title: section.title) }
-            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
+                .navigationTitle(section.title)
+                .withoutNativeTitle()
+                .toolbar {
+                    ColumnTitle(title: section.title, width: listWidth) {
+                        Button(action: navigation.chooseFiles) {
+                            Text("Import…", bundle: .module)
+                        }
+                        .buttonStyle(.bilby(isSmall: true))
+                        .disabled(!navigation.isMainWindowFree)
+                    }
+                }
+                .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
         } detail: {
-            Group {
-                if lacksEngine {
-                    EmptyColumn(
-                        title: "Connect a transcription engine",
-                        message:
-                            "Bilby sends the audio to the service you choose: Mistral, Groq, a server on your network, or any service compatible with the OpenAI API. You need a key from that service, except for a server on your network.",
-                        action: ("Add an Engine…", navigation.addEngine))
-                } else {
-                    Color.clear
-                        .accessibilityHidden(true)
-                }
-            }
-            .columnBackground()
-            .frame(minWidth: 560)
+            MeetingDetail(meetings: meetings, navigation: navigation, focusList: focusList)
+                .columnBackground()
+                .frame(minWidth: 560)
         }
         .toolbarBackground(.hidden, for: .windowToolbar)
         .background(WindowChrome())
         .focusEffectDisabled()
-        .sheet(isPresented: settingsShown) {
-            SettingsSheet(navigation: navigation, engines: engines, automaticUpdates: automaticUpdates)
+        .overlay { DropBorder(hover: meetings.hover) }
+        .overlay {
+            FileDropArea(isEnabled: navigation.isMainWindowFree, hover: meetings.follow, drop: importFiles)
+                .ignoresSafeArea()
         }
-        .failureAlert(engines, isActive: navigation.settings == nil)
+        .sheet(isPresented: settingsShown) {
+            SettingsSheet(navigation: navigation, meetings: meetings, automaticUpdates: automaticUpdates)
+        }
+        .background {
+            Color.clear
+                .sheet(item: dialogWithoutSettings) { dialog in
+                    SettingsDialogView(dialog: dialog, meetings: meetings, navigation: navigation)
+                }
+        }
+        .fileImporter(
+            isPresented: choosingFiles, allowedContentTypes: MediaFile.types, allowsMultipleSelection: true
+        ) { result in
+            if case .success(let files) = result { importFiles(files) }
+        }
+        .failureAlert(engines, isActive: navigation.isMainWindowFree)
+        .background {
+            Color.clear
+                .meetingsAlert(meetings, isActive: navigation.isMainWindowFree && engines.failure == nil)
+        }
+        .background {
+            Color.clear
+                .refusedImportsAlert(
+                    meetings,
+                    isActive: navigation.isMainWindowFree && engines.failure == nil && meetings.failure == nil)
+        }
         .announcesEngineChanges(engines)
         .task {
             if !engines.isLoaded { await engines.load() }
         }
+        .task { await meetings.load() }
         .onChange(of: appearance, initial: true) { _, appearance in
             NSApp.appearance = appearance.appKit
+        }
+    }
+
+    private func focusList() {
+        listFocusRequests += 1
+    }
+
+    private func importFiles(_ files: [URL]) {
+        navigation.isChoosingFiles = false
+        meetings.importFiles(files, navigation: navigation)
+        focusList()
+    }
+
+    private var choosingFiles: Binding<Bool> {
+        Binding {
+            navigation.isChoosingFiles
+        } set: {
+            navigation.isChoosingFiles = $0
+        }
+    }
+
+    private var dialogWithoutSettings: Binding<SettingsDialog?> {
+        Binding {
+            navigation.settings == nil ? navigation.dialog : nil
+        } set: { dialog in
+            if dialog == nil { navigation.cancelDialog() }
         }
     }
 
@@ -94,6 +145,24 @@ extension View {
             }
     }
 
+    func meetingsAlert(_ meetings: MeetingsModel, isActive: Bool) -> some View {
+        alert(
+            Text("Meetings", bundle: .module),
+            isPresented: Binding {
+                isActive && meetings.failure != nil
+            } set: { shown in
+                if !shown { meetings.failure = nil }
+            }
+        ) {
+            Button {
+            } label: {
+                Text("OK", bundle: .module)
+            }
+        } message: {
+            Text(meetings.failure ?? "")
+        }
+    }
+
     func failureAlert(_ engines: EnginesModel, isActive: Bool) -> some View {
         alert(
             Text("Engines", bundle: .module),
@@ -113,8 +182,10 @@ extension View {
     }
 }
 
-private struct ColumnTitle: ToolbarContent {
+private struct ColumnTitle<Accessory: View>: ToolbarContent {
     let title: String
+    let width: CGFloat
+    @ViewBuilder let accessory: Accessory
 
     var body: some ToolbarContent {
         if #available(macOS 26, *) {
@@ -126,12 +197,17 @@ private struct ColumnTitle: ToolbarContent {
     }
 
     private var label: some View {
-        Text(title)
-            .textStyle(.column)
-            .foregroundStyle(Color(.text))
-            .fixedSize()
-            .padding(.leading, Spacing.space3)
-            .accessibilityAddTraits(.isHeader)
+        HStack(spacing: Spacing.space2) {
+            Text(title)
+                .textStyle(.column)
+                .foregroundStyle(Color(.text))
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            accessory
+        }
+        .padding(.leading, Spacing.space3)
+        .frame(width: max(0, width - Spacing.space4 - Spacing.space1))
     }
 }
 
@@ -156,11 +232,13 @@ private struct WindowChrome: NSViewRepresentable {
 }
 
 #Preview {
+    let folder = URL.temporaryDirectory.appending(path: "bilby-preview")
     MainWindow(
-        engines: EnginesModel(
-            registry: EngineRegistry(
-                store: EngineSettingsStore(file: .temporaryDirectory.appending(path: "bilby-preview.json")),
-                keys: MemoryKeyStore())),
+        meetings: MeetingsModel(
+            engines: EnginesModel(
+                registry: EngineRegistry(
+                    store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore())),
+            store: MeetingStore(root: folder.appending(path: "Meetings"))),
         navigation: AppNavigation(),
         automaticUpdates: .constant(true)
     )

@@ -19,9 +19,13 @@ enum SettingsDialog: Hashable, Identifiable {
 public final class AppNavigation {
     public private(set) var settings: SettingsTab?
     private(set) var dialog: SettingsDialog?
+    private(set) var meetingsAwaitingEngine: [UUID] = []
+    var isChoosingFiles = false
     private var dialogOpenedSettings = false
 
     public init() {}
+
+    var isMainWindowFree: Bool { settings == nil && dialog == nil && !isChoosingFiles }
 
     public func openSettings(_ tab: SettingsTab? = nil) {
         guard dialog == nil else { return }
@@ -32,6 +36,7 @@ public final class AppNavigation {
         settings = nil
         dialog = nil
         dialogOpenedSettings = false
+        meetingsAwaitingEngine = []
     }
 
     func addEngine() {
@@ -39,6 +44,17 @@ public final class AppNavigation {
         dialogOpenedSettings = settings == nil
         settings = .engines
         dialog = .addEngine
+    }
+
+    func addEngine(toTranscribe meetings: [UUID]) {
+        guard isMainWindowFree else { return }
+        meetingsAwaitingEngine = meetings
+        dialog = .addEngine
+    }
+
+    func chooseFiles() {
+        guard isMainWindowFree else { return }
+        isChoosingFiles = true
     }
 
     func open(_ dialog: SettingsDialog) {
@@ -51,12 +67,13 @@ public final class AppNavigation {
         if dialogOpenedSettings {
             closeSettings()
         } else {
-            dialog = nil
+            finishDialog()
         }
     }
 
     func finishDialog() {
         dialogOpenedSettings = false
         dialog = nil
+        meetingsAwaitingEngine = []
     }
 }

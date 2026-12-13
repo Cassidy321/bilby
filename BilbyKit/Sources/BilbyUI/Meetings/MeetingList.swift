@@ -1,0 +1,252 @@
+import BilbyCore
+import Combine
+import SwiftUI
+
+struct MeetingList: View {
+    private struct Day: Identifiable {
+        let date: Date
+        var meetings: [Meeting]
+        var id: Date { date }
+    }
+
+    private static let top = "top"
+
+    let meetings: MeetingsModel
+    let focusRequests: Int
+    @State private var today = Date.now
+
+    private var dropped: FileHover? { meetings.hover.flatMap { $0.canDrop ? $0 : nil } }
+
+    private var days: [Day] {
+        let calendar = Calendar.current
+        var days: [Day] = []
+        for meeting in meetings.meetings {
+            let date = calendar.startOfDay(for: meeting.createdAt)
+            if days.last?.date == date {
+                days[days.count - 1].meetings.append(meeting)
+            } else {
+                days.append(Day(date: date, meetings: [meeting]))
+            }
+        }
+        let start = calendar.startOfDay(for: today)
+        if dropped != nil, !days.contains(where: { $0.date == start }) {
+            days.insert(Day(date: start, meetings: []), at: days.firstIndex { $0.date < start } ?? days.count)
+        }
+        return days
+    }
+
+    var body: some View {
+        Group {
+            if !meetings.meetings.isEmpty || dropped != nil {
+                list
+            } else if meetings.isLoaded {
+                EmptyColumn(
+                    title: Text("No meetings yet", bundle: .module),
+                    message: Text("Drag an audio or video file into the window.", bundle: .module))
+            } else {
+                Color.clear
+                    .accessibilityHidden(true)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            today = .now
+        }
+    }
+
+    private var list: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                SelectionList(
+                    label: localized("Meetings"), ids: meetings.meetings.map(\.id),
+                    selection: Binding {
+                        meetings.selectedID
+                    } set: {
+                        meetings.selectedID = $0
+                    },
+                    spoken: { id in meetings.meeting(id).map(meetings.spoken) ?? "" },
+                    focusRequests: focusRequests
+                ) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(days) { day in
+                            header(day.date)
+                            if let dropped, Calendar.current.isDate(day.date, inSameDayAs: today) {
+                                GhostRows(hover: dropped)
+                            }
+                            ForEach(day.meetings) { meeting in
+                                MeetingRow(meetings: meetings, meeting: meeting, isDimmed: dropped != nil)
+                                    .id(meeting.id)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Spacing.space2)
+                    .padding(.bottom, 10)
+                    .id(Self.top)
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .clipped()
+            .onChange(of: meetings.selectedID) { _, id in
+                if let id { scroll.scrollTo(id) }
+            }
+            .onChange(of: dropped != nil) { _, isDropping in
+                if isDropping { scroll.scrollTo(Self.top, anchor: .top) }
+            }
+        }
+    }
+
+    private func header(_ date: Date) -> some View {
+        Text(Wording.dayHeader(date, now: today))
+            .textStyle(.smallStrong)
+            .foregroundStyle(Color(.text3))
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.top, Spacing.space3)
+            .padding(.bottom, 5)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct MeetingRow: View {
+    let meetings: MeetingsModel
+    let meeting: Meeting
+    let isDimmed: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        SelectableRow(
+            isSelected: meetings.selectedID == meeting.id && !isDimmed, isOutlined: colorScheme == .dark,
+            select: { meetings.selectedID = meeting.id }
+        ) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(meeting.title)
+                    .textStyle(.strong)
+                    .foregroundStyle(Color(.text))
+                    .lineLimit(1)
+                Text(meetings.facts(of: meeting).joined(separator: " · "))
+                    .textStyle(.small)
+                    .monospacedDigit()
+                    .foregroundStyle(Color(.text2))
+                    .lineLimit(1)
+                if let status = meetings.rowStatus(of: meeting) {
+                    RowStatusLabel(status: status)
+                }
+            }
+            .padding(.vertical, RowPadding.meeting)
+            .padding(.horizontal, 10)
+        }
+        .opacity(isDimmed ? 0.6 : 1)
+        .help(meeting.title)
+        .accessibilityLabel(meetings.spoken(meeting))
+    }
+}
+
+extension MeetingsModel {
+    func spoken(_ meeting: Meeting) -> String {
+        let status: String? =
+            switch rowStatus(of: meeting) {
+            case .answering: localized("Transcription in progress")
+            case let status: status?.text(now: .now)
+            }
+        return ([meeting.title] + facts(of: meeting) + [status].compactMap { $0 }).joined(separator: ", ")
+    }
+}
+
+private struct RowStatusLabel: View {
+    let status: RowStatus
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch status {
+            case .progress(let share, _):
+                ShareBar(share: share, height: BarHeight.row)
+                    .frame(width: 64)
+                text(.now)
+            case .answering:
+                Spinner()
+                TimelineView(.periodic(from: .now, by: 1)) { context in text(context.date) }
+            case .plain:
+                text(.now)
+            case .warning:
+                StatusIcon(badge: .warning)
+                text(.now)
+            case .failure:
+                StatusIcon(badge: .failure)
+                text(.now)
+            }
+        }
+    }
+
+    private func text(_ now: Date) -> some View {
+        Text(status.text(now: now))
+            .textStyle(.small)
+            .monospacedDigit()
+            .foregroundStyle(Color(.text2))
+            .lineLimit(1)
+    }
+}
+
+private struct GhostRows: View {
+    let hover: FileHover
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(hover.accepted.prefix(FileHover.shownFiles)) { file in
+                let size = file.size.map { $0.formatted(.byteCount(style: .file)) }
+                GhostRow(title: file.title, isRefused: false) {
+                    text([file.kind, size].compactMap { $0 }.joined(separator: " · "))
+                }
+            }
+            more(hover.accepted.count - FileHover.shownFiles)
+            ForEach(hover.refused.prefix(FileHover.shownRefusals)) { file in
+                GhostRow(title: file.name, isRefused: true) {
+                    StatusIcon(badge: .warning)
+                    text(localized("\(file.kind): neither audio nor video"))
+                }
+            }
+            more(hover.refused.count - FileHover.shownRefusals)
+        }
+        .padding(.bottom, 3)
+    }
+
+    private func text(_ text: String) -> some View {
+        Text(text)
+            .textStyle(.small)
+            .monospacedDigit()
+            .foregroundStyle(Color(.text2))
+            .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private func more(_ count: Int) -> some View {
+        if count > 0 {
+            text(count == 1 ? localized("and 1 more") : localized("and \(count) more"))
+                .padding(.horizontal, 10)
+                .padding(.bottom, 5)
+        }
+    }
+}
+
+private struct GhostRow<Detail: View>: View {
+    let title: String
+    let isRefused: Bool
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .textStyle(.strong)
+                .foregroundStyle(isRefused ? Color(.text2) : Color(.text))
+                .lineLimit(1)
+            HStack(spacing: 6) { detail }
+        }
+        .padding(.vertical, RowPadding.meeting)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: Radius.row)
+            if !isRefused { shape.fill(Color(.bgSelected)) }
+            shape.strokeBorder(isRefused ? Color(.separator) : Color(.selectedLine))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

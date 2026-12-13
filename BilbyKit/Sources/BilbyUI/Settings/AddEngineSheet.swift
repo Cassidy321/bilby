@@ -35,7 +35,7 @@ struct AddEngineSheet: View {
         case model
     }
 
-    let engines: EnginesModel
+    let meetings: MeetingsModel
     let navigation: AppNavigation
     @State private var service = Service.mistral
     @State private var address = ""
@@ -46,6 +46,9 @@ struct AddEngineSheet: View {
     @State private var nameEdited = false
     @FocusState private var focus: Field?
     @Environment(\.openURL) private var openURL
+
+    private var engines: EnginesModel { meetings.engines }
+    private var awaiting: [UUID] { navigation.meetingsAwaitingEngine }
 
     private var preset: Preset? {
         service.presetID.flatMap { id in engines.presets.first { $0.id == id } }
@@ -133,7 +136,8 @@ struct AddEngineSheet: View {
                 }
             }
             SheetActions(
-                confirmTitle: "Add and Test", isEnabled: isValid, cancel: navigation.cancelDialog, confirm: add
+                confirmTitle: awaiting.isEmpty ? "Add and Test" : "Add and Transcribe", isEnabled: isValid,
+                cancel: navigation.cancelDialog, confirm: add
             )
             .padding(.top, 18)
         }
@@ -243,7 +247,8 @@ struct AddEngineSheet: View {
             model: model.trimmingCharacters(in: .whitespaces),
             parameters: parametersPreset?.parameters ?? [],
             uploadLimit: preset?.uploadLimit)
-        engines.add(engine, account: account, key: asksForKey ? trimmedKey : nil)
+        engines.add(engine, account: account, key: asksForKey ? trimmedKey : nil, testing: awaiting.isEmpty)
+        meetings.transcribe(awaiting, with: engine)
         navigation.finishDialog()
     }
 }

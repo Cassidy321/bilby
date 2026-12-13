@@ -12,6 +12,12 @@ struct StringTests {
         ("Ready · timing per passage · separate voices", "Prêt · minutage par passage · voix séparées"),
         ("Tested %@", "Testé %@"),
         ("Test of %@ cancelled", "Test de %@ annulé"),
+        ("Drop to transcribe with %@", "Dépose pour transcrire avec %@"),
+        ("The audio is kept. %@", "L’audio est gardé. %@"),
+        (
+            "The audio, reduced from %@ to %@ MB, is going to %@.",
+            "L’audio, allégé de %1$@ à %2$@\u{00A0}Mo, part vers %3$@."
+        ),
         ("medium level", "niveau moyen"),
         ("silent", "silence"),
         ("source missing", "source absente"),

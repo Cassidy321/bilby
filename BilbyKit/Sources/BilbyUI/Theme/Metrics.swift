@@ -15,6 +15,20 @@ enum Radius {
     static let row: CGFloat = 8
     static let menu: CGFloat = 10
     static let panel: CGFloat = 12
+    static let window: CGFloat = 12
+}
+
+enum RowPadding {
+    static let meeting: CGFloat = 9
+}
+
+enum BarHeight {
+    static let row: CGFloat = 4
+    static let card: CGFloat = 5
+}
+
+enum ReaderSize {
+    static let card: CGFloat = 560
 }
 
 enum ControlHeight {

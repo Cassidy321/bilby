@@ -23,6 +23,14 @@ struct MeetingStoreTests {
         #expect(try await store.meetings().map(\.title) == ["Newer", "Older"])
     }
 
+    @Test func meetingsOfTheSameImportKeepTheirOrder() async throws {
+        for title in ["Appel 10", "Appel 2", "Appel 1"] {
+            try await store.create(meeting(title, at: 100))
+        }
+
+        #expect(try await store.meetings().map(\.title) == ["Appel 1", "Appel 2", "Appel 10"])
+    }
+
     @Test func emptyWhenTheFolderDoesNotExistYet() async throws {
         #expect(try await store.meetings().isEmpty)
     }
@@ -120,9 +128,48 @@ struct MeetingStoreTests {
         #expect(try await store.meetings().first?.transcription.state == TranscriptionStatus.State.none)
     }
 
+    @Test func aMeetingThatWasWaitingIsResetAtLaunch() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try await store.update(stored.id) { $0.transcription = TranscriptionStatus(state: .queued) }
+
+        try await store.resetInterruptedTranscriptions()
+
+        #expect(try await store.meetings().first?.transcription.state == TranscriptionStatus.State.none)
+    }
+
+    @Test func launchCleanupNeverRemovesAFinishedMeetingOrOneFromANewerBilby() async throws {
+        var finished = meeting("Audio moved away", at: 100)
+        finished.duration = 60
+        try await store.create(finished)
+        let newer = UUID()
+        let folder = store.folder(for: newer)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let json =
+            #"{"formatVersion":2,"id":"\#(newer.uuidString)","title":"From the future","createdAt":"2026-12-11T09:30:00Z","origin":{"kind":"imported"},"duration":0,"transcription":{"state":"none"}}"#
+        try Data(json.utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
+
+        #expect(try await store.discardIncompleteImports().isEmpty)
+        #expect(try await store.meetings().count == 2)
+    }
+
     @Test func noTranscriptBeforeTranscription() async throws {
         let stored = meeting("Weekly", at: 100)
         try await store.create(stored)
         #expect(try await store.transcript(for: stored.id) == nil)
+    }
+
+    @Test func aMeetingWithAFailureOrResultThisVersionDoesNotKnowIsStillListed() async throws {
+        let id = UUID()
+        let folder = store.folder(for: id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let json =
+            #"{"formatVersion":1,"id":"\#(id.uuidString)","title":"Later","createdAt":"2026-12-11T09:30:00Z","origin":{"kind":"imported"},"duration":60,"transcription":{"state":"failed","error":"quotaExceeded","result":{"timing":"phoneme"}}}"#
+        try Data(json.utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
+
+        let meeting = try #require(try await store.meetings().first)
+        #expect(meeting.transcription.state == .failed)
+        #expect(meeting.transcription.error == nil)
+        #expect(meeting.transcription.result == nil)
     }
 }

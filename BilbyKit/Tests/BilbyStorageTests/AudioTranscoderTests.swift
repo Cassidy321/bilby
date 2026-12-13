@@ -111,7 +111,7 @@ struct AudioTranscoderTests {
         let silentVideo = TestAudio.temporaryURL("no-sound.txt")
         try Data("pas de son".utf8).write(to: silentVideo)
 
-        let created = try await importer.makeMeeting(for: silentVideo)
+        let created = MeetingImporter.meeting(for: silentVideo)
         await #expect(throws: (any Error).self) {
             _ = try await importer.importAudio(from: silentVideo, into: created)
         }
@@ -126,13 +126,31 @@ struct AudioTranscoderTests {
         let importer = MeetingImporter(store: store)
         let file = TestAudio.temporaryURL("ok.wav")
         try TestAudio.tonesWithSilence(at: file, parts: [(1, true)])
-        let finished = try await importer.importAudio(from: file, into: try await importer.makeMeeting(for: file))
-        let interrupted = try await importer.makeMeeting(for: file)
+        let finished = try await importer.importAudio(from: file, into: MeetingImporter.meeting(for: file))
+        let interrupted = MeetingImporter.meeting(for: file)
+        try await store.create(interrupted)
 
         let discarded = try await store.discardIncompleteImports()
 
         #expect(discarded == [interrupted.id])
         #expect(try await store.meetings().map(\.id) == [finished.id])
+    }
+
+    @Test func moreConversionsThanCoresAllFinish() async throws {
+        let source = try source()
+        let count = ProcessInfo.processInfo.activeProcessorCount + 2
+
+        let durations = try await withThrowingTaskGroup(of: TimeInterval.self) { group in
+            for index in 0..<count {
+                group.addTask(priority: .utility) {
+                    try await AudioTranscoder.transcode(
+                        source, to: TestAudio.temporaryURL("parallel-\(index).m4a"), format: .playback)
+                }
+            }
+            return try await group.reduce(into: [TimeInterval]()) { $0.append($1) }
+        }
+
+        #expect(durations.count == count)
     }
 
     @Test func findsTheSilenceNearAPoint() async throws {
@@ -148,14 +166,43 @@ struct AudioTranscoderTests {
         let file = TestAudio.temporaryURL("entretien-lina-designer.wav")
         try TestAudio.tonesWithSilence(at: file, parts: [(2, true)])
 
-        let created = try await importer.makeMeeting(for: file)
+        let created = MeetingImporter.meeting(for: file)
         #expect(created.title == "Entretien lina designer")
-        #expect(created.transcription.state == .queued)
-        #expect(try await store.meetings().count == 1)
+        #expect(created.transcription.state == TranscriptionStatus.State.none)
 
-        let imported = try await importer.importAudio(from: file, into: created)
+        let measured = OSAllocatedUnfairLock(initialState: [String]())
+        let imported = try await importer.importAudio(
+            from: file, into: created,
+            measured: { meeting in measured.withLock { $0.append("\(Int(meeting.duration.rounded())) s") } },
+            progress: { _ in measured.withLock { if $0.last != "progress" { $0.append("progress") } } })
+        #expect(measured.withLock { $0 } == ["2 s", "progress"])
+        #expect(imported.origin.fileSize ?? 0 > 100_000)
         #expect(abs(imported.duration - 2) < 0.05)
         #expect(FileManager.default.fileExists(atPath: store.audioURL(for: created.id).path))
-        #expect(try await store.meetings().first?.duration == imported.duration)
+        #expect(try await store.meetings() == [imported])
+    }
+
+    @Test func aCancelledImportLeavesNothing() async throws {
+        let store = MeetingStore(
+            root: FileManager.default.temporaryDirectory.appending(path: "bilby-import-\(UUID().uuidString)"))
+        let file = TestAudio.temporaryURL("long.wav")
+        try TestAudio.tonesWithSilence(at: file, parts: [(120, true)])
+        let meeting = MeetingImporter.meeting(for: file)
+
+        let task = Task { try await MeetingImporter(store: store).importAudio(from: file, into: meeting) }
+        task.cancel()
+
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+        #expect(!FileManager.default.fileExists(atPath: store.folder(for: meeting.id).path))
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func importFailuresAreTold() {
+        #expect(ImportFailure(AudioTranscoderError.noAudioTrack) == .noSound)
+        #expect(ImportFailure(AudioTranscoderError.unreadable("")) == .unreadable)
+        #expect(ImportFailure(AudioTranscoderError.unwritable("")) == .notSaved)
+        #expect(ImportFailure(CocoaError(.fileWriteOutOfSpace)) == .notSaved)
+        #expect(ImportFailure(AVError(.diskFull)) == .notSaved)
+        #expect(ImportFailure(AVError(.fileFormatNotRecognized)) == .unreadable)
     }
 }

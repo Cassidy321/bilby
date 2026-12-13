@@ -2,7 +2,7 @@ import BilbyEngines
 import SwiftUI
 
 struct RemoveEngineSheet: View {
-    let engines: EnginesModel
+    let meetings: MeetingsModel
     let engine: Engine
     let navigation: AppNavigation
 
@@ -10,7 +10,7 @@ struct RemoveEngineSheet: View {
         VStack(spacing: 0) {
             SheetTitle(text: Text("Remove “\(engine.name)”?", bundle: .module))
                 .padding(.bottom, Spacing.space2)
-            Text(engines.consequences(ofRemoving: engine).joined(separator: " "))
+            Text(meetings.consequences(ofRemoving: engine).joined(separator: " "))
                 .textStyle(.body)
                 .foregroundStyle(Color(.text2))
                 .fixedSize(horizontal: false, vertical: true)
@@ -21,7 +21,7 @@ struct RemoveEngineSheet: View {
                 .buttonStyle(.bilby(fillsWidth: true))
                 .keyboardShortcut(.cancelAction)
                 Button {
-                    engines.remove(engine)
+                    meetings.remove(engine)
                     navigation.finishDialog()
                 } label: {
                     Text("Remove", bundle: .module)
@@ -33,6 +33,23 @@ struct RemoveEngineSheet: View {
         .multilineTextAlignment(.center)
         .padding(20)
         .frame(width: PanelSize.confirmation)
+    }
+}
+
+extension MeetingsModel {
+    func needsConfirmation(toRemove engine: Engine) -> Bool {
+        engines.needsConfirmation(toRemove: engine) || !jobs(using: engine).isEmpty
+    }
+
+    func consequences(ofRemoving engine: Engine) -> [String] {
+        let stopped = jobs(using: engine).count
+        let warning: String? =
+            switch stopped {
+            case 0: nil
+            case 1: localized("The transcription in progress will stop. The audio is kept.")
+            default: localized("\(stopped) transcriptions in progress will stop. The audio is kept.")
+            }
+        return [warning].compactMap { $0 } + engines.consequences(ofRemoving: engine)
     }
 }
 

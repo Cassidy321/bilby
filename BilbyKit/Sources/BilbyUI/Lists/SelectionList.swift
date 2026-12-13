@@ -10,6 +10,7 @@ struct SelectionList<ID: Hashable, Content: View>: View {
     @Binding var selection: ID?
     let spoken: (ID) -> String
     var delete: (() -> Void)?
+    var focusRequests = 0
     @ViewBuilder let content: Content
     @FocusState private var isFocused: Bool
 
@@ -20,6 +21,7 @@ struct SelectionList<ID: Hashable, Content: View>: View {
             .focusable(!ids.isEmpty, interactions: .edit)
             .focused($isFocused)
             .simultaneousGesture(TapGesture().onEnded { isFocused = true })
+            .onChange(of: focusRequests) { isFocused = true }
             .onMoveCommand { direction in
                 guard let next = SelectionMove.neighbor(of: selection, in: ids, direction: direction) else { return }
                 selection = next

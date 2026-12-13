@@ -1,18 +1,28 @@
+import AppKit
+import BilbyCore
 import BilbyEngines
 import SwiftUI
 
 public struct BilbyCommands: Commands {
-    let engines: EnginesModel
+    let meetings: MeetingsModel
     let navigation: AppNavigation
 
-    public init(engines: EnginesModel, navigation: AppNavigation) {
-        self.engines = engines
+    private var engines: EnginesModel { meetings.engines }
+
+    public init(meetings: MeetingsModel, navigation: AppNavigation) {
+        self.meetings = meetings
         self.navigation = navigation
     }
 
     public var body: some Commands {
         CommandGroup(replacing: .appSettings) {
             SettingsCommand(navigation: navigation)
+        }
+        CommandGroup(after: .newItem) {
+            ImportCommand(navigation: navigation)
+        }
+        CommandMenu(Text("Meeting", bundle: .module)) {
+            MeetingCommands(meetings: meetings, navigation: navigation)
         }
         CommandGroup(before: .sidebar) {
             SettingsTabCommands(navigation: navigation)
@@ -36,6 +46,57 @@ private struct SettingsCommand: View {
         }
         .keyboardShortcut(",")
         .disabled(navigation.dialog != nil)
+    }
+}
+
+private struct ImportCommand: View {
+    let navigation: AppNavigation
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button {
+            openWindow(id: "main")
+            navigation.chooseFiles()
+        } label: {
+            Text("Import…", bundle: .module)
+        }
+        .keyboardShortcut("o")
+        .disabled(!navigation.isMainWindowFree)
+    }
+}
+
+private struct MeetingCommands: View {
+    let meetings: MeetingsModel
+    let navigation: AppNavigation
+
+    private var action: StatusCard.Action? {
+        guard navigation.isMainWindowFree, let meeting = meetings.selected else { return nil }
+        if let job = meetings.jobs[meeting.id] { return job.isImporting ? .cancelImport : .cancel }
+        return meetings.card(for: meeting, now: .now)?.action
+    }
+
+    var body: some View {
+        let action = action
+        Button {
+            run(action)
+        } label: {
+            action == .retry ? Text("Try Again", bundle: .module) : Text("Transcribe", bundle: .module)
+        }
+        .keyboardShortcut("r")
+        .disabled(action != .transcribe && action != .retry)
+        Button {
+            run(action)
+        } label: {
+            action == .cancelImport
+                ? Text("Cancel Import", bundle: .module) : Text("Cancel Transcription", bundle: .module)
+        }
+        .keyboardShortcut(".")
+        .disabled(action?.cancels != true)
+    }
+
+    private func run(_ action: StatusCard.Action?) {
+        guard let action, let id = meetings.selectedID, !NSApp.currentEvent.isKeyRepeat else { return }
+        meetings.perform(action, on: id, navigation: navigation)
     }
 }
 
