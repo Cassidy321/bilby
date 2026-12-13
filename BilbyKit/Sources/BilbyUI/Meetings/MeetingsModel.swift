@@ -220,8 +220,10 @@ public final class MeetingsModel {
             } catch {
                 self.logger.error("Title not saved: \(String(describing: type(of: error)), privacy: .public)")
                 guard self.meeting(id)?.title == title else { return }
-                self.setTitle(previous, of: id)
-                self.failure = localized("Bilby couldn’t rename “\(previous)”: \(error.localizedDescription)")
+                let kept = (try? await store.meeting(id))?.title ?? previous
+                guard self.meeting(id)?.title == title else { return }
+                self.setTitle(kept, of: id)
+                self.failure = localized("Bilby couldn’t rename “\(kept)”: \(error.localizedDescription)")
             }
         }
     }

@@ -76,6 +76,10 @@ public actor MeetingStore {
         return meeting
     }
 
+    public func meeting(_ id: UUID) throws -> Meeting {
+        try load(id)
+    }
+
     public func meetings() throws -> [Meeting] {
         guard fileManager.fileExists(atPath: root.path) else { return [] }
         let folders = try fileManager.contentsOfDirectory(

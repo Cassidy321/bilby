@@ -143,6 +143,20 @@ final class MeetingEditsTests {
         #expect(await titleOnDisk(id) == "Appel 01")
     }
 
+    @Test func twoRenamesThatCannotBeSavedShowTheTitleOnDisk() async throws {
+        let id = try #require(try await stored("Appel 01").first?.id)
+        let meetingFolder = store.folder(for: id)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: meetingFolder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: meetingFolder.path) }
+
+        undoable { model.rename(id, to: "Point budget") }
+        undoable { model.rename(id, to: "Point budget T1") }
+        await model.diskWorkDone(for: id)
+
+        #expect(model.meeting(id)?.title == "Appel 01")
+        #expect(await titleOnDisk(id) == "Appel 01")
+    }
+
     @Test func aMeetingFromANewerBilbyIsNotRenamed() async throws {
         let id = UUID()
         let meetingFolder = store.folder(for: id)
