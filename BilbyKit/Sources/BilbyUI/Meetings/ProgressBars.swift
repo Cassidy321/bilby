@@ -20,13 +20,18 @@ struct ProgressBars: View {
     }
 }
 
+enum BarTrack {
+    static let lightOpacity = 0.6
+}
+
 struct ShareBar: View {
     let share: Double
     let height: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Capsule()
-            .fill(Color(.track))
+            .fill(Color(.track).opacity(colorScheme == .light ? BarTrack.lightOpacity : 1))
             .frame(height: height)
             .overlay(alignment: .leading) {
                 GeometryReader { area in
@@ -42,10 +47,11 @@ private struct RunningBar: View {
     private static let period = 1.5
     private static let width = 0.28
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Capsule()
-            .fill(Color(.track))
+            .fill(Color(.track).opacity(colorScheme == .light ? BarTrack.lightOpacity : 1))
             .frame(height: BarHeight.card)
             .overlay(alignment: .leading) {
                 if reduceMotion {

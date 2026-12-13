@@ -21,7 +21,7 @@ struct TranscriptionProblem: Equatable {
         switch failure {
         case .unauthorized:
             title = withCode(localized("Key refused by \(host)"))
-            advice = localized("Change the key of the \(account.name) account in Settings, then try again.")
+            advice = localized("Change the \(account.name) account’s key in Settings, then try again.")
             label = localized("Key refused")
         case .offline where isLocal:
             title = localized("\(engine.name) isn’t responding (\(host))")
@@ -63,7 +63,7 @@ struct TranscriptionProblem: Equatable {
                 status == nil
                 ? localized("Bilby only sends your audio and your key over a secure connection.")
                 : localized("Check the model and the parameters of \(engine.name).")
-            label = localized("Request refused")
+            label = status == nil ? localized("Connection not secure") : localized("Request refused")
         case .unreadable:
             title = localized("Unexpected answer from \(host)")
             advice = localized("The server answered, but without a transcript: check the model of \(engine.name).")

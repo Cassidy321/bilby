@@ -787,7 +787,7 @@
         }
       }
     },
-    "Change the key of the %@ account in Settings, then try again." : {
+    "Change the %@ account’s key in Settings, then try again." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -883,6 +883,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connexion coupée"
+          }
+        }
+      }
+    },
+    "Connection not secure" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion pas sûre"
           }
         }
       }

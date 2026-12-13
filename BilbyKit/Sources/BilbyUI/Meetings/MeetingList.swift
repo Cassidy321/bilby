@@ -117,7 +117,7 @@ private struct MeetingRow: View {
             isSelected: meetings.selectedID == meeting.id && !isDimmed, isOutlined: colorScheme == .dark,
             select: { meetings.selectedID = meeting.id }
         ) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(meeting.title)
                     .textStyle(.strong)
                     .foregroundStyle(Color(.text))
@@ -131,7 +131,7 @@ private struct MeetingRow: View {
                     RowStatusLabel(status: status)
                 }
             }
-            .padding(.vertical, Spacing.space2)
+            .padding(.vertical, RowPadding.meeting)
             .padding(.horizontal, 10)
         }
         .opacity(isDimmed ? 0.6 : 1)
@@ -232,14 +232,14 @@ private struct GhostRow<Detail: View>: View {
     @ViewBuilder let detail: Detail
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .textStyle(.strong)
                 .foregroundStyle(isRefused ? Color(.text2) : Color(.text))
                 .lineLimit(1)
             HStack(spacing: 6) { detail }
         }
-        .padding(.vertical, Spacing.space2)
+        .padding(.vertical, RowPadding.meeting)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
