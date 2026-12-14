@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.cassidy321.bilby.record</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>bilby-record</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>bilby-record records the sound of a call to test Bilby's capture.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>bilby-record records your voice to test Bilby's capture.</string>
+</dict>
+</plist>

@@ -46,4 +46,4 @@ Record both tracks raw and separately. Echo removal and normalization happen aft
   1. Request the microphone before starting the tap. On 14.2 the aggregate device also triggers the microphone prompt, and the tap delivers nothing while it is shown.
   2. Never call `AudioDeviceStart` on the main actor: it returns only once the user has answered the prompt (22.7 s measured).
   3. Place each track with the `mHostTime` of its first buffer, never by counting buffers: 14.2 delivers no buffer before the first captured sound, where 27 delivers zeros.
-- Not covered by these measurements: macOS 14 and 15, Intel Macs, call apps other than Discord, wired headsets, and AVAudioEngine's voice processing.
+- Not covered by these measurements: macOS 14 on a real Mac (14.2 was measured in a virtual machine only), macOS 15, Intel Macs, call apps other than Discord, wired headsets, and AVAudioEngine's voice processing.

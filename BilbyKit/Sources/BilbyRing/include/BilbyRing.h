@@ -18,7 +18,7 @@ typedef struct {
     uint32_t channelCount;
 } BilbyRingPacket;
 
-BilbyRing *_Nullable bilby_ring_create(uint32_t sampleCapacity, uint32_t packetCapacity);
+BilbyRing *_Nullable bilby_ring_create(uint32_t sampleCapacity, uint32_t packetCapacity, uint32_t firstBuffer);
 void bilby_ring_destroy(BilbyRing *ring);
 
 bool bilby_ring_write(BilbyRing *ring, uint64_t hostTime, const AudioBufferList *buffers) CA_REALTIME_API;

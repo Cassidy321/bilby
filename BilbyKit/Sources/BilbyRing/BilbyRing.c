@@ -19,6 +19,7 @@ struct BilbyRing {
     uint64_t samplesWritten;
     uint64_t sampleCapacity;
     uint64_t packetCapacity;
+    uint32_t firstBuffer;
     BilbyRingPacket *packets;
     float *samples;
 };
@@ -31,7 +32,7 @@ static void bilby_ring_touch(void *memory, size_t size) {
     }
 }
 
-BilbyRing *bilby_ring_create(uint32_t sampleCapacity, uint32_t packetCapacity) {
+BilbyRing *bilby_ring_create(uint32_t sampleCapacity, uint32_t packetCapacity, uint32_t firstBuffer) {
     if (sampleCapacity == 0 || packetCapacity == 0) {
         return NULL;
     }
@@ -49,6 +50,7 @@ BilbyRing *bilby_ring_create(uint32_t sampleCapacity, uint32_t packetCapacity) {
     bilby_ring_touch(ring->packets, packetCapacity * sizeof(BilbyRingPacket));
     ring->sampleCapacity = sampleCapacity;
     ring->packetCapacity = packetCapacity;
+    ring->firstBuffer = firstBuffer;
     atomic_init(&ring->packetsWritten, 0);
     atomic_init(&ring->packetsRead, 0);
     atomic_init(&ring->samplesRead, 0);
@@ -62,10 +64,11 @@ void bilby_ring_destroy(BilbyRing *ring) {
     free(ring);
 }
 
-static uint32_t bilby_ring_frames(const AudioBufferList *buffers, uint32_t *channels) CA_REALTIME_API {
+static uint32_t bilby_ring_frames(
+    const AudioBufferList *buffers, uint32_t first, uint32_t *channels) CA_REALTIME_API {
     uint32_t frames = UINT32_MAX;
     uint32_t total = 0;
-    for (uint32_t index = 0; index < buffers->mNumberBuffers; index++) {
+    for (uint32_t index = first; index < buffers->mNumberBuffers; index++) {
         const AudioBuffer *buffer = &buffers->mBuffers[index];
         if (buffer->mNumberChannels == 0 || buffer->mData == NULL) {
             return 0;
@@ -80,23 +83,23 @@ static uint32_t bilby_ring_frames(const AudioBufferList *buffers, uint32_t *chan
     return total == 0 ? 0 : frames;
 }
 
-static void bilby_ring_interleave(
-    float *destination, const AudioBufferList *buffers, uint32_t frames, uint32_t channels) CA_REALTIME_API {
-    if (buffers->mNumberBuffers == 1) {
-        memcpy(destination, buffers->mBuffers[0].mData, (size_t)frames * channels * sizeof(float));
+static void bilby_ring_interleave(float *destination, const AudioBufferList *buffers, uint32_t first, uint32_t frames,
+    uint32_t channels) CA_REALTIME_API {
+    if (buffers->mNumberBuffers == first + 1) {
+        memcpy(destination, buffers->mBuffers[first].mData, (size_t)frames * channels * sizeof(float));
         return;
     }
-    uint32_t first = 0;
-    for (uint32_t index = 0; index < buffers->mNumberBuffers; index++) {
+    uint32_t offset = 0;
+    for (uint32_t index = first; index < buffers->mNumberBuffers; index++) {
         const AudioBuffer *buffer = &buffers->mBuffers[index];
         const float *source = buffer->mData;
         uint32_t width = buffer->mNumberChannels;
         for (uint32_t frame = 0; frame < frames; frame++) {
             for (uint32_t channel = 0; channel < width; channel++) {
-                destination[(size_t)frame * channels + first + channel] = source[(size_t)frame * width + channel];
+                destination[(size_t)frame * channels + offset + channel] = source[(size_t)frame * width + channel];
             }
         }
-        first += width;
+        offset += width;
     }
 }
 
@@ -104,7 +107,7 @@ bool bilby_ring_write(BilbyRing *ring, uint64_t hostTime, const AudioBufferList 
     uint64_t readContinuous = mach_continuous_time();
     uint64_t readAbsolute = mach_absolute_time();
     uint32_t channels = 0;
-    uint32_t frames = bilby_ring_frames(buffers, &channels);
+    uint32_t frames = bilby_ring_frames(buffers, ring->firstBuffer, &channels);
     if (frames == 0) {
         return true;
     }
@@ -121,7 +124,7 @@ bool bilby_ring_write(BilbyRing *ring, uint64_t hostTime, const AudioBufferList 
         atomic_fetch_add_explicit(&ring->droppedFrames, frames, memory_order_relaxed);
         return false;
     }
-    bilby_ring_interleave(ring->samples + start % ring->sampleCapacity, buffers, frames, channels);
+    bilby_ring_interleave(ring->samples + start % ring->sampleCapacity, buffers, ring->firstBuffer, frames, channels);
     ring->packets[packet % ring->packetCapacity] = (BilbyRingPacket){
         .hostTime = hostTime,
         .readAbsolute = readAbsolute,

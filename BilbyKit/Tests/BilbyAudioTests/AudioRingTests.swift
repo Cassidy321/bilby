@@ -26,6 +26,15 @@ struct AudioRingTests {
         #expect(ring.received().first?.samples == [1, -1, 2, -2, 3, -3])
     }
 
+    @Test func theBuffersBeforeTheFirstOneAreLeftOut() throws {
+        let ring = try AudioRing(sampleCapacity: 1_024, packetCapacity: 8, firstBuffer: 1)
+        TestInput(planar: [[9, 9], [1, 2], [-1, -2]]).deliver(to: ring, hostTime: 3)
+        TestInput(planar: [[9, 9]]).deliver(to: ring, hostTime: 4)
+
+        #expect(ring.received().map(\.samples) == [[1, -1, 2, -2]])
+        #expect(ring.droppedFrames == 0)
+    }
+
     @Test func monoStaysMono() throws {
         let ring = try AudioRing(sampleCapacity: 1_024, packetCapacity: 8)
         TestInput(planar: [[0.5, 0.25]]).deliver(to: ring, hostTime: 1)
