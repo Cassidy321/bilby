@@ -80,8 +80,10 @@ extension MicrophoneBuffer {
             }
             return sum / Float(channels)
         }
+        let length = AVAudioTime.hostTime(forSeconds: Double(frames) / buffer.format.sampleRate)
+        let capturedFrom = reading.absolute > length ? reading.absolute - length : 0
         self.init(
-            hostTime: time.isHostTimeValid ? time.hostTime : reading.absolute, capturedAt: reading,
+            hostTime: time.isHostTimeValid ? time.hostTime : capturedFrom, capturedAt: reading,
             sampleRate: buffer.format.sampleRate, samples: samples)
     }
 }

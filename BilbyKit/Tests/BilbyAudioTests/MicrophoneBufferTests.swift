@@ -56,12 +56,15 @@ struct MicrophoneBufferTests {
         #expect(buffer.samples == [0.25, 0.75])
     }
 
-    @Test func withoutAHostTimeTheBufferIsPlacedWhenItWasRead() throws {
+    @Test func withoutAHostTimeTheBufferIsPlacedAtTheStartOfItsCapture() throws {
+        let readAt = HostTimeReading(absolute: 10_000_000_000, continuous: 10_000_000_000)
+        let samples = [Float](repeating: 0.1, count: 1_600)
         let buffer = try #require(
             MicrophoneBuffer(
-                try pcm([[0.1]], interleaved: false), at: AVAudioTime(sampleTime: 0, atRate: 16_000), readAt: reading))
+                try pcm([samples], interleaved: false), at: AVAudioTime(sampleTime: 0, atRate: 16_000), readAt: readAt))
 
-        #expect(buffer.hostTime == 900)
+        let captured = AVAudioTime.seconds(forHostTime: readAt.absolute - buffer.hostTime)
+        #expect(abs(captured - 0.1) < 0.000_001)
     }
 
     @Test func anEmptyBufferIsNothing() throws {
