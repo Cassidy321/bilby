@@ -32,7 +32,7 @@ struct EngineDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                EngineHeader(engines: engines, engine: engine, navigation: navigation)
+                EngineHeader(engines: engines, engine: engine)
                 Hairline()
                     .padding(.vertical, Spacing.space4)
                 form
@@ -196,7 +196,6 @@ struct EngineDetail: View {
 private struct EngineHeader: View {
     let engines: EnginesModel
     let engine: Engine
-    let navigation: AppNavigation
     @FocusState private var testIsFocused: Bool
 
     var body: some View {
@@ -249,20 +248,8 @@ private struct EngineHeader: View {
                 .buttonStyle(.bilby)
                 .disabled(engines.settings.isReadOnly)
             }
-            if engines.status(of: engine).isKeyRefused {
-                Button {
-                    navigation.open(.changeKey(engine.id))
-                } label: {
-                    Text("Change Key…", bundle: .module)
-                }
-                .buttonStyle(.bilby)
-                .disabled(engines.settings.isReadOnly)
-            }
             TestButton(engines: engines, engine: engine)
                 .focused($testIsFocused)
-        }
-        .onChange(of: engines.status(of: engine).isKeyRefused) { wasRefused, isRefused in
-            if wasRefused, !isRefused { testIsFocused = true }
         }
     }
 

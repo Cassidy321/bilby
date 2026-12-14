@@ -65,15 +65,6 @@ struct RepairTests {
         #expect(ServerAnswer.shown(long, hiding: nil)?.count == ServerAnswer.longest)
     }
 
-    @Test func onlyARefusedKeyShowsChangeKeyInTheSettings() {
-        let refused = EngineStatus.failure(
-            EngineTestResult(host: "h", outcome: .failed(.unauthorized, status: 401)))
-        let down = EngineStatus.failure(EngineTestResult(host: "h", outcome: .failed(.server, status: 503)))
-        #expect(refused.isKeyRefused)
-        #expect(!down.isKeyRefused)
-        #expect(!EngineStatus.untested.isKeyRefused)
-    }
-
     @Test func repairsOpenOnlyOverAFreeWindow() {
         let navigation = AppNavigation()
         let engine = UUID()

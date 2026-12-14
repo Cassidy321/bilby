@@ -36,11 +36,6 @@ enum EngineStatus: Equatable {
 
     var isTesting: Bool { badge == .testing }
 
-    var isKeyRefused: Bool {
-        guard case .failure(let result) = self, case .failed(.unauthorized, _) = result.outcome else { return false }
-        return true
-    }
-
     var date: Date? {
         switch self {
         case .ok(let result), .warning(let result), .failure(let result): result.date
