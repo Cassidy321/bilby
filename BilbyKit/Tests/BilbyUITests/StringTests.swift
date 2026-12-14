@@ -22,6 +22,14 @@ struct StringTests {
         ("silent", "silence"),
         ("source missing", "source absente"),
         ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l’appel\u{00A0}: %2$@"),
+        ("Recently Deleted", "Suppressions récentes"),
+        ("Deleted %lld days ago", "Supprimée il y a %lld jours"),
+        ("%lld days left", "encore %lld jours"),
+        ("Recover", "Récupérer"),
+        ("Recover All", "Tout récupérer"),
+        ("Delete All", "Tout supprimer"),
+        ("Delete Forever", "Supprimer définitivement"),
+        ("Delete “%@” forever?", "Supprimer définitivement «\u{00A0}%@\u{00A0}»\u{00A0}?"),
     ])
     func frenchTranslation(key: String, expected: String) throws {
         let path = try #require(Bundle.module.path(forResource: "fr", ofType: "lproj"))

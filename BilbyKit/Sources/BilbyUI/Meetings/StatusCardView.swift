@@ -30,16 +30,7 @@ struct StatusCardView: View {
                 }
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 15)
-        .padding(.bottom, Spacing.space4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.bgSunken), in: .rect(cornerRadius: Radius.panel))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.panel)
-                .strokeBorder(Color(.separator))
-                .allowsHitTesting(false)
-        }
+        .statusCardChrome()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Transcription", bundle: .module))
         .onChange(of: card.action) {
@@ -94,5 +85,20 @@ struct StatusCardView: View {
         .focused($buttonIsFocused)
         .disabled(action == .addEngine && !canAddEngine)
         .padding(.top, Spacing.space1)
+    }
+}
+
+extension View {
+    func statusCardChrome() -> some View {
+        padding(.horizontal, 18)
+            .padding(.top, 15)
+            .padding(.bottom, Spacing.space4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.bgSunken), in: .rect(cornerRadius: Radius.panel))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.panel)
+                    .strokeBorder(Color(.separator))
+                    .allowsHitTesting(false)
+            }
     }
 }

@@ -17,20 +17,6 @@ public enum MeetingStoreError: Error, Equatable {
     case newerFormat(UUID)
 }
 
-public struct MeetingTrash: Sendable {
-    let move: @Sendable (URL) throws -> URL?
-
-    public init(move: @escaping @Sendable (URL) throws -> URL?) {
-        self.move = move
-    }
-
-    public static let system = MeetingTrash { folder in
-        var trashed: NSURL?
-        try FileManager.default.trashItem(at: folder, resultingItemURL: &trashed)
-        return trashed as URL?
-    }
-}
-
 public actor MeetingStore {
     public static let meetingFile = "meeting.json"
     public static let audioFile = "audio.m4a"
@@ -41,17 +27,22 @@ public actor MeetingStore {
         path: "Bilby/Meetings", directoryHint: .isDirectory)
 
     public let root: URL
-    private let trash: MeetingTrash
+    public nonisolated let deletedRoot: URL
     private let fileManager = FileManager.default
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Bilby", category: "storage")
 
-    public init(root: URL = MeetingStore.defaultRoot, trash: MeetingTrash = .system) {
+    public init(root: URL = MeetingStore.defaultRoot, deletedRoot: URL? = nil) {
         self.root = root
-        self.trash = trash
+        self.deletedRoot =
+            deletedRoot ?? root.deletingLastPathComponent().appending(path: "Deleted", directoryHint: .isDirectory)
     }
 
     public nonisolated func folder(for id: UUID) -> URL {
         root.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+
+    public nonisolated func deletedFolder(for id: UUID) -> URL {
+        deletedRoot.appending(path: id.uuidString, directoryHint: .isDirectory)
     }
 
     public nonisolated func url(of file: String, for id: UUID) -> URL {
@@ -81,10 +72,21 @@ public actor MeetingStore {
     }
 
     public func meetings() throws -> [Meeting] {
-        guard fileManager.fileExists(atPath: root.path) else { return [] }
-        let folders = try fileManager.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
-        return folders.compactMap(read).sorted(by: Meeting.newestFirst)
+        try folders(in: root).compactMap(read).map { meeting in
+            var kept = meeting
+            kept.deletedAt = nil
+            return kept
+        }
+        .sorted(by: Meeting.newestFirst)
+    }
+
+    public func recentlyDeleted() throws -> [Meeting] {
+        try folders(in: deletedRoot).compactMap { folder in
+            guard var meeting = read(folder) else { return nil }
+            if meeting.deletedAt == nil { meeting.deletedAt = modificationDate(of: folder) }
+            return meeting
+        }
+        .sorted(by: Meeting.lastDeletedFirst)
     }
 
     public func saveTranscript(_ transcript: Transcript, responses: [EngineResponse], for id: UUID) throws {
@@ -123,8 +125,7 @@ public actor MeetingStore {
     @discardableResult
     public func resetInterruptedTranscriptions() throws -> [UUID] {
         var reset: [UUID] = []
-        let interrupted: Set<TranscriptionStatus.State> = [.queued, .running]
-        for meeting in try meetings() where interrupted.contains(meeting.transcription.state) && !meeting.isReadOnly {
+        for meeting in try meetings() where meeting.transcription.isInterrupted && !meeting.isReadOnly {
             try update(meeting.id) {
                 $0.transcription = $0.transcription.replaced(by: TranscriptionStatus(state: .none))
             }
@@ -135,7 +136,7 @@ public actor MeetingStore {
 
     public func transcript(for id: UUID) throws -> Transcript? {
         do {
-            let data = try Data(contentsOf: url(of: Self.transcriptFile, for: id))
+            let data = try Data(contentsOf: currentFolder(for: id).appending(path: Self.transcriptFile))
             guard Self.formatVersion(of: data) <= Transcript.currentFormatVersion else {
                 throw MeetingStoreError.newerFormat(id)
             }
@@ -146,28 +147,52 @@ public actor MeetingStore {
     }
 
     public func fileToShow(for id: UUID) -> URL {
-        [Self.transcriptFile, Self.audioFile].map { url(of: $0, for: id) }
-            .first { fileManager.fileExists(atPath: $0.path) } ?? folder(for: id)
+        let folder = currentFolder(for: id)
+        return [Self.transcriptFile, Self.audioFile].map { folder.appending(path: $0) }
+            .first { fileManager.fileExists(atPath: $0.path) } ?? folder
     }
 
     public func remove(_ id: UUID) throws {
         try fileManager.removeItem(at: folder(for: id))
     }
 
-    public func moveToTrash(_ id: UUID) throws -> URL? {
+    public func moveToTrash(_ id: UUID, at date: Date) throws {
         let folder = folder(for: id)
-        guard fileManager.fileExists(atPath: folder.path) else { throw MeetingStoreError.notFound(id) }
-        return try trash.move(folder)
+        let meeting = try load(id)
+        if meeting.isReadOnly {
+            try fileManager.setAttributes([.modificationDate: date], ofItemAtPath: folder.path)
+        } else {
+            try update(id) { meeting in
+                meeting.deletedAt = date
+                if meeting.transcription.isInterrupted {
+                    meeting.transcription = meeting.transcription.replaced(by: TranscriptionStatus(state: .none))
+                }
+            }
+        }
+        do {
+            try fileManager.createDirectory(at: deletedRoot, withIntermediateDirectories: true)
+            try fileManager.moveItem(at: folder, to: deletedFolder(for: id))
+        } catch {
+            if !meeting.isReadOnly { try? update(id) { $0.deletedAt = nil } }
+            throw error
+        }
     }
 
-    public func putBack(_ id: UUID, from trashed: URL?) throws -> Meeting {
-        let folder = folder(for: id)
-        if !fileManager.fileExists(atPath: folder.path) {
-            guard let trashed else { throw MeetingStoreError.notFound(id) }
+    public func putBack(_ id: UUID) throws -> Meeting {
+        let deleted = deletedFolder(for: id)
+        if fileManager.fileExists(atPath: deleted.path) {
             try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
-            try fileManager.moveItem(at: trashed, to: folder)
+            try fileManager.moveItem(at: deleted, to: folder(for: id))
         }
-        return try load(id)
+        let meeting = try load(id)
+        guard !meeting.isReadOnly, meeting.isDeleted else { return meeting }
+        return try update(id) { $0.deletedAt = nil }
+    }
+
+    public func erase(_ id: UUID) throws {
+        let deleted = deletedFolder(for: id)
+        guard fileManager.fileExists(atPath: deleted.path) else { return }
+        try fileManager.removeItem(at: deleted)
     }
 
     @discardableResult
@@ -199,6 +224,21 @@ public actor MeetingStore {
         } catch CocoaError.fileReadNoSuchFile {
             throw MeetingStoreError.notFound(id)
         }
+    }
+
+    private func folders(in parent: URL) throws -> [URL] {
+        guard fileManager.fileExists(atPath: parent.path) else { return [] }
+        return try fileManager.contentsOfDirectory(
+            at: parent, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+    }
+
+    private func currentFolder(for id: UUID) -> URL {
+        let folder = folder(for: id)
+        return fileManager.fileExists(atPath: folder.path) ? folder : deletedFolder(for: id)
+    }
+
+    private func modificationDate(of folder: URL) -> Date {
+        (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .now
     }
 
     private func read(_ folder: URL) -> Meeting? {

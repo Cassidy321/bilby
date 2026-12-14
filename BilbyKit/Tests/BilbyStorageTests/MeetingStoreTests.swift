@@ -229,68 +229,161 @@ struct MeetingStoreTests {
         #expect(meeting.transcription.result == nil)
     }
 
-    private var trash: URL { root.deletingLastPathComponent().appending(path: "\(root.lastPathComponent)-trash") }
-
-    private func storeWithTrash() -> MeetingStore {
-        MeetingStore(root: root, trash: .folder(trash))
+    private func deleted() throws -> [String] {
+        guard FileManager.default.fileExists(atPath: store.deletedRoot.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(atPath: store.deletedRoot.path)
     }
 
-    @Test func aTrashedMeetingLeavesWithAllItsFilesAndComesBack() async throws {
-        let store = storeWithTrash()
+    @Test func recentlyDeletedMeetingsLiveNextToTheMeetings() {
+        #expect(store.deletedRoot.path == root.deletingLastPathComponent().appending(path: "Deleted").path)
+        #expect(MeetingStore().deletedRoot.path.hasSuffix("Bilby/Deleted"))
+    }
+
+    @Test func aDeletedMeetingLeavesWithAllItsFilesAndComesBack() async throws {
         let stored = meeting("Weekly", at: 100)
         try await store.create(stored)
         try Data("audio".utf8).write(to: store.audioURL(for: stored.id))
+        let date = Date(timeIntervalSince1970: 5_000)
 
-        let trashed = try #require(try await store.moveToTrash(stored.id))
+        try await store.moveToTrash(stored.id, at: date)
 
         #expect(try await store.meetings().isEmpty)
+        #expect(try await store.recentlyDeleted().map(\.deletedAt) == [date])
         #expect(
-            Set(try FileManager.default.contentsOfDirectory(atPath: trashed.path)) == [
+            Set(try FileManager.default.contentsOfDirectory(atPath: store.deletedFolder(for: stored.id).path)) == [
                 MeetingStore.meetingFile, MeetingStore.audioFile,
             ])
-        #expect(try await store.putBack(stored.id, from: trashed) == stored)
+        #expect(try await store.putBack(stored.id) == stored)
         #expect(try await store.meetings() == [stored])
+        #expect(try await store.recentlyDeleted().isEmpty)
         #expect(try Data(contentsOf: store.audioURL(for: stored.id)) == Data("audio".utf8))
-        #expect(!FileManager.default.fileExists(atPath: trashed.path))
+        #expect(try deleted().isEmpty)
     }
 
-    @Test func aMeetingAlreadyPutBackFromTheFinderIsKept() async throws {
-        let store = storeWithTrash()
+    @Test func theDeletionDateIsWrittenInTheMeetingFileAndRemovedWhenPutBack() async throws {
         let stored = meeting("Weekly", at: 100)
         try await store.create(stored)
-        let trashed = try #require(try await store.moveToTrash(stored.id))
-        try FileManager.default.moveItem(at: trashed, to: store.folder(for: stored.id))
 
-        #expect(try await store.putBack(stored.id, from: trashed) == stored)
-        #expect(try await store.putBack(stored.id, from: nil) == stored)
+        try await store.moveToTrash(stored.id, at: Date(timeIntervalSince1970: 1_796_981_400))
+        let file = store.deletedFolder(for: stored.id).appending(path: MeetingStore.meetingFile)
+        #expect(String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("\"deletedAt\" : \"2026-12-11T"))
+
+        _ = try await store.putBack(stored.id)
+        let back = try Data(contentsOf: store.url(of: MeetingStore.meetingFile, for: stored.id))
+        #expect(!String(decoding: back, as: UTF8.self).contains("deletedAt"))
     }
 
-    @Test func aMeetingNoLongerInTheTrashCannotComeBack() async throws {
-        let store = storeWithTrash()
+    @Test func aMeetingAlreadyPutBackIsKept() async throws {
         let stored = meeting("Weekly", at: 100)
         try await store.create(stored)
-        let trashed = try #require(try await store.moveToTrash(stored.id))
-        try FileManager.default.removeItem(at: trashed)
+        try await store.moveToTrash(stored.id, at: .now)
 
-        await #expect(throws: CocoaError.self) { try await store.putBack(stored.id, from: trashed) }
-        await #expect(throws: MeetingStoreError.notFound(stored.id)) { try await store.putBack(stored.id, from: nil) }
+        #expect(try await store.putBack(stored.id) == stored)
+        #expect(try await store.putBack(stored.id) == stored)
+    }
+
+    @Test func aMeetingNoLongerInRecentlyDeletedCannotComeBack() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try await store.moveToTrash(stored.id, at: .now)
+        try FileManager.default.removeItem(at: store.deletedFolder(for: stored.id))
+
+        await #expect(throws: MeetingStoreError.notFound(stored.id)) { try await store.putBack(stored.id) }
         #expect(try await store.meetings().isEmpty)
     }
 
-    @Test func aMissingMeetingIsNotTrashed() async throws {
+    @Test func aMissingMeetingIsNotDeleted() async throws {
         let id = UUID()
-        await #expect(throws: MeetingStoreError.notFound(id)) { try await storeWithTrash().moveToTrash(id) }
+        await #expect(throws: MeetingStoreError.notFound(id)) { try await store.moveToTrash(id, at: .now) }
     }
 
-    @Test func theSystemTrashGivesBackWhereTheFolderWent() throws {
-        let folder = Scratch.folder.appending(path: "bilby-trash-test-\(UUID().uuidString)")
+    @Test func aMeetingThatCannotLeaveKeepsNoDeletionDate() async throws {
+        let blocked = MeetingStore(root: root, deletedRoot: Scratch.folder.appending(path: "blocked"))
+        try Data().write(to: blocked.deletedRoot)
+        let stored = meeting("Weekly", at: 100)
+        try await blocked.create(stored)
+
+        await #expect(throws: (any Error).self) { try await blocked.moveToTrash(stored.id, at: .now) }
+
+        #expect(try await blocked.meetings() == [stored])
+        let file = try Data(contentsOf: blocked.url(of: MeetingStore.meetingFile, for: stored.id))
+        #expect(!String(decoding: file, as: UTF8.self).contains("deletedAt"))
+    }
+
+    @Test func aMeetingFromANewerBilbyIsDeletedAndPutBackUntouched() async throws {
+        let id = UUID()
+        let folder = store.folder(for: id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data("{}".utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
+        let json =
+            #"{"formatVersion":2,"id":"\#(id.uuidString)","title":"From the future","createdAt":"2026-12-11T09:30:00Z","origin":{"kind":"imported"},"duration":0,"transcription":{"state":"none"}}"#
+        try Data(json.utf8).write(to: folder.appending(path: MeetingStore.meetingFile))
+        let date = Date(timeIntervalSince1970: 1_796_981_400)
 
-        let trashed = try #require(try MeetingTrash.system.move(folder))
-        defer { try? FileManager.default.removeItem(at: trashed) }
+        try await store.moveToTrash(id, at: date)
 
-        #expect(!FileManager.default.fileExists(atPath: folder.path))
-        #expect(FileManager.default.fileExists(atPath: trashed.appending(path: MeetingStore.meetingFile).path))
+        #expect(try await store.recentlyDeleted().first?.deletedAt == date)
+        let file = store.deletedFolder(for: id).appending(path: MeetingStore.meetingFile)
+        #expect(String(decoding: try Data(contentsOf: file), as: UTF8.self) == json)
+        #expect(try await store.putBack(id).title == "From the future")
+        #expect(
+            String(decoding: try Data(contentsOf: folder.appending(path: MeetingStore.meetingFile)), as: UTF8.self)
+                == json)
+    }
+
+    @Test func recentlyDeletedListsTheLastDeletedFirst() async throws {
+        let older = meeting("Older", at: 100)
+        let newer = meeting("Newer", at: 200)
+        for meeting in [older, newer] { try await store.create(meeting) }
+
+        try await store.moveToTrash(newer.id, at: Date(timeIntervalSince1970: 1_000))
+        try await store.moveToTrash(older.id, at: Date(timeIntervalSince1970: 2_000))
+
+        #expect(try await store.recentlyDeleted().map(\.title) == ["Older", "Newer"])
+    }
+
+    @Test func erasingRemovesOnlyThatMeetingForGood() async throws {
+        let first = meeting("First", at: 100)
+        let second = meeting("Second", at: 200)
+        for meeting in [first, second] {
+            try await store.create(meeting)
+            try await store.moveToTrash(meeting.id, at: .now)
+        }
+
+        try await store.erase(first.id)
+        try await store.erase(first.id)
+
+        #expect(try await store.recentlyDeleted().map(\.id) == [second.id])
+        await #expect(throws: MeetingStoreError.notFound(first.id)) { try await store.putBack(first.id) }
+    }
+
+    @Test func aDeletedMeetingKeepsItsTranscriptReadable() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try await store.saveTranscript(try transcript(model: "m"), responses: [], for: stored.id)
+
+        try await store.moveToTrash(stored.id, at: .now)
+
+        #expect(try await store.transcript(for: stored.id) == (try transcript(model: "m")))
+        #expect(
+            await store.fileToShow(for: stored.id).deletingLastPathComponent() == store.deletedFolder(for: stored.id))
+    }
+
+    @Test func aDeletedMeetingNeverStaysInATranscriptionThatWasRunning() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try await store.update(stored.id) { $0.transcription = TranscriptionStatus(state: .running) }
+
+        try await store.moveToTrash(stored.id, at: .now)
+
+        #expect(try await store.recentlyDeleted().first?.transcription.state == TranscriptionStatus.State.none)
+        #expect(try await store.putBack(stored.id).transcription.state == TranscriptionStatus.State.none)
+    }
+
+    @Test func aDeletionDateLeftInMeetingsIsIgnored() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try await store.update(stored.id) { $0.deletedAt = Date(timeIntervalSince1970: 300) }
+
+        #expect(try await store.meetings() == [stored])
     }
 }

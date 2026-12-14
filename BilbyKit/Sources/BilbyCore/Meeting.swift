@@ -10,6 +10,7 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
     public var origin: Origin
     public var duration: TimeInterval
     public var transcription: TranscriptionStatus
+    public var deletedAt: Date?
 
     public init(
         id: UUID = UUID(),
@@ -17,7 +18,8 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         createdAt: Date,
         origin: Origin,
         duration: TimeInterval = 0,
-        transcription: TranscriptionStatus = TranscriptionStatus(state: .none)
+        transcription: TranscriptionStatus = TranscriptionStatus(state: .none),
+        deletedAt: Date? = nil
     ) {
         self.formatVersion = Self.currentFormatVersion
         self.id = id
@@ -26,10 +28,15 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         self.origin = origin
         self.duration = duration
         self.transcription = transcription
+        self.deletedAt = deletedAt.map(BilbyJSON.wholeSeconds)
     }
 
     public var isReadOnly: Bool {
         formatVersion > Self.currentFormatVersion
+    }
+
+    public var isDeleted: Bool {
+        deletedAt != nil
     }
 
     public static func newestFirst(_ lhs: Meeting, _ rhs: Meeting) -> Bool {
@@ -41,6 +48,12 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
+    public static func lastDeletedFirst(_ lhs: Meeting, _ rhs: Meeting) -> Bool {
+        let left = lhs.deletedAt ?? .distantPast
+        let right = rhs.deletedAt ?? .distantPast
+        return left != right ? left > right : newestFirst(lhs, rhs)
+    }
+
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.currentFormatVersion, forKey: .formatVersion)
@@ -50,6 +63,7 @@ public struct Meeting: Codable, Hashable, Identifiable, Sendable {
         try container.encode(origin, forKey: .origin)
         try container.encode(duration, forKey: .duration)
         try container.encode(transcription, forKey: .transcription)
+        try container.encodeIfPresent(deletedAt, forKey: .deletedAt)
     }
 }
 
@@ -101,6 +115,10 @@ public struct TranscriptionStatus: Codable, Hashable, Sendable {
         self.httpStatus = httpStatus
         self.engineID = engineID
         self.result = result
+    }
+
+    public var isInterrupted: Bool {
+        state == .queued || state == .running
     }
 
     public func replaced(by next: TranscriptionStatus) -> TranscriptionStatus {

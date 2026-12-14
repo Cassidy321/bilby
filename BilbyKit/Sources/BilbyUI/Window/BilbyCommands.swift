@@ -70,7 +70,7 @@ private struct MeetingCommands: View {
     let navigation: AppNavigation
 
     private var action: StatusCard.Action? {
-        guard navigation.isMainWindowFree, let meeting = meetings.selected else { return nil }
+        guard let meeting else { return nil }
         if let job = meetings.jobs[meeting.id] { return job.isImporting ? .cancelImport : .cancel }
         return meetings.card(for: meeting, now: .now)?.action
     }
@@ -122,21 +122,39 @@ private struct MeetingCommands: View {
         }
         .disabled(meetings.renamingID != nil || meeting.map(meetings.canRename) != true)
         Button {
-            guard let meeting, !NSApp.currentEvent.isKeyRepeat else { return }
-            meetings.moveToTrash(meeting.id)
+            if let deleted { meetings.putBack(deleted.id) }
         } label: {
-            Text("Move to Trash", bundle: .module)
+            Text("Recover", bundle: .module)
+        }
+        .disabled(deleted == nil)
+        Button {
+            guard !NSApp.currentEvent.isKeyRepeat else { return }
+            if let deleted {
+                navigation.confirmErasing([deleted.id])
+            } else if let meeting {
+                meetings.moveToTrash(meeting.id)
+            }
+        } label: {
+            deleted == nil ? Text("Delete", bundle: .module) : Text("Delete Forever", bundle: .module)
         }
         .keyboardShortcut(.delete, modifiers: .command)
-        .disabled(meetings.renamingID != nil || meeting == nil)
+        .disabled(meetings.renamingID != nil || (meeting == nil && deleted == nil))
+    }
+
+    private var shown: Meeting? {
+        navigation.isMainWindowFree ? meetings.shownMeeting : nil
     }
 
     private var meeting: Meeting? {
-        navigation.isMainWindowFree ? meetings.selected : nil
+        shown?.isDeleted == false ? shown : nil
+    }
+
+    private var deleted: Meeting? {
+        shown?.isDeleted == true ? shown : nil
     }
 
     private func run(_ action: StatusCard.Action?) {
-        guard let action, let id = meetings.selectedID, !NSApp.currentEvent.isKeyRepeat else { return }
+        guard let action, let id = meeting?.id, !NSApp.currentEvent.isKeyRepeat else { return }
         meetings.perform(action, on: id, navigation: navigation)
     }
 }

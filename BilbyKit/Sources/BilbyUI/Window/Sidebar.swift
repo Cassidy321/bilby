@@ -1,32 +1,32 @@
 import SwiftUI
 
 struct Sidebar: View {
-    @Binding var selection: SidebarSection
-    let engines: EnginesModel
+    let meetings: MeetingsModel
     let navigation: AppNavigation
 
     var body: some View {
         VStack(spacing: 0) {
             SelectionList(
-                label: localized("Sections"), ids: SidebarSection.allCases,
+                label: localized("Sections"), ids: meetings.sections,
                 selection: Binding {
-                    selection
+                    meetings.section
                 } set: { section in
-                    section.map { selection = $0 }
+                    section.map(meetings.show)
                 },
                 spoken: \.title
             ) {
                 VStack(spacing: 2) {
-                    ForEach(SidebarSection.allCases) { section in
+                    ForEach(meetings.sections) { section in
                         SectionRow(
-                            title: section.title, symbol: section.symbol, isSelected: selection == section
-                        ) { selection = section }
+                            title: section.title, symbol: section.symbol,
+                            isSelected: meetings.section == section
+                        ) { meetings.show(section) }
                     }
                 }
             }
             .padding(.top, 2)
             Spacer(minLength: Spacing.space2)
-            EngineButton(engines: engines, navigation: navigation)
+            EngineButton(engines: meetings.engines, navigation: navigation)
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 10)

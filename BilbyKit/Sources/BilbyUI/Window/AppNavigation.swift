@@ -10,6 +10,7 @@ enum SettingsDialog: Hashable, Identifiable {
     case addEngine
     case changeKey(UUID)
     case removeEngine(UUID)
+    case eraseMeetings([UUID])
 
     var id: Self { self }
 }
@@ -55,6 +56,11 @@ public final class AppNavigation {
     func chooseFiles() {
         guard isMainWindowFree else { return }
         isChoosingFiles = true
+    }
+
+    func confirmErasing(_ meetings: [UUID]) {
+        guard isMainWindowFree, !meetings.isEmpty else { return }
+        dialog = .eraseMeetings(meetings)
     }
 
     func open(_ dialog: SettingsDialog) {

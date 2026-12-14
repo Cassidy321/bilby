@@ -45,6 +45,11 @@ final class MenuListView: NSView {
 
     var highlighted: Int? { state.index }
 
+    static func idealWidth(of entries: [MenuEntry]) -> CGFloat {
+        let measure = NSHostingView(rootView: MenuRows(entries: entries, highlight: MenuHighlight()).fixedSize())
+        return measure.fittingSize.width.rounded(.up)
+    }
+
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -214,6 +219,7 @@ private struct MenuRow: View {
                 Text(shortcut)
                     .textStyle(.small)
                     .foregroundStyle(isActive ? Color(.text2) : Color(.text3))
+                    .padding(.leading, Spacing.space3)
             }
         }
         .padding(.horizontal, Spacing.space2)

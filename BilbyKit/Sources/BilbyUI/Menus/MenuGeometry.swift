@@ -45,12 +45,13 @@ struct MenuPlacement {
     var edge: MenuEdge
     var gap: CGFloat
     var minWidth: CGFloat = 0
+    var fitsContent = false
 
     static let field = MenuPlacement(edge: .below, gap: 4, minWidth: 180)
     static let engineButton = MenuPlacement(edge: .above, gap: 6)
-    static let actionsButton = MenuPlacement(edge: .below, gap: 4, minWidth: 220)
+    static let actionsButton = MenuPlacement(edge: .below, gap: 4, fitsContent: true)
 
-    func frame(anchor: CGRect, contentHeight: CGFloat, screen: CGRect) -> CGRect {
+    func frame(anchor: CGRect, contentHeight: CGFloat, contentWidth: CGFloat = 0, screen: CGRect) -> CGRect {
         let roomAbove = screen.maxY - anchor.maxY - gap
         let roomBelow = anchor.minY - gap - screen.minY
         let preferred = edge == .above ? roomAbove : roomBelow
@@ -58,7 +59,7 @@ struct MenuPlacement {
         let flips = contentHeight > preferred && other > preferred
         let opensAbove = (edge == .above) != flips
         let height = min(contentHeight, max(0, flips ? other : preferred))
-        let width = min(max(anchor.width, minWidth), screen.width)
+        let width = min(max(anchor.width, minWidth, contentWidth), screen.width)
         return CGRect(
             x: min(max(anchor.minX, screen.minX), screen.maxX - width),
             y: opensAbove ? anchor.maxY + gap : anchor.minY - gap - height,
