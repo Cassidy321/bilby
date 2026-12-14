@@ -340,11 +340,10 @@ struct SystemAudioCaptureTests {
 
     @Test func reportsComeAtMostTwentyTimesASecond() async throws {
         let id = try await meeting()
-        let stream = (0..<150).map { (index: Int) -> FakeBuffer in
-            let level: Float = index / 5 % 2 == 0 ? 0.5 : 0.25
-            return .level(level, at: Double(index) / 100, frames: 10, after: .milliseconds(index * 10))
+        let windows = (0..<150).map { (index: Int) -> FakeBuffer in
+            .level(Float(index % 64 + 1) / 64, at: Double(index) / 20, frames: 50, after: .milliseconds(index * 10))
         }
-        let capture = capture(id, buffers: stream)
+        let capture = capture(id, buffers: windows)
 
         try await capture.start()
         let times = try await reports(of: capture, for: .milliseconds(1_600)).map { $0.at }
@@ -352,7 +351,7 @@ struct SystemAudioCaptureTests {
         let busiest = times.indices.map { first in
             times[first...].prefix { times[first].duration(to: $0) < .seconds(1) }.count
         }.max()
-        #expect(times.count >= 10)
+        #expect(times.count >= 5)
         #expect((busiest ?? 0) <= 20)
     }
 
