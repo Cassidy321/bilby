@@ -28,13 +28,26 @@ public enum TranscriptionPhase: Hashable, Sendable {
 
 public enum TranscriberError: Error, Equatable {
     case alreadyRunning(UUID)
+    case audioMissing(UUID)
+}
+
+extension TranscriptionFailure {
+    public init(_ error: any Error) {
+        self =
+            switch error {
+            case let error as EngineError: error.failure
+            case TranscriberError.alreadyRunning: .alreadyRunning
+            case TranscriberError.audioMissing, AudioTranscoderError.noAudioTrack: .audioUnreadable
+            default: .local
+            }
+    }
 }
 
 extension TranscriptionStatus {
     public static func failed(_ error: any Error, engineID: UUID?) -> TranscriptionStatus {
-        let error = error as? EngineError
-        return TranscriptionStatus(
-            state: .failed, error: error?.failure ?? .local, httpStatus: error?.status, engineID: engineID)
+        TranscriptionStatus(
+            state: .failed, error: TranscriptionFailure(error), httpStatus: (error as? EngineError)?.status,
+            engineID: engineID)
     }
 }
 
@@ -145,6 +158,9 @@ public struct Transcriber: Sendable {
         phase: @escaping @Sendable (TranscriptionPhase) -> Void
     ) async throws -> (chunks: [UploadChunk], plan: UploadPlan) {
         let audio = store.audioURL(for: meeting.id)
+        guard FileManager.default.fileExists(atPath: audio.path) else {
+            throw TranscriberError.audioMissing(meeting.id)
+        }
         let duration = try await AudioTranscoder.duration(of: audio)
         let expectedSize = Int(duration * Double(AudioFormat.upload.bitRate) / 8)
         let targets = ChunkPlanner.targetCuts(duration: duration, size: expectedSize, limit: limit)

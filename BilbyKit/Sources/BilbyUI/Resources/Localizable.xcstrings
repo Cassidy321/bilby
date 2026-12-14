@@ -221,12 +221,22 @@
         }
       }
     },
-    "%@ refuses %@ MB at once. Lower its upload limit in Settings, then try again." : {
+    "%@ refuses %@ MB at once. With a %@ MB limit, Bilby cuts the audio at silences, this time and the next ones." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ refuse %2$@ Mo d’un coup. Baisse son envoi max dans les réglages, puis réessaie."
+            "value" : "%1$@ refuse %2$@ Mo d’un coup. Avec une limite de %3$@ Mo, Bilby coupe l’audio sur des silences, cette fois et les suivantes."
+          }
+        }
+      }
+    },
+    "%@ refuses even %@ MB at once. Lower its upload limit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ refuse même %2$@ Mo d’un coup. Baisse son envoi max."
           }
         }
       }
@@ -437,6 +447,16 @@
         }
       }
     },
+    "%lld transcriptions started again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transcriptions relancées"
+          }
+        }
+      }
+    },
     "%lld voices" : {
       "localizations" : {
         "fr" : {
@@ -607,6 +627,16 @@
         }
       }
     },
+    "Already in progress" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà en cours"
+          }
+        }
+      }
+    },
     "Also used by %@." : {
       "localizations" : {
         "fr" : {
@@ -633,6 +663,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "et 1 autre"
+          }
+        }
+      }
+    },
+    "Answer from %@: “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse de %1$@ : « %2$@ »"
           }
         }
       }
@@ -677,12 +717,52 @@
         }
       }
     },
+    "Audio unreadable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio illisible"
+          }
+        }
+      }
+    },
     "Automatic" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automatique"
+          }
+        }
+      }
+    },
+    "Bilby can finish it in the background, then close." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby peut la finir en arrière-plan, puis se fermer."
+          }
+        }
+      }
+    },
+    "Bilby can finish them in the background, then close." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby peut les finir en arrière-plan, puis se fermer."
+          }
+        }
+      }
+    },
+    "Bilby can’t read the audio of this meeting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne peut pas lire l’audio de cette réunion"
           }
         }
       }
@@ -937,6 +1017,16 @@
         }
       }
     },
+    "Bilby’s notifications are turned off on your Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notifications de Bilby sont coupées sur ton Mac."
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "fr" : {
@@ -967,12 +1057,12 @@
         }
       }
     },
-    "Change the %@ account’s key in Settings, then try again." : {
+    "Change Key…" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change la clé du compte %@ dans les réglages, puis réessaie."
+            "value" : "Changer la clé…"
           }
         }
       }
@@ -1267,6 +1357,16 @@
         }
       }
     },
+    "Don’t Quit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas quitter"
+          }
+        }
+      }
+    },
     "Drag an audio or video file into the window." : {
       "localizations" : {
         "fr" : {
@@ -1303,6 +1403,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aujourd’hui, %1$@ a mis %2$@ pour %3$@ d’audio."
+          }
+        }
+      }
+    },
+    "Edit Engine…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le moteur…"
           }
         }
       }
@@ -1477,6 +1587,46 @@
         }
       }
     },
+    "If you quit now, the audio is kept and you can start it again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu quittes maintenant, l’audio est gardé et tu pourras la relancer."
+          }
+        }
+      }
+    },
+    "If you quit now, the audio is kept and you can start them again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu quittes maintenant, l’audio est gardé et tu pourras les relancer."
+          }
+        }
+      }
+    },
+    "If you quit now, the import in progress will have to be done again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu quittes maintenant, l’import en cours sera à refaire."
+          }
+        }
+      }
+    },
+    "If you quit now, the imports in progress will have to be done again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu quittes maintenant, les imports en cours seront à refaire."
+          }
+        }
+      }
+    },
     "Import" : {
       "localizations" : {
         "fr" : {
@@ -1563,6 +1713,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il partira ensuite vers %@."
+          }
+        }
+      }
+    },
+    "Its file is damaged, or no longer in the meeting’s folder." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son fichier est abîmé, ou n’est plus dans le dossier de la réunion."
           }
         }
       }
@@ -1683,6 +1843,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair"
+          }
+        }
+      }
+    },
+    "Limit to %@ MB and Try Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limiter à %@ Mo et relancer"
           }
         }
       }
@@ -1997,6 +2167,26 @@
         }
       }
     },
+    "Notifications:" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications :"
+          }
+        }
+      }
+    },
+    "Notify me when a transcription ends" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me prévenir quand une transcription est finie"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "fr" : {
@@ -2013,6 +2203,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le %1$@, %2$@ a mis %3$@ pour %4$@ d’audio."
+          }
+        }
+      }
+    },
+    "Open Mac Settings…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages du Mac…"
           }
         }
       }
@@ -2103,6 +2303,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Progression"
+          }
+        }
+      }
+    },
+    "Quit during %lld transcriptions?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter pendant %lld transcriptions ?"
+          }
+        }
+      }
+    },
+    "Quit during the transcription?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter pendant la transcription ?"
+          }
+        }
+      }
+    },
+    "Quit Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter maintenant"
+          }
+        }
+      }
+    },
+    "Quit When Done" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter à la fin"
           }
         }
       }
@@ -2293,6 +2533,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demande refusée"
+          }
+        }
+      }
+    },
+    "Save a new key for the %@ account, and Bilby starts the transcription again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistre une nouvelle clé pour le compte %@, et Bilby relance la transcription."
+          }
+        }
+      }
+    },
+    "Save and Retry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer et relancer"
+          }
+        }
+      }
+    },
+    "Save and Retry %lld Meetings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer et relancer %lld réunions"
           }
         }
       }
@@ -2707,6 +2977,16 @@
         }
       }
     },
+    "This meeting is already being transcribed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette réunion est déjà en cours de transcription"
+          }
+        }
+      }
+    },
     "This meeting will go to %@ after the transcriptions in progress." : {
       "localizations" : {
         "fr" : {
@@ -2857,6 +3137,16 @@
         }
       }
     },
+    "Transcript ready · %@ of audio" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription prête · %@ d’audio"
+          }
+        }
+      }
+    },
     "Transcription" : {
       "localizations" : {
         "fr" : {
@@ -2903,6 +3193,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transcription en cours"
+          }
+        }
+      }
+    },
+    "Transcription started again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription relancée"
+          }
+        }
+      }
+    },
+    "Transcription stopped: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription arrêtée : %@"
+          }
+        }
+      }
+    },
+    "Transcription stopped: key refused by %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription arrêtée : clé refusée par %@"
           }
         }
       }
@@ -3097,12 +3417,32 @@
         }
       }
     },
+    "Wait for the transcription in progress to end." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attends la fin de la transcription en cours."
+          }
+        }
+      }
+    },
     "Waiting" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En attente"
+          }
+        }
+      }
+    },
+    "When Bilby isn’t in front, even if it fails." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand Bilby n’est pas devant, même si elle échoue."
           }
         }
       }
@@ -3143,6 +3483,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hier, %1$@ a mis %2$@ pour %3$@ d’audio."
+          }
+        }
+      }
+    },
+    "You can do something else, Bilby will let you know." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peux passer à autre chose, Bilby te préviendra."
           }
         }
       }

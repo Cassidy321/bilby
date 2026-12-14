@@ -113,7 +113,7 @@ private struct EngineList: View {
     }
 
     private func header(_ account: Account) -> some View {
-        let key = engines.keyEndings[account.id].map(MaskedKey.init)
+        let key = engines.keyEndings[account.id].map { MaskedKey(ending: $0) }
         let needsKey = engines.preset(for: account)?.needsKey ?? false
         let place = needsKey ? localized("no key") : account.host == account.name ? nil : account.host
         return HStack(alignment: .firstTextBaseline, spacing: Spacing.space2) {

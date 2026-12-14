@@ -167,7 +167,7 @@ struct AddEngineSheet: View {
 
     private func accountField(_ baseURL: URL) -> some View {
         let accounts = existingAccounts.map { account in
-            let key = engines.keyEndings[account.id].map(MaskedKey.init)
+            let key = engines.keyEndings[account.id].map { MaskedKey(ending: $0) }
             return SelectOption(
                 value: Optional(account.id),
                 title: key.map { "\(account.name) (\($0.shown))" } ?? account.name,

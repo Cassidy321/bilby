@@ -19,6 +19,7 @@ public final class MeetingsModel {
     static let transcriptionSlots = 2
     static let copiedFeedback = Duration.seconds(1.5)
     static let importSlots = max(4, ProcessInfo.processInfo.activeProcessorCount)
+    static let shownAtLaunchKey = "meetingShownAtLaunch"
 
     private(set) var isLoaded = false
     private(set) var meetings: [Meeting] = []
@@ -28,6 +29,7 @@ public final class MeetingsModel {
     private(set) var jobs: [UUID: MeetingJob] = [:]
     private(set) var refusedImports: [RefusedImport] = []
     private(set) var retryDates: [UUID: Date] = [:]
+    private(set) var serverAnswers: [UUID: String] = [:]
     private(set) var reading: Reading?
     private(set) var copiedID: UUID?
     private(set) var renamingID: UUID?
@@ -41,8 +43,11 @@ public final class MeetingsModel {
 
     let engines: EnginesModel
     let store: MeetingStore
+    let notices: TranscriptionNotices
+    @ObservationIgnored var workChanged: (() -> Void)?
     private let importer: MeetingImporter
     private let transcriber: Transcriber
+    private let defaults: UserDefaults
     let announce: Announce
     private var turns = 0
     private var loading: Task<Void, Never>?
@@ -53,19 +58,32 @@ public final class MeetingsModel {
     private var copyFeedback: Task<Void, Never>?
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "meetings")
 
-    init(engines: EnginesModel, transcriber: Transcriber, announce: @escaping Announce) {
+    init(
+        engines: EnginesModel, transcriber: Transcriber, notices: TranscriptionNotices,
+        defaults: UserDefaults = .standard, announce: @escaping Announce
+    ) {
         self.engines = engines
         self.transcriber = transcriber
+        self.notices = notices
+        self.defaults = defaults
         self.announce = announce
         store = transcriber.store
         importer = MeetingImporter(store: transcriber.store)
+        engines.causeChanged = { [weak self] cause in self?.forgetFailures(after: cause) }
     }
 
-    public convenience init(engines: EnginesModel, store: MeetingStore = MeetingStore()) {
-        self.init(engines: engines, transcriber: Transcriber(store: store)) { text, priority in
+    public convenience init(
+        engines: EnginesModel, store: MeetingStore = MeetingStore(), defaults: UserDefaults = .standard
+    ) {
+        self.init(
+            engines: engines, transcriber: Transcriber(store: store),
+            notices: TranscriptionNotices(defaults: defaults), defaults: defaults
+        ) { text, priority in
             VoiceOver.say(text, priority: priority)
         }
     }
+
+    var isBusy: Bool { !jobs.isEmpty }
 
     var selected: Meeting? { meeting(selectedID) }
 
@@ -106,7 +124,9 @@ public final class MeetingsModel {
         }
         do {
             meetings = (meetings + (try await store.meetings())).sorted(by: Meeting.newestFirst)
-            if selectedID == nil { selectedID = meetings.first?.id }
+            let shown = defaults.string(forKey: Self.shownAtLaunchKey).flatMap(UUID.init(uuidString:))
+            if shown != nil { defaults.removeObject(forKey: Self.shownAtLaunchKey) }
+            if meeting(selectedID) == nil { selectedID = meeting(shown)?.id ?? meetings.first?.id }
         } catch {
             logger.error("Meetings unreadable: \(error)")
             failure = localized("Bilby couldn’t read your meetings: \(error.localizedDescription)")
@@ -163,7 +183,7 @@ public final class MeetingsModel {
                 if job.isImporting, job.engineID == nil { job.engineID = engine.id }
             } else if let meeting = meeting(id), canTranscribe(meeting) {
                 jobs[id] = MeetingJob(id: id, turn: nextTurn(), engineID: engine.id)
-                retryDates[id] = nil
+                forgetCause(of: id)
             }
         }
         startWaitingJobs()
@@ -175,7 +195,113 @@ public final class MeetingsModel {
         case .transcribe, .retry: transcribe([id], with: engines.defaultEngine)
         case .retranscribe: retranscribe(id, navigation: navigation)
         case .addEngine: navigation.addEngine(toTranscribe: [id])
+        case .changeKey:
+            if let engine = failedEngine(of: id) { navigation.repairKey(of: engine.id) }
+        case .editEngine:
+            guard let meeting = meeting(id), let engine = failedEngine(of: id) else { return }
+            engines.selectedID = engine.id
+            let reason = [problem(of: meeting)?.title, card(for: meeting, now: .now)?.quote].compactMap { $0 }
+            navigation.edit(engine.id, reason: reason.joined(separator: "\n"))
+        case .limitAndRetry(let limit): limitUploads(of: id, to: limit)
+        case .showInFinder: showInFinder(id)
         }
+    }
+
+    func failedEngine(of id: UUID) -> Engine? {
+        meeting(id).flatMap { engines.engine($0.transcription.engineID) }
+    }
+
+    func cause(of meeting: Meeting) -> FailureCause? {
+        let status = meeting.transcription
+        guard status.state == .failed, let engine = engines.engine(status.engineID) else { return nil }
+        return switch status.error {
+        case .unauthorized: .key(account: engine.accountID)
+        case .rejected, .unreadable, .tooLarge: .settings(engine: engine.id)
+        default: nil
+        }
+    }
+
+    func waitingForKey(of engine: Engine) -> [Meeting] {
+        meetings.filter { jobs[$0.id] == nil && cause(of: $0) == .key(account: engine.accountID) }
+    }
+
+    func saveKey(_ key: String, andRetryWith engine: Engine) {
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, engines.account(for: engine) != nil
+        else { return }
+        let waiting = waitingForKey(of: engine)
+        for meeting in waiting.filter({ $0.id == selectedID }) + waiting.filter({ $0.id != selectedID }) {
+            if let used = engines.engine(meeting.transcription.engineID) { transcribe([meeting.id], with: used) }
+        }
+        engines.changeKey(key, of: engine)
+        announceRestart(of: waiting.count)
+    }
+
+    func limitUploads(of id: UUID, to limit: Int) {
+        guard var engine = failedEngine(of: id), !engines.settings.isReadOnly else { return }
+        engine.uploadLimit = limit
+        transcribe([id], with: engine)
+        engines.update(engine)
+        announceRestart(of: 1)
+    }
+
+    private func announceRestart(of count: Int) {
+        guard count > 0 else { return }
+        announce(
+            count == 1
+                ? localized("Transcription started again") : localized("\(count) transcriptions started again"),
+            .medium)
+    }
+
+    func forgetFailures(after cause: FailureCause) {
+        for meeting in meetings where jobs[meeting.id] == nil && self.cause(of: meeting) == cause {
+            forgetFailure(of: meeting.id)
+        }
+    }
+
+    private func forgetFailure(of id: UUID) {
+        forgetCause(of: id)
+        setStatus(TranscriptionStatus(state: .none), of: id)
+        onDisk(id) { [store] in
+            _ = try? await store.update(id) { stored in
+                guard stored.transcription.state == .failed else { return }
+                stored.transcription = stored.transcription.replaced(by: TranscriptionStatus(state: .none))
+            }
+        }
+    }
+
+    private func forgetCause(of id: UUID) {
+        retryDates[id] = nil
+        serverAnswers[id] = nil
+    }
+
+    private func causeChanged(since endpoint: Endpoint, failure: TranscriptionFailure) -> Bool {
+        guard let engine = engines.engine(endpoint.engine.id) else { return false }
+        let used = endpoint.engine
+        return switch failure {
+        case .unauthorized: engines.keyEndings[engine.accountID] != endpoint.key.map(MaskedKey.ending)
+        case .rejected, .unreadable, .tooLarge:
+            engine.model != used.model || engine.parameters != used.parameters || engine.uploadLimit != used.uploadLimit
+        default: false
+        }
+    }
+
+    func reveal(_ id: UUID) {
+        guard meeting(id) != nil || !isLoaded else { return }
+        show(.meetings)
+        selectedID = id
+        listFocusRequests += 1
+    }
+
+    func showAtNextLaunch(_ id: UUID) {
+        defaults.set(id.uuidString, forKey: Self.shownAtLaunchKey)
+    }
+
+    func stopAll() {
+        for job in jobs.values {
+            job.task?.cancel()
+        }
+        jobs.removeAll()
+        stayAwakeWhileBusy()
     }
 
     func retranscribe(_ id: UUID, navigation: AppNavigation) {
@@ -316,7 +442,7 @@ public final class MeetingsModel {
         if let job { stop(job) }
         guard let meeting = meeting(id) else { return }
         remove(id)
-        retryDates[id] = nil
+        forgetCause(of: id)
         if copiedID == id { copiedID = nil }
         if reading?.id == id { reading = nil }
         listFocusRequests += 1
@@ -563,6 +689,7 @@ public final class MeetingsModel {
             } else if let engineID = job.engineID, transcriptionSlots > 0 {
                 transcriptionSlots -= 1
                 job.step = .preparing(0)
+                notices.askIfNeeded()
                 let previous = diskWork[job.id]
                 job.task = Task {
                     await previous?.value
@@ -571,6 +698,7 @@ public final class MeetingsModel {
             }
         }
         stayAwakeWhileBusy()
+        workChanged?()
     }
 
     private func stayAwakeWhileBusy() {
@@ -642,8 +770,12 @@ public final class MeetingsModel {
             }
             replace(done)
             learn(from: done, endpoint: target)
-            if isCurrent(job), let title = self.meeting(job.id)?.title {
-                announce(localized("\(title): transcript ready"), .medium)
+            if isCurrent(job), let meeting = self.meeting(job.id) {
+                announce(localized("\(meeting.title): transcript ready"), .medium)
+                notices.tell(
+                    Notice(
+                        meetingID: meeting.id, title: meeting.title,
+                        body: localized("Transcript ready · \(Wording.audioLength(meeting.duration)) of audio")))
             }
         } catch {
             fail(job, with: error, endpoint: endpoint)
@@ -680,17 +812,25 @@ public final class MeetingsModel {
             setStatus(TranscriptionStatus(state: .none), of: job.id)
             return
         }
-        let failure = TranscriptionStatus.failed(error, engineID: nil).error?.rawValue ?? ""
-        logger.error("Transcription failed: \(failure, privacy: .public)")
+        let failure = TranscriptionFailure(error)
+        logger.error("Transcription failed: \(failure.rawValue, privacy: .public)")
+        if let endpoint, causeChanged(since: endpoint, failure: failure) {
+            forgetFailure(of: job.id)
+            return
+        }
         setStatus(.failed(error, engineID: job.engineID), of: job.id)
         if let endpoint, let error = error as? EngineError {
             retryDates[job.id] = error.retryAfter.map(Date.now.addingTimeInterval)
+            if error.failure == .rejected, error.status != nil, let message = error.message {
+                serverAnswers[job.id] = ServerAnswer.shown(message, hiding: endpoint.key)
+            }
             if error.failure == .unauthorized {
                 engines.learn(.failed(.unauthorized, status: error.status), from: endpoint)
             }
         }
         if let meeting = meeting(job.id), let problem = problem(of: meeting) {
             announce("\(meeting.title), \(problem.title)", .high)
+            notices.tell(Notice(meetingID: meeting.id, title: meeting.title, body: problem.stopped))
         }
     }
 

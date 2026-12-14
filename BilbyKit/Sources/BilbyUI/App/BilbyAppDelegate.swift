@@ -1,0 +1,83 @@
+import AppKit
+import UserNotifications
+
+@MainActor
+public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    public let meetings: MeetingsModel
+    public let navigation: AppNavigation
+    let departure: Departure
+    private var isPoweringOff = false
+    private var powerObserver: (any NSObjectProtocol)?
+
+    override public convenience init() {
+        self.init(meetings: MeetingsModel(engines: EnginesModel()))
+    }
+
+    init(meetings: MeetingsModel) {
+        let navigation = AppNavigation()
+        self.meetings = meetings
+        self.navigation = navigation
+        departure = Departure(meetings: meetings, host: QuitAlert { Self.bringBack(navigation) })
+        super.init()
+    }
+
+    public func applicationWillFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
+        powerObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isPoweringOff = true }
+        }
+    }
+
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        return departure.shouldTerminate(isSystemQuit: isPoweringOff || Self.comesFromTheSystem(event))
+    }
+
+    public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !meetings.isBusy
+    }
+
+    public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        departure.cameBack()
+        return true
+    }
+
+    public func applicationDidUnhide(_ notification: Notification) {
+        departure.cameBack()
+    }
+
+    nonisolated public func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        let id = (response.notification.request.content.userInfo[Notice.meetingKey] as? String)
+            .flatMap(UUID.init(uuidString:))
+        await MainActor.run { open(id) }
+    }
+
+    nonisolated public func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        []
+    }
+
+    private func open(_ id: UUID?) {
+        departure.cameBack()
+        Self.bringBack(navigation)
+        if let id { meetings.reveal(id) }
+    }
+
+    private static func bringBack(_ navigation: AppNavigation) {
+        NSApp.unhide(nil)
+        navigation.openMainWindow?()
+        NSApp.activate()
+    }
+
+    static func comesFromTheSystem(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let reason = event?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?.enumCodeValue
+        else { return false }
+        let system = [kAELogOut, kAEReallyLogOut, kAEShowRestartDialog, kAEShowShutdownDialog, kAERestart, kAEShutDown]
+        return system.map { OSType($0) }.contains(reason)
+    }
+}

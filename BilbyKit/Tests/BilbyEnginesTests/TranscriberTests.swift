@@ -104,7 +104,7 @@ struct TranscriberTests {
         #expect(try await store.transcript(for: meeting.id) == nil)
     }
 
-    @Test func missingAudioIsALocalFailureNotAnUntranscribedMeeting() async throws {
+    @Test func missingAudioIsNamedAsSuchNotAsAnUntranscribedMeeting() async throws {
         StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
         let store = MeetingStore(root: root)
         let meeting = try await importedMeeting(store, parts: [(2, true)])
@@ -116,7 +116,8 @@ struct TranscriberTests {
 
         let stored = try #require(try await store.meetings().first)
         #expect(stored.transcription.state == .failed)
-        #expect(stored.transcription.error == .local)
+        #expect(stored.transcription.error == .audioUnreadable)
+        #expect(StubProtocol.requests(for: stub.host).isEmpty)
     }
 
     @Test func aSecondTranscriptionOfTheSameMeetingIsRefused() async throws {

@@ -9,13 +9,17 @@ struct StatusCard: Equatable {
         case running
     }
 
-    enum Action: Equatable {
+    enum Action: Hashable {
         case cancelImport
         case cancel
         case transcribe
         case retry
         case retranscribe
         case addEngine
+        case changeKey
+        case editEngine
+        case limitAndRetry(Int)
+        case showInFinder
 
         var title: String {
             switch self {
@@ -25,20 +29,34 @@ struct StatusCard: Equatable {
             case .retry: localized("Try Again")
             case .retranscribe: localized("Transcribe Again")
             case .addEngine: localized("Add an Engine…")
+            case .changeKey: localized("Change Key…")
+            case .editEngine: localized("Edit Engine…")
+            case .limitAndRetry(let bytes): localized("Limit to \(Wording.megabytes(Int64(bytes))) MB and Try Again")
+            case .showInFinder: localized("Show in Finder")
             }
         }
 
         var cancels: Bool { self == .cancel || self == .cancelImport }
+        var starts: Bool {
+            switch self {
+            case .transcribe, .retry, .limitAndRetry: true
+            default: false
+            }
+        }
     }
 
     var title: String
     var number: String?
     var bars: [Bar] = []
     var share: Double?
+    var quote: String?
     var note: String
     var action: Action?
+    var secondary: Action?
     var isFailure = false
     var isWarning = false
+
+    var actions: [Action] { [action, secondary].compactMap { $0 } }
 }
 
 extension Meeting {
@@ -77,10 +95,28 @@ extension MeetingsModel {
                 title: localized("Not transcribed yet"),
                 note: localized("The audio is kept in Bilby. It will go to \(place)."), action: .transcribe)
         }
-        let hasNewEngine = engine.id != meeting.transcription.engineID
-        let advice = hasNewEngine ? localized("It will go to \(place).") : problem.advice
+        let hasNewEngine =
+            switch cause(of: meeting) {
+            case .key(let refused): engine.accountID != refused
+            default: engine.id != meeting.transcription.engineID
+            }
+        let route = localized("It will go to \(place).")
+        guard !hasNewEngine || !problem.keepsAudio else {
+            return StatusCard(
+                title: problem.title, note: localized("The audio is kept. \(route)"), action: .retry, isFailure: true)
+        }
+        let fix = problem.fix.flatMap { engines.settings.isReadOnly && $0 != .showInFinder ? nil : $0 }
+        let quote = serverAnswers[meeting.id].map { localized("Answer from \(account.name): “\($0)”") }
+        let repair =
+            problem.fix != nil && fix == nil
+            ? localized("These settings come from a newer version of Bilby. Update Bilby to change them.")
+            : problem.advice
+        let advice = hasNewEngine ? "\(repair) \(route)" : repair
+        let retry: StatusCard.Action? = problem.canRetry ? .retry : nil
         return StatusCard(
-            title: problem.title, note: localized("The audio is kept. \(advice)"), action: .retry, isFailure: true)
+            title: problem.title, quote: quote,
+            note: problem.keepsAudio ? localized("The audio is kept. \(advice)") : advice,
+            action: fix ?? retry, secondary: fix == nil ? nil : retry, isFailure: true)
     }
 
     private func readOnlyCard(for meeting: Meeting) -> StatusCard? {
@@ -235,7 +271,9 @@ extension MeetingsModel {
         }
         return [
             past.map { Self.history($0, engine: engine?.name ?? "", now: now) },
-            localized("You can do something else."),
+            notices.promisesNotice
+                ? localized("You can do something else, Bilby will let you know.")
+                : localized("You can do something else."),
         ]
         .compactMap { $0 }.joined(separator: " ")
     }

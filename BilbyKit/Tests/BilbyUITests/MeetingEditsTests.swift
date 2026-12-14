@@ -30,7 +30,8 @@ final class MeetingEditsTests {
             tester: EngineTester(client: client, workFolder: folder),
             defaults: try Scratch.defaults())
         store = MeetingStore(root: folder.appending(path: "Meetings"))
-        model = MeetingsModel(engines: engines, transcriber: Transcriber(store: store)) { _, _ in }
+        model = MeetingsModel(engines: engines, transcriber: Transcriber(store: store), notices: try .fake()) { _, _ in
+        }
         use(store)
         undo.groupsByEvent = false
         Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
@@ -41,7 +42,8 @@ final class MeetingEditsTests {
         let said = said
         model = MeetingsModel(
             engines: engines,
-            transcriber: Transcriber(store: store, client: client, workFolder: folder.appending(path: "upload"))
+            transcriber: Transcriber(store: store, client: client, workFolder: folder.appending(path: "upload")),
+            notices: model.notices
         ) { text, _ in said.withLock { $0.append(text) } }
         model.undoManager = undo
     }

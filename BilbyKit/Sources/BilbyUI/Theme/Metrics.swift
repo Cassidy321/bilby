@@ -49,6 +49,12 @@ enum IconSize {
     static let slot: CGFloat = 16
 }
 
+enum SwitchSize {
+    static let width: CGFloat = 30
+    static let height: CGFloat = 18
+    static let captionIndent = width + Spacing.space2
+}
+
 enum FieldWidth {
     static let regular: CGFloat = 280
     static let narrow: CGFloat = 160

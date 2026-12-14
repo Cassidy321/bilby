@@ -9,6 +9,7 @@ public enum SettingsTab: Hashable, Sendable {
 enum SettingsDialog: Hashable, Identifiable {
     case addEngine
     case changeKey(UUID)
+    case repairKey(UUID)
     case removeEngine(UUID)
     case eraseMeetings([UUID])
 
@@ -21,8 +22,11 @@ public final class AppNavigation {
     public private(set) var settings: SettingsTab?
     private(set) var dialog: SettingsDialog?
     private(set) var meetingsAwaitingEngine: [UUID] = []
+    private(set) var editedEngine: UUID?
+    private(set) var editReason: String?
     var isChoosingFiles = false
     private var dialogOpenedSettings = false
+    @ObservationIgnored var openMainWindow: (() -> Void)?
 
     public init() {}
 
@@ -38,6 +42,20 @@ public final class AppNavigation {
         dialog = nil
         dialogOpenedSettings = false
         meetingsAwaitingEngine = []
+        editedEngine = nil
+        editReason = nil
+    }
+
+    func edit(_ engine: UUID, reason: String? = nil) {
+        guard isMainWindowFree else { return }
+        editedEngine = engine
+        editReason = reason
+        settings = .engines
+    }
+
+    func repairKey(of engine: UUID) {
+        guard isMainWindowFree else { return }
+        dialog = .repairKey(engine)
     }
 
     func addEngine() {

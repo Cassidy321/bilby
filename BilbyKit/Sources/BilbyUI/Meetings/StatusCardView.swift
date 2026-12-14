@@ -11,7 +11,7 @@ struct StatusCardView: View {
     let canAddEngine: Bool
     let perform: (StatusCard.Action) -> Void
     let giveFocusBack: () -> Void
-    @FocusState private var buttonIsFocused: Bool
+    @FocusState private var focusedAction: StatusCard.Action?
 
     private var parts: [Part] {
         guard let action = card.action else { return [.note] }
@@ -25,19 +25,18 @@ struct StatusCardView: View {
             ForEach(parts, id: \.self) { part in
                 switch part {
                 case .note: note
-                case .action:
-                    if let action = card.action { button(action) }
+                case .action: buttons
                 }
             }
         }
         .statusCardChrome()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Transcription", bundle: .module))
-        .onChange(of: card.action) {
-            if buttonIsFocused { giveFocusBack() }
+        .onChange(of: card.actions) {
+            if focusedAction != nil { giveFocusBack() }
         }
         .onDisappear {
-            if buttonIsFocused { giveFocusBack() }
+            if focusedAction != nil { giveFocusBack() }
         }
     }
 
@@ -53,6 +52,7 @@ struct StatusCardView: View {
                     .textStyle(.strong)
                     .foregroundStyle(Color(.text))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
             if let number = card.number {
@@ -67,24 +67,42 @@ struct StatusCardView: View {
     }
 
     private var note: some View {
-        Text(card.note)
-            .textStyle(.body)
-            .foregroundStyle(Color(.text2))
-            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 3) {
+            if let quote = card.quote {
+                Text(quote)
+                    .foregroundStyle(Color(.text))
+                    .textSelection(.enabled)
+            }
+            Text(card.note)
+                .foregroundStyle(Color(.text2))
+        }
+        .textStyle(.body)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func button(_ action: StatusCard.Action) -> some View {
+    private var buttons: some View {
+        HStack(spacing: Spacing.space2) {
+            if let action = card.action {
+                button(action, style: action.cancels || card.isWarning ? .normal : .primary)
+            }
+            if let secondary = card.secondary {
+                button(secondary, style: .normal)
+            }
+        }
+        .padding(.top, Spacing.space1)
+    }
+
+    private func button(_ action: StatusCard.Action, style: BilbyButtonStyle.Kind) -> some View {
         Button {
             guard !NSApp.currentEvent.isSecondClick, !NSApp.currentEvent.isKeyRepeat else { return }
-            if buttonIsFocused { giveFocusBack() }
+            if focusedAction != nil { giveFocusBack() }
             perform(action)
         } label: {
             Text(action.title)
         }
-        .buttonStyle(.bilby(action.cancels || card.isWarning ? .normal : .primary))
-        .focused($buttonIsFocused)
+        .buttonStyle(.bilby(style))
+        .focused($focusedAction, equals: action)
         .disabled(action == .addEngine && !canAddEngine)
-        .padding(.top, Spacing.space1)
     }
 }
 

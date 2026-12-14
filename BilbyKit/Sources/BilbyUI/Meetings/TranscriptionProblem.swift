@@ -3,15 +3,24 @@ import BilbyEngines
 import Foundation
 
 struct TranscriptionProblem: Equatable {
+    static let safeUploadLimit = 25_000_000
+
     let title: String
     let advice: String
     let label: String
+    let failure: TranscriptionFailure
+    let host: String
+    var fix: StatusCard.Action?
+    var canRetry = true
+    var keepsAudio = true
 
     init(
         _ failure: TranscriptionFailure, status: Int?, engine: Engine, account: Account, uploadSize: Int64,
         retryDate: Date?
     ) {
+        self.failure = failure
         let host = account.host
+        self.host = host
         let destination = AudioRoute.destination(of: account.baseURL)
         let isLocal = destination == .thisMac || destination == .network
         func withCode(_ title: String) -> String {
@@ -21,8 +30,10 @@ struct TranscriptionProblem: Equatable {
         switch failure {
         case .unauthorized:
             title = withCode(localized("Key refused by \(host)"))
-            advice = localized("Change the \(account.name) account’s key in Settings, then try again.")
+            advice = localized(
+                "Save a new key for the \(account.name) account, and Bilby starts the transcription again.")
             label = localized("Key refused")
+            fix = .changeKey
         case .offline where isLocal:
             title = localized("\(engine.name) isn’t responding (\(host))")
             advice =
@@ -50,10 +61,19 @@ struct TranscriptionProblem: Equatable {
             label = localized("Too many requests")
         case .tooLarge:
             title = withCode(localized("Upload too large for \(host)"))
-            let size = Wording.megabytes(uploadSize)
-            advice = localized(
-                "\(engine.name) refuses \(size) MB at once. Lower its upload limit in Settings, then try again.")
+            let refused = Wording.megabytes(min(uploadSize, engine.uploadLimit.map(Int64.init) ?? uploadSize))
+            if let smaller = Self.smallerLimit(than: engine.uploadLimit) {
+                let limit = Wording.megabytes(Int64(smaller))
+                advice = localized(
+                    "\(engine.name) refuses \(refused) MB at once. With a \(limit) MB limit, Bilby cuts the audio at silences, this time and the next ones."
+                )
+                fix = .limitAndRetry(smaller)
+            } else {
+                advice = localized("\(engine.name) refuses even \(refused) MB at once. Lower its upload limit.")
+                fix = .editEngine
+            }
             label = localized("Upload too large")
+            canRetry = false
         case .rejected:
             title =
                 status == nil
@@ -64,15 +84,39 @@ struct TranscriptionProblem: Equatable {
                 ? localized("Bilby only sends your audio and your key over a secure connection.")
                 : localized("Check the model and the parameters of \(engine.name).")
             label = status == nil ? localized("Connection not secure") : localized("Request refused")
+            fix = status == nil ? nil : .editEngine
         case .unreadable:
             title = localized("Unexpected answer from \(host)")
             advice = localized("The server answered, but without a transcript: check the model of \(engine.name).")
             label = localized("Unexpected answer")
+            fix = .editEngine
         case .local:
             title = localized("Bilby couldn’t prepare the upload")
             advice = localized("Your Mac may be short of space.")
             label = localized("Couldn’t prepare")
+        case .audioUnreadable:
+            title = localized("Bilby can’t read the audio of this meeting")
+            advice = localized("Its file is damaged, or no longer in the meeting’s folder.")
+            label = localized("Audio unreadable")
+            fix = .showInFinder
+            keepsAudio = false
+        case .alreadyRunning:
+            title = localized("This meeting is already being transcribed")
+            advice = localized("Wait for the transcription in progress to end.")
+            label = localized("Already in progress")
         }
+    }
+
+    static func smallerLimit(than limit: Int?) -> Int? {
+        guard let limit, limit <= safeUploadLimit else { return safeUploadLimit }
+        let halved = limit / 2 / 1_000_000 * 1_000_000
+        return halved >= 1_000_000 ? halved : nil
+    }
+
+    var stopped: String {
+        failure == .unauthorized
+            ? localized("Transcription stopped: key refused by \(host)")
+            : localized("Transcription stopped: \(Wording.uncapitalized(label))")
     }
 }
 

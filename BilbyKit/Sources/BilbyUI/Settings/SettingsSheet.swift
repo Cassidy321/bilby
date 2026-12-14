@@ -14,7 +14,7 @@ struct SettingsSheet: View {
             tabs
             Group {
                 switch tab {
-                case .general: GeneralSettings(automaticUpdates: automaticUpdates)
+                case .general: GeneralSettings(automaticUpdates: automaticUpdates, notices: meetings.notices)
                 case .engines: EnginesPane(navigation: navigation, meetings: meetings)
                 }
             }
@@ -111,7 +111,11 @@ struct SettingsDialogView: View {
                 AddEngineSheet(meetings: meetings, navigation: navigation)
             case .changeKey(let id):
                 if let engine = engine(id) {
-                    KeySheet(engines: engines, engine: engine, navigation: navigation)
+                    KeySheet(meetings: meetings, engine: engine, navigation: navigation, retries: false)
+                }
+            case .repairKey(let id):
+                if let engine = engine(id) {
+                    KeySheet(meetings: meetings, engine: engine, navigation: navigation, retries: true)
                 }
             case .removeEngine(let id):
                 if let engine = engine(id) {
