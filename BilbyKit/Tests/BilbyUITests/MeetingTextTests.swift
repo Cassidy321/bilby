@@ -25,7 +25,8 @@ struct MeetingTextTests {
             engines: engines,
             transcriber: Transcriber(
                 store: MeetingStore(root: folder.appending(path: "Meetings")),
-                client: EngineClient(session: StubProtocol.session()))
+                client: EngineClient(session: StubProtocol.session())),
+            notices: try .fake()
         ) { _, _ in }
         Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
     }

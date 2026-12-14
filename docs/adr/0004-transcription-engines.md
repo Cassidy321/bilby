@@ -77,12 +77,18 @@ Each failure is put in one class, with one action in the interface:
 | `timedOut` | connected, but no answer in time | Retry |
 | `server` | HTTP 5xx | Retry |
 | `rateLimited` | HTTP 429 | Retry later, after `Retry-After` when given |
-| `unauthorized` | HTTP 401, 403 | Change the key |
-| `tooLarge` | HTTP 413 | Lower the engine's upload limit, then retry |
-| `rejected` | HTTP 400, 404, 415, 422 | Check the engine settings (URL, model, parameters) |
-| `unreadable` | 2xx with no text | Check the engine settings |
+| `unauthorized` | HTTP 401, 403 | Change the key, which retries every meeting the account refused |
+| `tooLarge` | HTTP 413 | Limit uploads to 25 MB and retry; halve a limit already at 25 MB or less, down to 1 MB |
+| `rejected` | HTTP 400, 404, 415, 422 | Edit the engine (model, parameters), or retry |
+| `unreadable` | 2xx with no text | Edit the engine, or retry |
+| `local` | the upload could not be prepared on the Mac | Retry |
+| `audioUnreadable` | the meeting's audio is missing or has no sound | Show it in the Finder, or retry |
 
-The server's message is shown to the user when it helps (a wrong model name), never written to the logs.
+A failure is forgotten when its cause changes: a new key for the account clears `unauthorized`, a new model, parameters or upload limit clears that engine's `rejected`, `unreadable` and `tooLarge`. This holds for a request already sent with the old key or settings. The meeting goes back to `none`, or to its last transcript.
+
+`alreadyRunning` is shown when a second transcription of the same meeting is refused. It is never written to `meeting.json`.
+
+The server's message is shown to the user when it helps (a wrong model name), never written to the logs or to disk. The key is masked in it.
 
 ### Test
 

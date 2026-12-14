@@ -36,6 +36,11 @@ enum EngineStatus: Equatable {
 
     var isTesting: Bool { badge == .testing }
 
+    var isKeyRefused: Bool {
+        guard case .failure(let result) = self, case .failed(.unauthorized, _) = result.outcome else { return false }
+        return true
+    }
+
     var date: Date? {
         switch self {
         case .ok(let result), .warning(let result), .failure(let result): result.date
@@ -106,7 +111,8 @@ enum EngineStatus: Equatable {
                     ? Text("Bilby refused the connection to \(host): it isn’t secure", bundle: .module)
                     : Text("\(host) refused the request\(code)", bundle: .module)
             case .unreadable: return Text("\(host) answered in an unknown format", bundle: .module)
-            case .local: return Text("Bilby couldn’t prepare the test", bundle: .module)
+            case .local, .audioUnreadable, .alreadyRunning:
+                return Text("Bilby couldn’t prepare the test", bundle: .module)
             }
         }
     }
@@ -121,7 +127,7 @@ enum EngineStatus: Equatable {
         case .tooLarge: localized("Upload too large")
         case .rejected: localized("Request refused")
         case .unreadable: localized("Unknown answer")
-        case .local: localized("Test failed")
+        case .local, .audioUnreadable, .alreadyRunning: localized("Test failed")
         }
     }
 }

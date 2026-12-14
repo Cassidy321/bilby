@@ -69,29 +69,39 @@ private struct MeetingCommands: View {
     let meetings: MeetingsModel
     let navigation: AppNavigation
 
-    private var action: StatusCard.Action? {
-        guard let meeting else { return nil }
-        if let job = meetings.jobs[meeting.id] { return job.isImporting ? .cancelImport : .cancel }
-        return meetings.card(for: meeting, now: .now)?.action
+    private var actions: [StatusCard.Action] {
+        guard let meeting else { return [] }
+        if let job = meetings.jobs[meeting.id] { return [job.isImporting ? .cancelImport : .cancel] }
+        return meetings.card(for: meeting, now: .now)?.actions ?? []
     }
 
     var body: some View {
-        let action = action
+        let actions = actions
+        let start = actions.first(where: \.starts)
+        let cancel = actions.first(where: \.cancels)
         Button {
-            run(action)
+            run(start)
         } label: {
-            action == .retry ? Text("Try Again", bundle: .module) : Text("Transcribe", bundle: .module)
+            Text(start?.title ?? localized("Transcribe"))
         }
         .keyboardShortcut("r")
-        .disabled(action != .transcribe && action != .retry)
+        .disabled(start == nil)
         Button {
-            run(action)
+            run(cancel)
         } label: {
-            action == .cancelImport
+            cancel == .cancelImport
                 ? Text("Cancel Import", bundle: .module) : Text("Cancel Transcription", bundle: .module)
         }
         .keyboardShortcut(".")
-        .disabled(action?.cancels != true)
+        .disabled(cancel == nil)
+        ForEach([StatusCard.Action.changeKey, .editEngine], id: \.self) { repair in
+            Button {
+                run(repair)
+            } label: {
+                Text(repair.title)
+            }
+            .disabled(!actions.contains(repair))
+        }
         Button {
             guard let meeting, !NSApp.currentEvent.isKeyRepeat else { return }
             meetings.retranscribe(meeting.id, navigation: navigation)

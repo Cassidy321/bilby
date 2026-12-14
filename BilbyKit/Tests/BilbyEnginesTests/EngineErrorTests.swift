@@ -1,4 +1,5 @@
 import BilbyCore
+import BilbyStorage
 import Foundation
 import Testing
 
@@ -51,5 +52,14 @@ struct EngineErrorTests {
 
     @Test func aServerThatNeverConnectedIsOfflineNotLate() {
         #expect(EngineError.classify(URLError(.timedOut), host: "h", wasReached: false).failure == .offline)
+    }
+
+    @Test func failuresOutsideTheEngineGetTheirOwnClass() {
+        let id = UUID()
+        #expect(TranscriptionFailure(TranscriberError.alreadyRunning(id)) == .alreadyRunning)
+        #expect(TranscriptionFailure(TranscriberError.audioMissing(id)) == .audioUnreadable)
+        #expect(TranscriptionFailure(AudioTranscoderError.noAudioTrack) == .audioUnreadable)
+        #expect(TranscriptionFailure(CocoaError(.fileWriteOutOfSpace)) == .local)
+        #expect(TranscriptionFailure(EngineError(failure: .server, host: "h", status: 502)) == .server)
     }
 }

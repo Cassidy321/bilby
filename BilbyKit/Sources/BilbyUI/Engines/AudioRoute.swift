@@ -5,6 +5,18 @@ import Network
 struct MaskedKey: Equatable {
     let ending: String
 
+    init(ending: String) {
+        self.ending = ending
+    }
+
+    init(key: String) {
+        ending = Self.ending(of: key)
+    }
+
+    static func ending(of key: String) -> String {
+        String(key.suffix(4))
+    }
+
     var shown: String { "•••• \(ending)" }
     var spoken: String { localized("key ending in \(ending)") }
     var spokenEnding: String { localized("ending in \(ending)") }

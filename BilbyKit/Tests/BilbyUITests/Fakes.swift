@@ -1,0 +1,108 @@
+import BilbyTestSupport
+import Foundation
+import Testing
+import os
+
+@testable import BilbyUI
+
+@MainActor
+func wait(
+    sourceLocation: SourceLocation = #_sourceLocation, for condition: () async throws -> Bool
+) async throws {
+    let deadline = Date.now.addingTimeInterval(20)
+    while Date.now < deadline {
+        if try await condition() { return }
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    Issue.record("The expected state never came", sourceLocation: sourceLocation)
+}
+
+func audio(_ name: String, seconds: Double = 1) throws -> URL {
+    let url = TestAudio.temporaryURL(name)
+    try TestAudio.tonesWithSilence(at: url, parts: [(seconds, true)])
+    return url
+}
+
+final class FakeNoticeCenter: NoticeCenter {
+    private struct State {
+        var permission = NoticePermission.notAsked
+        var requests = 0
+        var posted: [Notice] = []
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    var requests: Int { state.withLock { $0.requests } }
+    var posted: [Notice] { state.withLock { $0.posted } }
+
+    func set(_ permission: NoticePermission) {
+        state.withLock { $0.permission = permission }
+    }
+
+    func permission() async -> NoticePermission {
+        state.withLock { $0.permission }
+    }
+
+    func requestPermission() async {
+        state.withLock {
+            $0.requests += 1
+            $0.permission = .allowed
+        }
+    }
+
+    func post(_ notice: Notice) async {
+        state.withLock { $0.posted.append(notice) }
+    }
+}
+
+@MainActor
+final class Frontmost {
+    var isFrontmost = false
+}
+
+extension TranscriptionNotices {
+    @MainActor
+    static func fake(
+        _ center: FakeNoticeCenter = FakeNoticeCenter(), frontmost: Frontmost = Frontmost()
+    ) throws -> TranscriptionNotices {
+        TranscriptionNotices(center: center, defaults: try Scratch.defaults()) { frontmost.isFrontmost }
+    }
+}
+
+@MainActor
+final class FakeDepartureHost: DepartureHost {
+    private(set) var questions: [QuitQuestion] = []
+    private(set) var dismissals = 0
+    private(set) var hidings = 0
+    private(set) var showings = 0
+    private(set) var terminations = 0
+    private var answer: (@MainActor (Departure.Answer) -> Void)?
+
+    func ask(_ question: QuitQuestion, answer: @escaping @MainActor (Departure.Answer) -> Void) {
+        questions.append(question)
+        self.answer = answer
+    }
+
+    func reply(_ answer: Departure.Answer) {
+        self.answer?(answer)
+        self.answer = nil
+    }
+
+    func dismissQuestion() {
+        dismissals += 1
+        answer?(.stay)
+        answer = nil
+    }
+
+    func hide() {
+        hidings += 1
+    }
+
+    func show() {
+        showings += 1
+    }
+
+    func terminate() {
+        terminations += 1
+    }
+}

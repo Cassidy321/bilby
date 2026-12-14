@@ -4,6 +4,11 @@ import Foundation
 import Observation
 import os
 
+enum FailureCause: Equatable {
+    case key(account: UUID)
+    case settings(engine: UUID)
+}
+
 @MainActor
 @Observable
 public final class EnginesModel {
@@ -15,6 +20,7 @@ public final class EnginesModel {
     var selectedID: UUID?
     var failure: String?
     let presets: [Preset]
+    @ObservationIgnored var causeChanged: ((FailureCause) -> Void)?
 
     private let registry: EngineRegistry
     private let tester: EngineTester
@@ -83,7 +89,7 @@ public final class EnginesModel {
         for account in settings.accounts {
             do {
                 if let key = try await registry.key(for: account) {
-                    endings[account.id] = String(key.suffix(4))
+                    endings[account.id] = MaskedKey.ending(of: key)
                 }
             } catch {
                 logger.error("Key of account \(account.id, privacy: .public) unreadable: \(error)")
@@ -131,7 +137,7 @@ public final class EnginesModel {
         let used = endpoint.engine
         guard let engine = settings.engines.first(where: { $0.id == used.id }), runs[engine.id] == nil,
             engine.model == used.model, engine.parameters == used.parameters,
-            keyEndings[engine.accountID] == endpoint.key.map({ String($0.suffix(4)) })
+            keyEndings[engine.accountID] == endpoint.key.map(MaskedKey.ending)
         else { return }
         record(EngineTestResult(host: endpoint.account.host, outcome: outcome), for: engine)
     }
@@ -142,7 +148,8 @@ public final class EnginesModel {
         settings.add(engine, account: account)
         selectedID = engine.id
         if let key, !key.isEmpty {
-            keyEndings[account.id] = String(key.suffix(4))
+            keyEndings[account.id] = MaskedKey.ending(of: key)
+            causeChanged?(.key(account: account.id))
         }
         persist { try await $0.add(engine, account: account, key: key) }
         if testing { test(engine) }
@@ -152,11 +159,15 @@ public final class EnginesModel {
     func update(_ engine: Engine) {
         guard let saved = settings.engines.first(where: { $0.id == engine.id }) else { return }
         settings.update(engine)
-        if engine.model != saved.model || engine.parameters != saved.parameters {
+        let changesAnswer = engine.model != saved.model || engine.parameters != saved.parameters
+        if changesAnswer {
             if let result = tests[engine.id], setAside[engine.id] == nil {
                 setAside[engine.id] = SetAsideResult(engine: saved, result: result)
             }
             forget(engine.id)
+        }
+        if changesAnswer || engine.uploadLimit != saved.uploadLimit {
+            causeChanged?(.settings(engine: engine.id))
         }
         persist { try await $0.update(engine) }
     }
@@ -180,9 +191,15 @@ public final class EnginesModel {
     }
 
     func changeKey(_ key: String, testing engine: Engine) {
+        guard changeKey(key, of: engine) else { return }
+        test(engine)
+    }
+
+    @discardableResult
+    func changeKey(_ key: String, of engine: Engine) -> Bool {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty, let account = account(for: engine) else { return }
-        keyEndings[account.id] = String(key.suffix(4))
+        guard !key.isEmpty, let account = account(for: engine) else { return false }
+        keyEndings[account.id] = MaskedKey.ending(of: key)
         for user in settings.engines(using: account) {
             forget(user.id)
         }
@@ -190,7 +207,8 @@ public final class EnginesModel {
             try await registry.setKey(key, for: account)
             return nil
         }
-        test(engine)
+        causeChanged?(.key(account: account.id))
+        return true
     }
 
     func test(_ engine: Engine) {

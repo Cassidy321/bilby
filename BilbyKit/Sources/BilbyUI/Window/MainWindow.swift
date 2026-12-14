@@ -15,6 +15,7 @@ public struct MainWindow: View {
     @State private var foldedAt = Date.distantPast
     @State private var growsUntil = Date.distantPast
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .automatic
+    @Environment(\.openWindow) private var openWindow
 
     private var engines: EnginesModel { meetings.engines }
 
@@ -114,6 +115,9 @@ public struct MainWindow: View {
         .task { await meetings.load() }
         .onChange(of: window, initial: true) { _, window in
             meetings.undoManager = window?.undoManager
+        }
+        .onAppear {
+            navigation.openMainWindow = { [openWindow] in openWindow(id: "main") }
         }
         .onChange(of: meetings.listFocusRequests) { focusList() }
         .onChange(of: appearance, initial: true) { _, appearance in

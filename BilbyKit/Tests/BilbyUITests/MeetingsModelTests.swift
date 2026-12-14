@@ -20,6 +20,8 @@ struct MeetingsModelTests {
     private let engines: EnginesModel
     private let model: MeetingsModel
     private let said = OSAllocatedUnfairLock(initialState: [String]())
+    private let center = FakeNoticeCenter()
+    private let frontmost = Frontmost()
 
     init() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -30,17 +32,20 @@ struct MeetingsModelTests {
                 store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore()),
             tester: EngineTester(client: client, workFolder: folder),
             defaults: try Scratch.defaults())
-        model = Self.makeModel(engines: engines, store: store, client: client, folder: folder, said: said)
+        model = try Self.makeModel(
+            engines: engines, store: store, client: client, folder: folder, said: said,
+            notices: try .fake(center, frontmost: frontmost))
         Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
     }
 
     private static func makeModel(
         engines: EnginesModel, store: MeetingStore, client: EngineClient, folder: URL,
-        said: OSAllocatedUnfairLock<[String]>
-    ) -> MeetingsModel {
+        said: OSAllocatedUnfairLock<[String]>, notices: TranscriptionNotices
+    ) throws -> MeetingsModel {
         MeetingsModel(
             engines: engines,
-            transcriber: Transcriber(store: store, client: client, workFolder: folder.appending(path: "upload"))
+            transcriber: Transcriber(store: store, client: client, workFolder: folder.appending(path: "upload")),
+            notices: notices, defaults: try Scratch.defaults()
         ) { text, priority in said.withLock { $0.append(priority == .high ? "HIGH \(text)" : text) } }
     }
 
@@ -48,6 +53,9 @@ struct MeetingsModelTests {
         case answers
         case silent
         case status(Int, String)
+        case keyedLate(String)
+        case firstRefusing(Int, String)
+        case keyed(String)
     }
 
     @discardableResult
@@ -61,33 +69,33 @@ struct MeetingsModelTests {
     }
 
     private func set(_ host: String, to server: Server) {
-        StubProtocol.register(host: host) { _ in
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        StubProtocol.register(host: host) { request in
+            let call = calls.withLock { count in
+                count += 1
+                return count
+            }
             switch server {
-            case .answers: (200, [:], Data(Self.answer.utf8))
-            case .silent: nil
-            case .status(let status, let body): (status, ["Retry-After": "90"], Data(body.utf8))
+            case .answers:
+                return (200, [:], Data(Self.answer.utf8))
+            case .silent:
+                return nil
+            case .status(let status, let body):
+                return (status, ["Retry-After": "90"], Data(body.utf8))
+            case .keyedLate(let key):
+                Thread.sleep(forTimeInterval: 0.4)
+                return request.value(forHTTPHeaderField: "Authorization") == "Bearer \(key)"
+                    ? (200, [:], Data(Self.answer.utf8)) : (401, [:], Data())
+            case .firstRefusing(let status, let body):
+                return call == 1 ? (status, [:], Data(body.utf8)) : (200, [:], Data(Self.answer.utf8))
+            case .keyed(let key):
+                return request.value(forHTTPHeaderField: "Authorization") == "Bearer \(key)"
+                    ? (200, [:], Data(Self.answer.utf8)) : (401, [:], Data(#"{"message":"Invalid API Key"}"#.utf8))
             }
         }
     }
 
     private func host(of engine: Engine) -> String { engines.account(for: engine)?.host ?? "" }
-
-    private func audio(_ name: String, seconds: Double = 1) throws -> URL {
-        let url = TestAudio.temporaryURL(name)
-        try TestAudio.tonesWithSilence(at: url, parts: [(seconds, true)])
-        return url
-    }
-
-    private func wait(
-        sourceLocation: SourceLocation = #_sourceLocation, for condition: () async throws -> Bool
-    ) async throws {
-        let deadline = Date.now.addingTimeInterval(20)
-        while Date.now < deadline {
-            if try await condition() { return }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        Issue.record("The expected state never came", sourceLocation: sourceLocation)
-    }
 
     private func isUploading(_ id: UUID) -> Bool {
         if case .uploading = model.jobs[id]?.step { true } else { false }
@@ -292,7 +300,8 @@ struct MeetingsModelTests {
         let card = try #require(model.card(for: meeting, now: .now))
         #expect(card.title == localized("\(localized("Key refused by \(account.host)")) (error \("401"))"))
         #expect(card.note.hasPrefix(localized("The audio is kept. \("")")))
-        #expect(card.action == .retry)
+        #expect(card.action == .changeKey)
+        #expect(card.secondary == .retry)
         #expect(model.rowStatus(of: meeting) == .failure(localized("Key refused")))
         #expect(engines.status(of: twin).badge == .failure)
         #expect(said.withLock { $0.last } == "HIGH A, \(card.title)")
@@ -644,5 +653,332 @@ struct MeetingsModelTests {
 
         #expect(model.text(of: first.id) == nil)
         #expect(shownText(of: other) == ["Merci d’être là."])
+    }
+
+    private func card(of id: UUID) throws -> StatusCard {
+        try #require(model.meeting(id).flatMap { model.card(for: $0, now: .now) })
+    }
+
+    private func status(of id: UUID) -> TranscriptionStatus.State? {
+        model.meeting(id)?.transcription.state
+    }
+
+    private func storedState(of id: UUID) async throws -> TranscriptionStatus.State? {
+        try await store.meetings().first { $0.id == id }?.transcription.state
+    }
+
+    @Test func aNewKeyFromTheCardRetriesEveryMeetingItsAccountRefused() async throws {
+        let engine = addEngine("Mini", .keyed("new-key"))
+        let account = try #require(engines.account(for: engine))
+        let twin = engines.add(
+            Engine(name: "Small", accountID: account.id, model: "small"), account: account, key: nil, testing: false)
+        let other = addEngine("Other", .status(401, ""))
+        await model.load()
+        let ids = model.importFiles([try audio("a.wav"), try audio("b.wav")])
+        try await wait { model.jobs.isEmpty }
+        engines.makeDefault(other)
+        let elsewhere = model.importFiles([try audio("c.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+        engines.makeDefault(engine)
+        model.transcribe([ids[1]], with: twin)
+        try await wait { model.jobs.isEmpty }
+
+        #expect(try card(of: ids[1]).action == .changeKey)
+        #expect(try card(of: elsewhere).action == .retry)
+        let navigation = AppNavigation()
+        model.selectedID = ids[0]
+        model.perform(.changeKey, on: ids[0], navigation: navigation)
+        #expect(navigation.dialog == .repairKey(engine.id))
+        #expect(Set(model.waitingForKey(of: engine).map(\.id)) == Set(ids))
+
+        model.saveKey("new-key", andRetryWith: engine)
+        try await wait { model.jobs.isEmpty }
+
+        #expect(ids.allSatisfy { status(of: $0) == .done })
+        #expect(model.meeting(ids[1])?.transcription.result?.engine.name == "Small")
+        #expect(status(of: elsewhere) == .failed)
+        #expect(engines.keyEndings[account.id] == "-key")
+    }
+
+    @Test func aKeyChangedInTheSettingsForgetsTheRefusalOnDiskToo() async throws {
+        let engine = addEngine("Mini", .status(401, ""))
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+
+        engines.changeKey("fresh", testing: engine)
+        await model.diskWorkDone(for: id)
+
+        #expect(status(of: id) == TranscriptionStatus.State.none)
+        #expect(try await storedState(of: id) == TranscriptionStatus.State.none)
+        #expect(try card(of: id).action == .transcribe)
+    }
+
+    @Test func anUploadTooLargeIsLimitedThenSentAgainWithoutATryAgain() async throws {
+        let engine = addEngine("Home", .firstRefusing(413, ""))
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+
+        let card = try card(of: id)
+        #expect(card.action == .limitAndRetry(TranscriptionProblem.safeUploadLimit))
+        #expect(card.secondary == nil)
+        #expect(card.note.contains(Wording.megabytes(Int64(TranscriptionProblem.safeUploadLimit))))
+
+        model.perform(.limitAndRetry(TranscriptionProblem.safeUploadLimit), on: id, navigation: AppNavigation())
+        try await wait { model.jobs.isEmpty }
+
+        #expect(engines.engine(engine.id)?.uploadLimit == TranscriptionProblem.safeUploadLimit)
+        #expect(status(of: id) == .done)
+    }
+
+    @Test func anUploadStillTooLargeUnderTheLimitHalvesItAgain() async throws {
+        let engine = addEngine("Home", .status(413, ""))
+        var limited = engine
+        limited.uploadLimit = 10_000_000
+        engines.update(limited)
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+
+        let action = try #require(try card(of: id).action)
+        #expect(action.starts)
+        model.perform(action, on: id, navigation: AppNavigation())
+        try await wait { model.jobs.isEmpty }
+
+        #expect(engines.engine(engine.id)?.uploadLimit == 5_000_000)
+    }
+
+    @Test func settingsFromANewerBilbyNeverOfferATryAgainThatCannotWork() async throws {
+        let account = Account(name: "Home", baseURL: URL(string: "https://home.test/v1") ?? URL(filePath: "/"))
+        let engine = Engine(name: "Home", accountID: account.id, model: "whisper", uploadLimit: 25_000_000)
+        let accountJSON = #"{"id":"\#(account.id)","name":"Home","baseURL":"\#(account.baseURL)"}"#
+        let engineJSON =
+            #"{"id":"\#(engine.id)","name":"Home","accountId":"\#(account.id)","model":"whisper","parameters":[],"uploadLimit":25000000}"#
+        let json =
+            #"{"formatVersion":2,"accounts":[\#(accountJSON)],"engines":[\#(engineJSON)],"defaultEngineId":"\#(engine.id)"}"#
+        try Data(json.utf8).write(to: folder.appending(path: "engines.json"))
+        let id = try await stored("Atelier", result: nil, transcript: nil)
+        let engineID = engine.id
+        _ = try await store.update(id) {
+            $0.transcription = TranscriptionStatus(
+                state: .failed, error: .tooLarge, httpStatus: 413, engineID: engineID)
+        }
+        await engines.load()
+        await model.load()
+        #expect(engines.settings.isReadOnly)
+
+        let card = try card(of: id)
+        #expect(!card.actions.contains(.retry))
+    }
+
+    @Test func editingTheEngineFromACardSaysWhy() async throws {
+        let engine = addEngine("Mini", .status(400, #"{"message":"bad model"}"#))
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+
+        let navigation = AppNavigation()
+        model.perform(.editEngine, on: id, navigation: navigation)
+
+        #expect(navigation.editedEngine == engine.id)
+        #expect(navigation.editReason?.contains("bad model") == true)
+    }
+
+    @Test func aNewKeyThatRetriesMeetingsSaysSo() async throws {
+        let engine = addEngine("Mini", .keyed("new-key"))
+        await model.load()
+        model.importFiles([try audio("a.wav"), try audio("b.wav")])
+        try await wait { model.jobs.isEmpty }
+
+        model.saveKey("new-key", andRetryWith: engine)
+
+        #expect(said.withLock { $0.last } == localized("\(2) transcriptions started again"))
+    }
+
+    @Test func thePromiseOfANoticeFollowsTheMacsSettings() async throws {
+        addEngine("Mini")
+        await model.load()
+        await model.notices.refresh()
+        #expect(model.notices.promisesNotice)
+
+        center.set(.denied)
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+
+        try await wait { !model.notices.promisesNotice }
+    }
+
+    @Test func aRefusedRequestQuotesTheServerWithoutTheKeyAndOpensTheEngine() async throws {
+        let engine = addEngine("Mini", .status(400, #"{"message":"Model voxtral unknown for key-Mini, see docs"}"#))
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+
+        let card = try card(of: id)
+        let quote = try #require(card.quote)
+        #expect(quote.contains("Model voxtral unknown for"))
+        #expect(!quote.contains("key-Mini"))
+        #expect(card.action == .editEngine)
+        #expect(card.secondary == .retry)
+        let file = try String(contentsOf: store.url(of: MeetingStore.meetingFile, for: id), encoding: .utf8)
+        #expect(!file.contains("unknown"))
+
+        let navigation = AppNavigation()
+        model.perform(.editEngine, on: id, navigation: navigation)
+        #expect(navigation.settings == .engines)
+        #expect(navigation.editedEngine == engine.id)
+        #expect(engines.selectedEngine?.id == engine.id)
+        navigation.closeSettings()
+        #expect(navigation.editedEngine == nil)
+    }
+
+    @Test func changingTheModelForgetsARefusedRequestButNotAnOutage() async throws {
+        let engine = addEngine("Mini", .status(400, #"{"message":"bad model"}"#))
+        let down = addEngine("Down", .status(503, ""))
+        await model.load()
+        let refused = model.importFiles([try audio("a.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+        engines.makeDefault(down)
+        let outage = model.importFiles([try audio("b.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+
+        var renamed = engine
+        renamed.name = "Renamed"
+        engines.update(renamed)
+        #expect(status(of: refused) == .failed)
+
+        var changed = renamed
+        changed.model = "voxtral-small"
+        engines.update(changed)
+        var other = down
+        other.model = "other"
+        engines.update(other)
+
+        #expect(status(of: refused) == TranscriptionStatus.State.none)
+        #expect(model.serverAnswers[refused] == nil)
+        #expect(status(of: outage) == .failed)
+    }
+
+    @Test func audioThatVanishedIsNamedAndShownInTheFinder() async throws {
+        let engine = addEngine("Mini")
+        let meeting = try await transcribed(by: engine)
+        try FileManager.default.removeItem(at: store.audioURL(for: meeting.id))
+
+        model.retranscribe(meeting.id, navigation: AppNavigation())
+        try await wait { model.jobs.isEmpty }
+
+        let card = try card(of: meeting.id)
+        #expect(card.title == localized("Bilby can’t read the audio of this meeting"))
+        #expect(!card.note.hasPrefix(localized("The audio is kept. \("")")))
+        #expect(card.action == .showInFinder)
+        #expect(card.secondary == .retry)
+    }
+
+    @Test func aTranscriptionAsksForNotificationsWhenItStartsNeverAtLaunch() async throws {
+        addEngine("Mini")
+        await model.load()
+        await model.notices.waitForPermission()
+        #expect(center.requests == 0)
+
+        model.importFiles([try audio("a.wav")])
+        try await wait { model.jobs.isEmpty }
+        await model.notices.waitForPermission()
+
+        #expect(center.requests == 1)
+        #expect(model.notices.permission == .allowed)
+    }
+
+    @Test func theEndIsToldOnlyWhenBilbyIsNotInFront() async throws {
+        let engine = addEngine("Mini")
+        frontmost.isFrontmost = true
+        let meeting = try await transcribed(by: engine)
+        await model.notices.waitForPosts()
+        #expect(center.posted.isEmpty)
+
+        frontmost.isFrontmost = false
+        model.retranscribe(meeting.id, navigation: AppNavigation())
+        try await wait { model.jobs.isEmpty }
+        await model.notices.waitForPosts()
+
+        let length = Wording.audioLength(meeting.duration)
+        #expect(
+            center.posted == [
+                Notice(meetingID: meeting.id, title: "Point", body: localized("Transcript ready · \(length) of audio"))
+            ])
+    }
+
+    @Test func aStoppedTranscriptionIsToldWithItsCause() async throws {
+        let engine = addEngine("Mini", .status(401, ""))
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await wait { model.jobs.isEmpty }
+        await model.notices.waitForPosts()
+
+        #expect(center.posted.map(\.meetingID) == [id])
+        #expect(center.posted.first?.body == localized("Transcription stopped: key refused by \(host(of: engine))"))
+    }
+
+    private func waitUntilTranscribing(_ id: UUID) async throws {
+        try await wait { isUploading(id) }
+        model.jobs[id]?.step = .transcribing(since: .now, chunk: 1, plan: UploadPlan(sizes: [1]))
+    }
+
+    @Test func noticesTurnedOffAreNeitherAskedForNorSentNorPromised() async throws {
+        addEngine("Slow", .silent)
+        model.notices.isEnabled = false
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await waitUntilTranscribing(id)
+
+        #expect(try !card(of: id).note.contains(localized("You can do something else, Bilby will let you know.")))
+        model.cancel(id)
+        await model.notices.waitForPermission()
+        #expect(center.requests == 0)
+        #expect(center.posted.isEmpty)
+    }
+
+    @Test func theCardPromisesANoticeOnlyWhenMacOSAllowsIt() async throws {
+        addEngine("Slow", .silent)
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await waitUntilTranscribing(id)
+        await model.notices.waitForPermission()
+        let promise = localized("You can do something else, Bilby will let you know.")
+        #expect(try card(of: id).note.contains(promise))
+
+        center.set(.denied)
+        await model.notices.refresh()
+
+        #expect(try !card(of: id).note.contains(promise))
+        model.cancel(id)
+    }
+
+    @Test func aRetryAfterUnreadableAudioSaysWhereTheAudioWouldGo() async throws {
+        let local = addEngine("Local")
+        let meeting = try await transcribed(by: local)
+        try FileManager.default.removeItem(at: store.audioURL(for: meeting.id))
+        model.retranscribe(meeting.id, navigation: AppNavigation())
+        try await wait { model.jobs.isEmpty }
+
+        let cloud = addEngine("Cloud")
+        engines.makeDefault(cloud)
+
+        let card = try card(of: meeting.id)
+        #expect(card.actions.contains(.retry))
+        #expect(card.note.contains(AudioRoute.place(of: try #require(engines.account(for: cloud)))))
+    }
+
+    @Test func aRefusalOfAKeyAlreadyReplacedIsNotBlamedOnTheNewOne() async throws {
+        let engine = addEngine("Mini", .keyedLate("new-key"))
+        await model.load()
+        let id = model.importFiles([try audio("a.wav")])[0]
+        try await wait { isUploading(id) }
+
+        engines.changeKey("new-key", of: engine)
+        try await wait { model.jobs.isEmpty }
+        await model.diskWorkDone(for: id)
+
+        #expect(status(of: id) == TranscriptionStatus.State.none)
+        #expect(try await storedState(of: id) == TranscriptionStatus.State.none)
     }
 }

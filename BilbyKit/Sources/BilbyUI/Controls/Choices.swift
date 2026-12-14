@@ -111,7 +111,7 @@ private struct SwitchButtonStyle: ButtonStyle {
                         .shadow(color: Color(.shadow), radius: 1, y: 1)
                         .padding(2)
                 }
-                .frame(width: 30, height: 18)
+                .frame(width: SwitchSize.width, height: SwitchSize.height)
                 .focusRing(isFocused, radius: 9)
                 .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: isOn)
         }

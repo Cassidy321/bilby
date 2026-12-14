@@ -177,4 +177,6 @@ public enum TranscriptionFailure: String, Codable, Hashable, Sendable {
     case rejected
     case unreadable
     case local
+    case audioUnreadable
+    case alreadyRunning
 }

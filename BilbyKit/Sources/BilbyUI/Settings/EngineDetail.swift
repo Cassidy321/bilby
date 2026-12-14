@@ -22,16 +22,17 @@ struct EngineDetail: View {
         self.engine = engine
         self.navigation = navigation
         _draft = State(initialValue: EngineDraft(engine))
+        _showsAdvanced = State(initialValue: navigation.editedEngine == engine.id)
     }
 
     private var account: Account? { engines.account(for: engine) }
     private var preset: Preset? { account.flatMap(engines.preset) }
-    private var key: MaskedKey? { engines.keyEndings[engine.accountID].map(MaskedKey.init) }
+    private var key: MaskedKey? { engines.keyEndings[engine.accountID].map { MaskedKey(ending: $0) } }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                EngineHeader(engines: engines, engine: engine)
+                EngineHeader(engines: engines, engine: engine, navigation: navigation)
                 Hairline()
                     .padding(.vertical, Spacing.space4)
                 form
@@ -60,8 +61,26 @@ struct EngineDetail: View {
         .onChange(of: engine) { _, engine in draft.follow(engine) }
     }
 
+    private var reason: String? {
+        navigation.editedEngine == engine.id ? navigation.editReason : nil
+    }
+
     private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let reason {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    StatusIcon(badge: .failure)
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                    Text(reason)
+                        .textStyle(.small)
+                        .foregroundStyle(Color(.text2))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .padding(.leading, FormLabelWidth.settings + Spacing.space3)
+                .padding(.bottom, Spacing.space1)
+                .accessibilityElement(children: .combine)
+            }
             Group {
                 FormRow(label: "Model:") {
                     SuggestionField(
@@ -177,6 +196,7 @@ struct EngineDetail: View {
 private struct EngineHeader: View {
     let engines: EnginesModel
     let engine: Engine
+    let navigation: AppNavigation
     @FocusState private var testIsFocused: Bool
 
     var body: some View {
@@ -229,8 +249,20 @@ private struct EngineHeader: View {
                 .buttonStyle(.bilby)
                 .disabled(engines.settings.isReadOnly)
             }
+            if engines.status(of: engine).isKeyRefused {
+                Button {
+                    navigation.open(.changeKey(engine.id))
+                } label: {
+                    Text("Change Key…", bundle: .module)
+                }
+                .buttonStyle(.bilby)
+                .disabled(engines.settings.isReadOnly)
+            }
             TestButton(engines: engines, engine: engine)
                 .focused($testIsFocused)
+        }
+        .onChange(of: engines.status(of: engine).isKeyRefused) { wasRefused, isRefused in
+            if wasRefused, !isRefused { testIsFocused = true }
         }
     }
 

@@ -57,6 +57,10 @@ enum Wording {
         text.prefix(1).uppercased() + text.dropFirst()
     }
 
+    static func uncapitalized(_ text: String) -> String {
+        text.prefix(1).lowercased() + text.dropFirst()
+    }
+
     static func spelledCount(_ count: Int) -> String {
         guard count < 10 else { return count.formatted() }
         let formatter = NumberFormatter()
