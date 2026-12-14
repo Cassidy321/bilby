@@ -1,0 +1,138 @@
+# 5. Recording on disk
+
+Date: 2026-12-14
+Status: Accepted
+
+## Context
+
+A recorded call is two tracks, the microphone and the system audio, and each track is cut into segments: every restart of the microphone after a device change opens a new one (ADR 1). The audio has to survive a crash in the middle of a one-hour call, and the result has to fit the meeting folder of ADR 3, which already names `microphone.m4a` and `system.m4a`. Like the rest of the folder, what lands on disk stays readable in every later Bilby.
+
+On 2026-12-14 we measured which formats survive a crash (MacBook Pro M3 Pro, macOS 27.2). A throwaway tool wrote 30 s of a synthesized tone to seven files at once with `ExtAudioFile` and was killed with `kill -9`. Each file was then read back with `AVAudioFile`.
+
+| Format | Size for 30 s | After `kill -9` |
+|---|---|---|
+| 16-bit PCM in CAF | 2,816 KiB | reads 30.00 s of 30 |
+| AAC in ADTS (`.aac`) | 185 KiB | reads 29.99 s; `afinfo` estimates 68 s, as there is no index |
+| AAC in m4a | 236 KiB | unreadable |
+| AAC in CAF | 204 KiB | unreadable (-66567), 0 packets |
+| ALAC in CAF | 603 KiB | unreadable (-66567), 0 packets |
+| FLAC | 525 KiB | unreadable |
+| 16-bit PCM in WAV | 2,816 KiB | unreadable (-39), the size is never written in the header |
+
+CAF was designed for this. An Audio Data chunk of size -1 runs to the end of the file, so a reader finds the audio even when the header was never finalized. A WAV or AIFF file interrupted before its header is updated is unusable ([CAF overview](https://developer.apple.com/library/mac/documentation/musicaudio/Reference/CAFSpec/CAF_overview/CAF_overview.html), [CAF specification](https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html)). An Apple engineer gives the same advice for recordings that must survive a crash: stream PCM to disk as it is captured, and keep each fragment's start time to put the fragments back together ([Apple Developer Forums](https://developer.apple.com/forums/thread/766774)).
+
+## Decision
+
+### During the call
+
+At the click on Record, Bilby creates the meeting folder (ADR 3) with `meeting.json` and `recording.json`, so the meeting is listed at once. `origin.kind` is `recorded` and the transcription is `none`.
+
+Each track is written as 16-bit PCM in CAF, mono, at the rate its source delivers. There is one file per track and per segment: `microphone-1.caf`, `microphone-2.caf`, `system-1.caf`. 16 bits instead of the sources' 32-bit float halves the size. The quietest signal in ADR 1, the user's voice alone at −47 dBFS, still sits about 50 dB above the 16-bit noise floor.
+
+A writer outside the real-time audio thread appends the captured audio at least once per second. Every 10 seconds it flushes the files to the drive with `F_FULLFSYNC`, because `fsync` alone stops at the drive's cache (`man 2 fsync`). A crash of Bilby loses at most the last second. A kernel panic or a power cut loses at most about the last 10 seconds.
+
+### `recording.json`
+
+```json
+{
+  "formatVersion": 1,
+  "startedAt": "2026-12-14T10:42:07Z",
+  "stopReason": "user",
+  "segments": [
+    { "track": "microphone", "file": "microphone-1.caf", "start": 0.0 },
+    { "track": "system", "file": "system-1.caf", "start": 0.42 },
+    { "track": "microphone", "file": "microphone-2.caf", "start": 980.6 }
+  ],
+  "gaps": [
+    { "track": "microphone", "start": 541.3, "end": 980.6, "reason": "unavailable" }
+  ]
+}
+```
+
+- Times are seconds from `startedAt`, the click on Record. A segment's `start` is the host time of its first buffer (`mHostTime`), converted to `mach_continuous_time`, which keeps counting while the Mac sleeps. A sleep during a recording then shows as a gap, not as a shorter call.
+- A segment is added before its file is created, so every CAF file on disk is listed. The file's length gives the segment's end.
+- A gap is written without `end` when it opens. Its `end` is written when the track comes back or the recording stops. Nothing is written to a track during a gap. `reason` is one of:
+  - `unavailable`: no device, a restart after a device change, or a failed tap;
+  - `muted`: Bilby's own microphone mute (ADR 1);
+  - `paused`: Stop, then Resume within 15 seconds. Stop closes the files and Resume opens new segments.
+- `stopReason` is written when the recording ends: `user`, `lowDisk` or `interrupted`.
+- The file is replaced atomically at each change and follows the version rules of ADR 3. It stays in the folder after assembly as the record of the gaps.
+
+### After the stop
+
+When the recording has ended, Bilby assembles each track into `microphone.m4a` and `system.m4a`, in the format of `audio.m4a` for imported files (AAC, mono, 64 kbit/s). Both files start at `startedAt`. Silence fills the time before a track's first segment and its gaps, so the tracks, the transcript and playback share one timeline. Every segment is resampled to the file's rate.
+
+`audio.m4a` is still written, as the mix of the two tracks prepared for transcription: echo removed from the microphone, both normalized (ADR 1). It is what the meeting plays, and what an engine without times receives. The raw tracks cannot be played together as they are:
+- in T6 of ADR 1, the user's voice sat about 20 dB below the call;
+- on the built-in speakers, the echo in the microphone track was louder than the voice;
+- AVFoundation's audio mix can only lower a track ([volume between 0.0 and 1.0](https://developer.apple.com/documentation/avfoundation/avmutableaudiomixinputparameters/setvolume(_:at:))).
+
+Without the mix, leveling and echo removal would have to run during playback. `audio.m4a` comes from the raw tracks, so it can be rebuilt when echo removal improves.
+
+Each file costs one encode: about 11 s per hour of call, measured with `afconvert` (10 minutes of 48 kHz PCM to 64 kbit/s AAC in 1.81 s on one core of an M3 Pro). The three encodes run in parallel, in the Preparation step of the transcription card, with progress. For the first transcription, echo removal, normalization and silence removal read the CAF files, not compressed audio. Later ones read the m4a tracks.
+
+The three files are written under temporary names and moved into place. The CAF files are deleted last, after the uploads, if any, are made. A folder that still holds CAF files is therefore always assembled again from the start.
+
+### Recovery at launch
+
+A crash, a force quit or a power cut leaves the CAF files in the meeting folder. At launch, once the list is shown, Bilby finds these folders and, outside the main actor:
+1. reads each CAF file to its end, the last complete frame written;
+2. ends the recording at the latest segment end, closes any open gap there, and sets `stopReason` to `interrupted` unless a reason is already there;
+3. assembles the tracks as after a stop.
+
+Stop and Quit, from ⌘Q during a recording, closes the files, writes `stopReason` `user` and quits at once. The next launch assembles that recording the same way.
+
+The transcription stays `none`. As for any meeting after a restart, nothing is sent without a click (ADR 3).
+
+### Space on disk
+
+| | Per track | Meeting |
+|---|---|---|
+| During the call, 16-bit PCM at 48 kHz | 96 kB/s, 346 MB/h | 691 MB/h |
+| After assembly, AAC at 64 kbit/s | 28.8 MB/h | 86 MB/h with `audio.m4a` |
+
+Free space is read with `volumeAvailableCapacityForImportantUsageKey`, which Apple recommends for content the user asked for ([Checking volume storage capacity](https://developer.apple.com/documentation/foundation/checking-volume-storage-capacity)). Bilby:
+- refuses to start below 2 GB;
+- stops by itself when free space falls below 200 MB plus 120 MB per hour already recorded, so assembly always has room. It keeps everything written, with `stopReason` `lowDisk`;
+- warns 800 MB before that threshold, about an hour of recording before the stop.
+
+Each hour of call takes 691 MB and raises the threshold by 120 MB. From the 2 GB floor, the warning comes after about 1 h 14 min and the stop after about 2 h 13 min.
+
+### Transcription
+
+- **Two uploads, one per track, sent at the same time.** Each is the track's speech joined end to end, without the silences, then encoded and chunked as in ADR 4. For each piece of speech, Bilby keeps its place in the upload and in the recording, and maps every time the engine returns back to the recording. A track that stayed silent, such as the system track of a recording without a call, is not sent.
+- **Merged by time.** Microphone passages are "Me". System passages keep the engine's speaker labels, or are all "Call" when the engine does not separate voices.
+- **An engine that returns no times** (ADR 4) cannot be merged. It receives a single upload of `audio.m4a`, the two tracks mixed, and Bilby says why.
+- `transcript.raw.json` keeps each response with its track and its time map, so the merge can be redone without a new transcription.
+
+This adds one field to `transcript.json` (ADR 3). A segment gets an optional `track`, `microphone` or `system`, from which the interface names "Me". `speaker` keeps the engine's label. The field is absent for imported audio and for a single mixed upload, so `formatVersion` stays 1, and a Bilby that predates it ignores it.
+
+```json
+{ "start": 612.4, "end": 615.0, "track": "system", "speaker": "speaker_1", "text": "On reprend le budget ?" }
+```
+
+### Gaps in the transcript
+
+A gap stays in `recording.json`. The transcript opens with the `unavailable` gaps of 5 seconds or more, as clock times from `startedAt`: "Your voice is missing from 10:51 to 10:58: no microphone. The call is complete." Shorter gaps, such as a microphone switch, stay in `recording.json` only.
+
+### Alternatives considered
+
+- **m4a during the call**, or any other compressed format except ADTS: unreadable after `kill -9`.
+- **AAC in ADTS**, which survives the crash at 60 MB/h instead of 690:
+  - the audio would be compressed before echo removal and normalization, and the codec's noise would limit what echo removal can take out;
+  - it would be compressed a second time, because segments at different rates have to be decoded and encoded again into one m4a;
+  - ADTS does not signal the encoder's priming ([TN2258](https://developer.apple.com/library/archive/technotes/tn2258/_index.html)). Read back with `AVAudioFile`, an ADTS file started 2112 frames late (44 ms at 48 kHz) while an m4a landed on the exact frame (checked on 2026-12-14). Every segment would have to be trimmed by hand to keep the tracks aligned;
+  - there is no index: the duration is estimated (68 s for 30).
+
+  The space used during the call is already guarded by the thresholds above.
+- **WAV**: unreadable after a crash until its header is rewritten, a repair step CAF does not need.
+- **A single mixed track**, for example a mono mix streamed to a server during the call. A network cut leaves a hole, and the speaker has to be guessed where the microphone track gives "Me" for free. Echo removal also loses the call track it needs as a reference (ADR 1).
+- **A database**: ADR 3 makes files the source of truth, and CAF already survives a crash without one.
+
+## Consequences
+
+- No entitlement beyond ADR 1: everything is written inside the container.
+- Assembly needs room for its outputs before the CAF files can go: 86 MB per hour of call, up to about 115 MB with the uploads. The stop threshold keeps 120 MB per recorded hour for it. If something else takes that space during the call, the CAF files stay, and assembly waits for free space as a recovered recording does.
+- The crash test covers a crash of Bilby only. Survival of a power cut relies on the 10-second flush and was not measured.
+- Engines bill both uploads. Without their silences, the two together last about as long as the call when each side speaks half the time.
+- The capture (milestone 2b) writes the CAF files and `recording.json`. Assembly, recovery and the two uploads (2c) read them.

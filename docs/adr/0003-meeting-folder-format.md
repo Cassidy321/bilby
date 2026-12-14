@@ -34,6 +34,8 @@ A deleted meeting moves, folder and all, to `Application Support/Bilby/Deleted/`
 
 An imported file is converted to `audio.m4a` (AAC, mono) and the original is not kept: one format to play and to send. A video file keeps only its audio.
 
+A recorded call is written as ADR 5 describes, with `recording.json` and an optional `track` field in `transcript.json`.
+
 ### `meeting.json`
 
 ```json
