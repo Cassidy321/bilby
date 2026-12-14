@@ -63,7 +63,8 @@ final class MenuSession {
         }
         let anchorFrame = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let frame = placement.frame(
-            anchor: anchorFrame, contentHeight: MenuLayout(entries).height, screen: screen.visibleFrame)
+            anchor: anchorFrame, contentHeight: MenuLayout(entries).height,
+            contentWidth: placement.fitsContent ? MenuListView.idealWidth(of: entries) : 0, screen: screen.visibleFrame)
         list.choose = { [weak self] index in self?.choose(index) }
         panel.appearance = parent.effectiveAppearance
         panel.show(at: frame)

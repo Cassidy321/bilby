@@ -13,10 +13,10 @@ struct MeetingDetail: View {
     var body: some View {
         if let invitation = meetings.invitation {
             EmptyColumn(title: Text(invitation.title), message: Text(invitation.message))
-        } else if let meeting = meetings.selected {
+        } else if let meeting = meetings.shownMeeting {
             MeetingPage(meetings: meetings, meeting: meeting, navigation: navigation, focusList: focusList)
                 .id(meeting.id)
-        } else if engines.isLoaded, engines.settings.engines.isEmpty {
+        } else if meetings.section == .meetings, engines.isLoaded, engines.settings.engines.isEmpty {
             EmptyColumn(
                 title: Text("Connect a transcription engine", bundle: .module),
                 message: Text(
@@ -90,14 +90,16 @@ private struct MeetingHeader: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(meeting.origin.fileName ?? "")
-                HStack(spacing: 2) {
-                    if meetings.hasTranscript(meeting) {
-                        CopyButton(meetings: meetings, meeting: meeting, showsLabel: !isNarrow)
+                if !meeting.isDeleted {
+                    HStack(spacing: 2) {
+                        if meetings.hasTranscript(meeting) {
+                            CopyButton(meetings: meetings, meeting: meeting, showsLabel: !isNarrow)
+                        }
+                        MoreButton(meetings: meetings, meeting: meeting, navigation: navigation)
                     }
-                    MoreButton(meetings: meetings, meeting: meeting, navigation: navigation)
+                    .fixedSize()
+                    .disabled(!navigation.isMainWindowFree)
                 }
-                .fixedSize()
-                .disabled(!navigation.isMainWindowFree)
             }
             if let origin {
                 Text(origin)
@@ -106,13 +108,18 @@ private struct MeetingHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Spacing.space1)
             }
-            TimelineView(.animation(minimumInterval: 1, paused: !isTranscribing)) { _ in
-                if let card = meetings.card(for: meeting, now: .now) {
-                    StatusCardView(
-                        card: card, canAddEngine: !meetings.engines.settings.isReadOnly, perform: perform,
-                        giveFocusBack: focusList
-                    )
+            if meeting.isDeleted {
+                DeletedCard(meetings: meetings, meeting: meeting, navigation: navigation, giveFocusBack: focusList)
                     .padding(.top, ReaderSize.textGap)
+            } else {
+                TimelineView(.animation(minimumInterval: 1, paused: !isTranscribing)) { _ in
+                    if let card = meetings.card(for: meeting, now: .now) {
+                        StatusCardView(
+                            card: card, canAddEngine: !meetings.engines.settings.isReadOnly, perform: perform,
+                            giveFocusBack: focusList
+                        )
+                        .padding(.top, ReaderSize.textGap)
+                    }
                 }
             }
         }
@@ -265,7 +272,7 @@ enum MeetingMenu {
                 ) { meetings.showInFinder(meeting.id) }),
             .separator,
             .item(
-                MenuItem(title: localized("Move to Trash"), symbol: "trash", shortcut: "⌘⌫") {
+                MenuItem(title: localized("Delete"), symbol: "trash", shortcut: "⌘⌫") {
                     meetings.moveToTrash(meeting.id)
                 }),
         ]

@@ -1,5 +1,4 @@
 import BilbyCore
-import Combine
 import SwiftUI
 
 struct MeetingList: View {
@@ -13,7 +12,8 @@ struct MeetingList: View {
 
     let meetings: MeetingsModel
     let focusRequests: Int
-    @State private var today = Date.now
+
+    private var today: Date { meetings.today }
 
     private var dropped: FileHover? { meetings.hover.flatMap { $0.canDrop ? $0 : nil } }
 
@@ -47,9 +47,6 @@ struct MeetingList: View {
                 Color.clear
                     .accessibilityHidden(true)
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-            today = .now
         }
     }
 
@@ -110,33 +107,49 @@ private struct MeetingRow: View {
     let meetings: MeetingsModel
     let meeting: Meeting
     let isDimmed: Bool
+
+    var body: some View {
+        MeetingRowFrame(
+            title: meeting.title, detail: meetings.facts(of: meeting).joined(separator: " · "),
+            spoken: meetings.spoken(meeting), isSelected: meetings.selectedID == meeting.id && !isDimmed,
+            select: { meetings.selectedID = meeting.id }
+        ) {
+            if let status = meetings.rowStatus(of: meeting) {
+                RowStatusLabel(status: status)
+            }
+        }
+        .opacity(isDimmed ? 0.6 : 1)
+    }
+}
+
+struct MeetingRowFrame<Status: View>: View {
+    let title: String
+    let detail: String
+    let spoken: String
+    let isSelected: Bool
+    let select: () -> Void
+    @ViewBuilder var status: Status
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        SelectableRow(
-            isSelected: meetings.selectedID == meeting.id && !isDimmed, isOutlined: colorScheme == .dark,
-            select: { meetings.selectedID = meeting.id }
-        ) {
+        SelectableRow(isSelected: isSelected, isOutlined: colorScheme == .dark, select: select) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(meeting.title)
+                Text(title)
                     .textStyle(.strong)
                     .foregroundStyle(Color(.text))
                     .lineLimit(1)
-                Text(meetings.facts(of: meeting).joined(separator: " · "))
+                Text(detail)
                     .textStyle(.small)
                     .monospacedDigit()
                     .foregroundStyle(Color(.text2))
                     .lineLimit(1)
-                if let status = meetings.rowStatus(of: meeting) {
-                    RowStatusLabel(status: status)
-                }
+                status
             }
             .padding(.vertical, RowPadding.meeting)
             .padding(.horizontal, 10)
         }
-        .opacity(isDimmed ? 0.6 : 1)
-        .help(meeting.title)
-        .accessibilityLabel(meetings.spoken(meeting))
+        .help(title)
+        .accessibilityLabel(spoken)
     }
 }
 

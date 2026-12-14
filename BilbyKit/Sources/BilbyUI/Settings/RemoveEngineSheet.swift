@@ -7,32 +7,14 @@ struct RemoveEngineSheet: View {
     let navigation: AppNavigation
 
     var body: some View {
-        VStack(spacing: 0) {
-            SheetTitle(text: Text("Remove “\(engine.name)”?", bundle: .module))
-                .padding(.bottom, Spacing.space2)
-            Text(meetings.consequences(ofRemoving: engine).joined(separator: " "))
-                .textStyle(.body)
-                .foregroundStyle(Color(.text2))
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Spacing.space2) {
-                Button(action: navigation.cancelDialog) {
-                    Text("Cancel", bundle: .module)
-                }
-                .buttonStyle(.bilby(fillsWidth: true))
-                .keyboardShortcut(.cancelAction)
-                Button {
-                    meetings.remove(engine)
-                    navigation.finishDialog()
-                } label: {
-                    Text("Remove", bundle: .module)
-                }
-                .buttonStyle(.bilby(.danger, fillsWidth: true))
-            }
-            .padding(.top, 18)
+        DestructiveConfirmation(
+            title: Text("Remove “\(engine.name)”?", bundle: .module),
+            message: meetings.consequences(ofRemoving: engine).joined(separator: " "),
+            confirmTitle: Text("Remove", bundle: .module), cancel: navigation.cancelDialog
+        ) {
+            meetings.remove(engine)
+            navigation.finishDialog()
         }
-        .multilineTextAlignment(.center)
-        .padding(20)
-        .frame(width: PanelSize.confirmation)
     }
 }
 

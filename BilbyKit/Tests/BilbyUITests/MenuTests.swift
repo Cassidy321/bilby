@@ -102,6 +102,38 @@ struct MenuTests {
         #expect(tall.height == 436)
     }
 
+    @Test func theActionsMenuIsAsWideAsItsLongestRowInEveryLanguage() throws {
+        let path = try #require(Bundle.module.path(forResource: "fr", ofType: "lproj"))
+        let french = try #require(Bundle(path: path))
+        for translate in [{ (key: String) in key }, { french.localizedString(forKey: $0, value: nil, table: nil) }] {
+            let rows: [(title: String, symbol: String, shortcut: String?)] = [
+                (translate("Rename"), "pencil", nil), (translate("Transcribe Again"), "arrow.clockwise", nil),
+                (translate("Show in Finder"), "folder", "⇧⌘R"), (translate("Delete"), "trash", "⌘⌫"),
+            ]
+            let entries = rows.map {
+                MenuEntry.item(MenuItem(title: $0.title, symbol: $0.symbol, shortcut: $0.shortcut) {})
+            }
+            let needed =
+                rows.map { row in
+                    let title = (row.title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13)])
+                        .width
+                    let shortcut = row.shortcut.map {
+                        6 + Spacing.space3
+                            + ($0 as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)]).width
+                    }
+                    return MenuLayout.padding * 2 + 8 * 2 + IconSize.slot + 6 + title + (shortcut ?? 0)
+                }.max() ?? 0
+            let width = MenuListView.idealWidth(of: entries)
+            let button = CGRect(x: 900, y: 500, width: 26, height: 22)
+            let frame = MenuPlacement.actionsButton.frame(
+                anchor: button, contentHeight: MenuLayout(entries).height, contentWidth: width, screen: screen)
+
+            #expect(width >= needed.rounded(.down))
+            #expect(width <= needed + 2)
+            #expect(frame.width == width)
+        }
+    }
+
     @Test func layoutAndHitTestingAgree() {
         let layout = MenuLayout(entries)
         #expect(layout.height == 181)

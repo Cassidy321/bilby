@@ -5,6 +5,11 @@ import Testing
 
 struct MeetingFormatTests {
     private let date = Date(timeIntervalSince1970: 1_796_981_400)
+    private let calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
 
     @Test func meetingUsesTheKeysOfTheADR() throws {
         let id = try #require(UUID(uuidString: "8F1C2A4E-5B7D-4C1E-9A3F-2D6B8E0C1F47"))
@@ -207,5 +212,63 @@ struct MeetingFormatTests {
         #expect(done.replaced(by: TranscriptionStatus(state: .done, result: newer)).result == newer)
         #expect(TranscriptionStatus(state: .none).replaced(by: TranscriptionStatus(state: .running)).state == .running)
         #expect(TranscriptionStatus(state: .failed).replaced(by: TranscriptionStatus(state: .none)).state == .none)
+    }
+
+    @Test func theDeletionDateIsOptionalAndUsesTheKeyOfTheADR() throws {
+        let kept = Meeting(title: "Weekly sync", createdAt: date, origin: .imported("weekly-sync.mp3"))
+        let deleted = Meeting(
+            title: "Weekly sync", createdAt: date, origin: .imported("weekly-sync.mp3"),
+            deletedAt: date.addingTimeInterval(0.6))
+
+        let keptJSON = try #require(String(data: BilbyJSON.encoder().encode(kept), encoding: .utf8))
+        let deletedData = try BilbyJSON.encoder().encode(deleted)
+        let deletedJSON = try #require(String(data: deletedData, encoding: .utf8))
+
+        #expect(!keptJSON.contains("deletedAt"))
+        #expect(deletedJSON.contains("\"deletedAt\" : \"2026-12-11T"))
+        #expect(try BilbyJSON.decoder().decode(Meeting.self, from: deletedData) == deleted)
+        #expect(deleted.deletedAt == date)
+    }
+
+    @Test(arguments: [
+        (0, 30, false), (1, 29, false), (2, 28, false), (29, 1, false), (30, 0, false), (31, 0, true), (45, 0, true),
+    ])
+    func aDeletedMeetingIsKeptThirtyCalendarDays(daysAgo: Int, left: Int, isExpired: Bool) throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 0, minute: 1)))
+        let deletedAt = try #require(
+            calendar.date(byAdding: DateComponents(day: -daysAgo, hour: 23), to: calendar.startOfDay(for: now)))
+
+        #expect(RecentlyDeleted.daysSince(deletedAt, now: now, calendar: calendar) == daysAgo)
+        #expect(RecentlyDeleted.daysLeft(deletedAt, now: now, calendar: calendar) == left)
+        #expect(RecentlyDeleted.isExpired(deletedAt, now: now, calendar: calendar) == isExpired)
+    }
+
+    @Test func theLastDayIsTheDayBeforeTheMeetingIsErased() throws {
+        let deletedAt = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 18)))
+        let lastDay = RecentlyDeleted.lastDay(deletedAt, calendar: calendar)
+
+        #expect(
+            calendar.dateComponents([.year, .month, .day], from: lastDay)
+                == DateComponents(year: 2027, month: 1, day: 12))
+        #expect(!RecentlyDeleted.isExpired(deletedAt, now: lastDay.addingTimeInterval(86_399), calendar: calendar))
+        #expect(RecentlyDeleted.isExpired(deletedAt, now: lastDay.addingTimeInterval(86_400), calendar: calendar))
+    }
+
+    @Test func aMeetingDeletedLateInTheEveningIsKeptMoreThanThirtyFullDays() throws {
+        let deletedAt = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 23, minute: 59)))
+        let thirtyDaysLater = deletedAt.addingTimeInterval(30 * 86_400)
+
+        #expect(!RecentlyDeleted.isExpired(deletedAt, now: thirtyDaysLater, calendar: calendar))
+        #expect(
+            !RecentlyDeleted.isExpired(
+                deletedAt, now: deletedAt.addingTimeInterval(29 * 86_400 + 120), calendar: calendar))
+    }
+
+    @Test func theLastDeletedComesFirst() {
+        let early = Meeting(title: "B", createdAt: date, origin: .imported("b.m4a"), deletedAt: date)
+        let late = Meeting(
+            title: "A", createdAt: date, origin: .imported("a.m4a"), deletedAt: date.addingTimeInterval(60))
+        #expect([early, late].sorted(by: Meeting.lastDeletedFirst).map(\.title) == ["A", "B"])
     }
 }

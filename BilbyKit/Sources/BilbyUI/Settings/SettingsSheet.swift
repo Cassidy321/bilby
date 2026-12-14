@@ -117,6 +117,8 @@ struct SettingsDialogView: View {
                 if let engine = engine(id) {
                     RemoveEngineSheet(meetings: meetings, engine: engine, navigation: navigation)
                 }
+            case .eraseMeetings(let ids):
+                EraseMeetingsSheet(meetings: meetings, ids: ids, navigation: navigation)
             }
         }
         .background(Color(.bgPanel))
@@ -137,6 +139,40 @@ struct SheetTitle: View {
             .textStyle(.sheet)
             .foregroundStyle(Color(.text))
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct DestructiveConfirmation: View {
+    let title: Text
+    let message: String
+    let confirmTitle: Text
+    let cancel: () -> Void
+    let confirm: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetTitle(text: title)
+                .padding(.bottom, Spacing.space2)
+            Text(message)
+                .textStyle(.body)
+                .foregroundStyle(Color(.text2))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Spacing.space2) {
+                Button(action: cancel) {
+                    Text("Cancel", bundle: .module)
+                }
+                .buttonStyle(.bilby(fillsWidth: true))
+                .keyboardShortcut(.cancelAction)
+                Button(action: confirm) {
+                    confirmTitle
+                }
+                .buttonStyle(.bilby(.danger, fillsWidth: true))
+            }
+            .padding(.top, 18)
+        }
+        .multilineTextAlignment(.center)
+        .padding(20)
+        .frame(width: PanelSize.confirmation)
     }
 }
 

@@ -19,6 +19,8 @@ Meetings live in `Application Support/Bilby/Meetings/` inside the app container.
 
 Each meeting is one folder named after a UUID. The title lives in `meeting.json`, so renaming a meeting moves nothing.
 
+A deleted meeting moves, folder and all, to `Application Support/Bilby/Deleted/`, next to `Meetings/`, and Bilby lists it under Recently Deleted. Recovering it moves the folder back. Bilby erases a folder at launch or at midnight once more than 30 calendar days have passed since its deletion, so a meeting always stays at least 30 full days. Nothing goes to the Mac's Trash: from the sandbox, the Finder cannot put a folder back, and the folder name says nothing to the user.
+
 ### Files
 
 | File | Written | Content |
@@ -55,6 +57,7 @@ Optional fields, absent from the files written before them, which stay readable 
 | `origin.fileSize` | size of the imported file, in bytes |
 | `transcription.httpStatus` | HTTP status of a failure, so the app can still name it after a restart |
 | `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload, `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent |
+| `deletedAt` | when the meeting was deleted, written before its folder moves to `Deleted/` and removed when it comes back. A meeting from a newer Bilby is never rewritten: its folder's modification date stands in |
 
 ```json
 "transcription": {

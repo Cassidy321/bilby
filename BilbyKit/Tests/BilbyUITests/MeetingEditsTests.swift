@@ -15,7 +15,6 @@ final class MeetingEditsTests {
         #"{"text":"Hello","segments":[{"start":0,"end":1.2,"text":"Hello","speaker":"speaker_0"}]}"#
 
     private let folder = Scratch.folder.appending(path: "edits")
-    private let trash: URL
     private let client = EngineClient(session: StubProtocol.session())
     private let engines: EnginesModel
     private let said = OSAllocatedUnfairLock(initialState: [String]())
@@ -25,13 +24,12 @@ final class MeetingEditsTests {
 
     init() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        trash = folder.appending(path: "Trash")
         engines = EnginesModel(
             registry: EngineRegistry(
                 store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore()),
             tester: EngineTester(client: client, workFolder: folder),
             defaults: try Scratch.defaults())
-        store = MeetingStore(root: folder.appending(path: "Meetings"), trash: .folder(trash))
+        store = MeetingStore(root: folder.appending(path: "Meetings"))
         model = MeetingsModel(engines: engines, transcriber: Transcriber(store: store)) { _, _ in }
         use(store)
         undo.groupsByEvent = false
@@ -101,8 +99,15 @@ final class MeetingEditsTests {
     }
 
     private func trashed() throws -> [URL] {
-        guard FileManager.default.fileExists(atPath: trash.path) else { return [] }
-        return try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
+        guard FileManager.default.fileExists(atPath: store.deletedRoot.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(at: store.deletedRoot, includingPropertiesForKeys: nil)
+    }
+
+    private func saveTranscript(for id: UUID) async throws {
+        let transcript = Transcript(
+            createdAt: .now, engine: EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m"),
+            timing: .segment, segments: [Segment(start: 0, end: 1, speaker: "speaker_1", text: "Bonjour")])
+        try await store.saveTranscript(transcript, responses: [], for: id)
     }
 
     private func isUploading(_ id: UUID) -> Bool {
@@ -243,10 +248,13 @@ final class MeetingEditsTests {
         #expect(model.meetings.map(\.title) == ["Lundi", "Mercredi"])
         #expect(model.selectedID == meetings[2].id)
         #expect(model.listFocusRequests == focusRequests + 1)
-        #expect(said.withLock { $0 }.last == localized("\("Mardi") moved to the Trash"))
-        #expect(undo.undoActionName == localized("Move to Trash"))
+        #expect(model.deleted.map(\.title) == ["Mardi"])
+        #expect(model.sections == [.meetings, .recentlyDeleted])
+        #expect(said.withLock { $0 }.last == localized("\("Mardi") moved to Recently Deleted"))
+        #expect(undo.undoActionName == localized("Delete"))
         try await wait { try trashed().count == 1 }
         #expect(try await store.meetings().map(\.title) == ["Lundi", "Mercredi"])
+        #expect(try await store.recentlyDeleted().map(\.title) == ["Mardi"])
     }
 
     @Test func trashingTheLastMeetingSelectsTheOneAbove() async throws {
@@ -270,7 +278,8 @@ final class MeetingEditsTests {
 
         #expect(model.meetings.map(\.title) == ["Lundi", "Mardi"])
         #expect(model.selectedID == meetings[1].id)
-        #expect(said.withLock { $0 }.last == localized("\("Mardi") put back"))
+        #expect(said.withLock { $0 }.last == localized("\("Mardi") recovered"))
+        #expect(model.deleted.isEmpty)
         try await wait { try await store.meetings().count == 2 && trashed().isEmpty }
         #expect(try Data(contentsOf: store.audioURL(for: meetings[1].id)) == Data("audio".utf8))
 
@@ -295,10 +304,7 @@ final class MeetingEditsTests {
 
     @Test func aMeetingPutBackShowsItsTranscriptAtOnce() async throws {
         let meeting = try #require(try await stored("Lundi").first)
-        let transcript = Transcript(
-            createdAt: .now, engine: EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m"),
-            timing: .segment, segments: [Segment(start: 0, end: 1, speaker: "speaker_1", text: "Bonjour")])
-        try await store.saveTranscript(transcript, responses: [], for: meeting.id)
+        try await saveTranscript(for: meeting.id)
         undoable { model.moveToTrash(meeting.id) }
         try await wait { try trashed().count == 1 }
 
@@ -326,14 +332,34 @@ final class MeetingEditsTests {
     }
 
     @Test func aMeetingThatCannotGoToTheTrashComesBackWithAMessage() async throws {
-        use(MeetingStore(root: folder.appending(path: "Meetings"), trash: .failing))
+        let blocked = folder.appending(path: "Blocked")
+        try Data().write(to: blocked)
+        use(MeetingStore(root: folder.appending(path: "Meetings"), deletedRoot: blocked))
         let meetings = try await stored("Lundi", "Mardi")
 
         undoable { model.moveToTrash(meetings[0].id) }
 
         #expect(model.meetings.map(\.title) == ["Mardi"])
+        #expect(model.deleted.map(\.title) == ["Lundi"])
         try await wait { model.failure != nil }
         #expect(model.meetings.map(\.title) == ["Lundi", "Mardi"])
+        #expect(model.deleted.isEmpty)
+        #expect(model.failure?.hasPrefix(localized("Bilby couldn’t delete “\("Lundi")”: \("")")) == true)
+        #expect(try await store.meetings().count == 2)
+    }
+
+    @Test func aMeetingErasedBeforeItCouldLeaveComesBackWithAMessage() async throws {
+        let blocked = folder.appending(path: "Blocked")
+        try Data().write(to: blocked)
+        use(MeetingStore(root: folder.appending(path: "Meetings"), deletedRoot: blocked))
+        let meetings = try await stored("Lundi", "Mardi")
+
+        undoable { model.moveToTrash(meetings[0].id) }
+        model.erase([meetings[0].id])
+        await model.diskWorkDone(for: meetings[0].id)
+
+        #expect(model.meetings.map(\.title) == ["Lundi", "Mardi"])
+        #expect(model.failure?.hasPrefix(localized("Bilby couldn’t delete “\("Lundi")”: \("")")) == true)
         #expect(try await store.meetings().count == 2)
     }
 
@@ -348,7 +374,7 @@ final class MeetingEditsTests {
         #expect(model.meetings.map(\.title) == ["Lundi", "Mardi"])
         try await wait { model.failure != nil }
         #expect(model.meetings.map(\.title) == ["Mardi"])
-        #expect(model.failure?.hasPrefix(localized("Bilby couldn’t put “\("Lundi")” back: \("")")) == true)
+        #expect(model.failure?.hasPrefix(localized("Bilby couldn’t recover “\("Lundi")”: \("")")) == true)
     }
 
     @Test func trashingDuringTheImportStopsItAndUndoImportsTheFileAgain() async throws {
@@ -360,6 +386,7 @@ final class MeetingEditsTests {
         undoable { model.moveToTrash(id) }
 
         #expect(model.meetings.isEmpty)
+        #expect(model.deleted.isEmpty)
         #expect(model.jobs.isEmpty)
         try await wait { !FileManager.default.fileExists(atPath: store.folder(for: id).path) }
         #expect(try trashed().isEmpty)
@@ -386,6 +413,8 @@ final class MeetingEditsTests {
 
         #expect(model.meetings.isEmpty)
         #expect(model.jobs.isEmpty)
+        #expect(
+            said.withLock { $0 }.last == localized("\("Appel 01") moved to Recently Deleted. Transcription cancelled."))
         try await wait { try trashed().count == 1 }
         let inTrash = try #require(try trashed().first)
         let saved = try Data(contentsOf: inTrash.appending(path: MeetingStore.meetingFile))
@@ -398,16 +427,173 @@ final class MeetingEditsTests {
         #expect(model.canTranscribe(back))
     }
 
-    @Test func aMeetingPutBackFromTheFinderShowsAtTheNextLaunch() async throws {
+    @Test func aDeletedMeetingIsListedAgainAtTheNextLaunchAndCanBePutBack() async throws {
+        let meetings = try await stored("Lundi", "Mardi")
+        undoable { model.moveToTrash(meetings[0].id) }
+        try await wait { try trashed().count == 1 }
+
+        use(store)
+        await model.load()
+
+        #expect(model.meetings.map(\.title) == ["Mardi"])
+        #expect(model.deleted.map(\.title) == ["Lundi"])
+        #expect(model.deleted.first?.deletedAt != nil)
+        undoable { model.putBack(meetings[0].id) }
+        #expect(model.meetings.map(\.title) == ["Lundi", "Mardi"])
+        #expect(model.deleted.isEmpty)
+        try await wait { try await store.meetings().count == 2 && trashed().isEmpty }
+    }
+
+    @Test func puttingBackFromRecentlyDeletedStaysThereAndCanBeUndone() async throws {
+        let meetings = try await stored("Lundi", "Mardi", "Mercredi")
+        undoable { model.moveToTrash(meetings[0].id, at: .now.addingTimeInterval(-60)) }
+        undoable { model.moveToTrash(meetings[1].id, at: .now.addingTimeInterval(-30)) }
+        model.show(.recentlyDeleted)
+        #expect(model.section == .recentlyDeleted)
+        #expect(model.deletedSelectionID == meetings[1].id)
+
+        let focusRequests = model.listFocusRequests
+        undoable { model.putBack(meetings[1].id) }
+
+        #expect(model.section == .recentlyDeleted)
+        #expect(model.listFocusRequests == focusRequests + 1)
+        #expect(model.deletedSelectionID == meetings[0].id)
+        #expect(model.meetings.map(\.title) == ["Mardi", "Mercredi"])
+        #expect(undo.undoActionName == localized("Recover"))
+        undo.undo()
+        #expect(model.deleted.map(\.title) == ["Mardi", "Lundi"])
+        #expect(undo.redoActionName == localized("Recover"))
+        try await wait { try trashed().count == 2 }
+    }
+
+    @Test func theSectionGoesBackToMeetingsWhenRecentlyDeletedEmpties() async throws {
+        let meetings = try await stored("Lundi", "Mardi")
+        model.show(.recentlyDeleted)
+        #expect(model.section == .meetings)
+        undoable { model.moveToTrash(meetings[0].id) }
+        model.show(.recentlyDeleted)
+        let focusRequests = model.listFocusRequests
+
+        undoable { model.putBack(meetings[0].id) }
+
+        #expect(model.section == .meetings)
+        #expect(model.sections == [.meetings])
+        #expect(model.selectedID == meetings[0].id)
+        #expect(model.listFocusRequests > focusRequests)
+        await model.diskWorkDone(for: meetings[0].id)
+    }
+
+    @Test func importingFromRecentlyDeletedShowsTheMeetings() async throws {
+        let meetings = try await stored("Lundi")
+        undoable { model.moveToTrash(meetings[0].id) }
+        model.show(.recentlyDeleted)
+
+        let id = model.importFiles([try audio("appel-01.wav")])[0]
+
+        #expect(model.section == .meetings)
+        #expect(model.selectedID == id)
+        try await wait { model.jobs.isEmpty }
+    }
+
+    @Test func recoveringAllBringsEveryMeetingBackAndUndoDeletesThemAgain() async throws {
+        let meetings = try await stored("Lundi", "Mardi", "Mercredi")
+        undoable { model.moveToTrash(meetings[0].id, at: .now.addingTimeInterval(-60)) }
+        undoable { model.moveToTrash(meetings[1].id, at: .now.addingTimeInterval(-30)) }
+        model.show(.recentlyDeleted)
+
+        undoable { model.putBackAll() }
+
+        #expect(model.meetings.map(\.title) == ["Lundi", "Mardi", "Mercredi"])
+        #expect(model.deleted.isEmpty)
+        #expect(model.section == .meetings)
+        #expect(model.selectedID == meetings[1].id)
+        #expect(said.withLock { $0 }.last == localized("\(2) meetings recovered"))
+        #expect(undo.undoActionName == localized("Recover All"))
+        try await wait { try await store.meetings().count == 3 && trashed().isEmpty }
+
+        undo.undo()
+
+        #expect(model.meetings.map(\.title) == ["Mercredi"])
+        #expect(model.deleted.count == 2)
+        try await wait { try trashed().count == 2 }
+    }
+
+    @Test func erasingRemovesTheMeetingsForGoodAndForgetsTheirUndo() async throws {
+        let meetings = try await stored("Lundi", "Mardi", "Mercredi")
+        undoable { model.rename(meetings[0].id, to: "Point budget") }
+        undoable { model.moveToTrash(meetings[0].id) }
+        undoable { model.moveToTrash(meetings[1].id) }
+        model.show(.recentlyDeleted)
+
+        model.erase([meetings[1].id])
+
+        #expect(model.deleted.map(\.title) == ["Point budget"])
+        #expect(said.withLock { $0 }.last == localized("\("Mardi") deleted forever"))
+        try await wait { try trashed().map(\.lastPathComponent) == [meetings[0].id.uuidString] }
+        undo.undo()
+        #expect(model.meeting(meetings[0].id)?.title == "Point budget")
+        undo.undo()
+        #expect(model.meeting(meetings[0].id)?.title == "Lundi")
+        #expect(!undo.canUndo)
+        #expect(model.meeting(meetings[1].id) == nil)
+        await model.diskWorkDone(for: meetings[0].id)
+    }
+
+    @Test func erasingEverythingEmptiesRecentlyDeleted() async throws {
+        let meetings = try await stored("Lundi", "Mardi")
+        for meeting in meetings { undoable { model.moveToTrash(meeting.id) } }
+        model.show(.recentlyDeleted)
+
+        model.erase(model.deleted.map(\.id))
+
+        #expect(model.deleted.isEmpty)
+        #expect(model.section == .meetings)
+        #expect(said.withLock { $0 }.last == localized("\(2) meetings deleted forever"))
+        #expect(!undo.canUndo)
+        try await wait { try trashed().isEmpty }
+        for meeting in meetings { await model.diskWorkDone(for: meeting.id) }
+        #expect(try trashed().isEmpty)
+        #expect(try await store.meetings().isEmpty)
+    }
+
+    @Test func aMeetingDeletedMoreThanThirtyDaysAgoIsErasedAtLaunch() async throws {
+        let meetings = try await stored("Lundi", "Mardi")
+        try await store.moveToTrash(meetings[0].id, at: .now.addingTimeInterval(-31 * 86_400))
+        try await store.moveToTrash(meetings[1].id, at: .now.addingTimeInterval(-2 * 86_400))
+
+        use(store)
+        await model.load()
+
+        #expect(model.deleted.map(\.title) == ["Mardi"])
+        try await wait { try trashed().map(\.lastPathComponent) == [meetings[1].id.uuidString] }
+    }
+
+    @Test func aMeetingWhoseTimeRunsOutWhileBilbyIsOpenIsErased() async throws {
         let meetings = try await stored("Lundi")
         undoable { model.moveToTrash(meetings[0].id) }
         try await wait { try trashed().count == 1 }
 
-        try FileManager.default.moveItem(at: try #require(try trashed().first), to: store.folder(for: meetings[0].id))
-        use(store)
-        await model.load()
+        model.eraseExpired(now: .now.addingTimeInterval(29 * 86_400))
+        #expect(model.deleted.count == 1)
+        model.eraseExpired(now: .now.addingTimeInterval(31 * 86_400))
 
-        #expect(model.meetings.map(\.title) == ["Lundi"])
+        #expect(model.deleted.isEmpty)
+        #expect(!undo.canUndo)
+        try await wait { try trashed().isEmpty }
+    }
+
+    @Test func aDeletedMeetingShowsItsTranscriptButCannotBeRenamed() async throws {
+        let meeting = try #require(try await stored("Lundi").first)
+        try await saveTranscript(for: meeting.id)
+        undoable { model.moveToTrash(meeting.id) }
+        let deleted = try #require(model.deletedMeeting(meeting.id))
+
+        await model.read(deleted)
+        model.startRenaming(meeting.id)
+
+        #expect(model.text(of: meeting.id)?.passages.map(\.text) == ["Bonjour"])
+        #expect(!model.canRename(deleted))
+        #expect(model.renamingID == nil)
     }
 
     @Test func renamingIsOneAtATimeAndStopsWhenTheMeetingLeaves() async throws {

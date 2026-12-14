@@ -22,6 +22,9 @@ public final class MeetingsModel {
 
     private(set) var isLoaded = false
     private(set) var meetings: [Meeting] = []
+    private(set) var deleted: [Meeting] = []
+    private(set) var today = Date.now
+    private(set) var section: SidebarSection = .meetings
     private(set) var jobs: [UUID: MeetingJob] = [:]
     private(set) var refusedImports: [RefusedImport] = []
     private(set) var retryDates: [UUID: Date] = [:]
@@ -30,6 +33,7 @@ public final class MeetingsModel {
     private(set) var renamingID: UUID?
     private(set) var listFocusRequests = 0
     var selectedID: UUID?
+    var deletedSelectionID: UUID?
     var hover: FileHover?
     var failure: String?
     @ObservationIgnored var pasteboard = NSPasteboard.general
@@ -43,7 +47,8 @@ public final class MeetingsModel {
     private var turns = 0
     private var loading: Task<Void, Never>?
     private var diskWork: [UUID: Task<Void, Never>] = [:]
-    private var trashedFolders: [UUID: URL] = [:]
+    private var undoTargets: [UUID: UndoTarget] = [:]
+    private var dayObserver: (any NSObjectProtocol)?
     private var activity: (any NSObjectProtocol)?
     private var copyFeedback: Task<Void, Never>?
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "meetings")
@@ -64,8 +69,24 @@ public final class MeetingsModel {
 
     var selected: Meeting? { meeting(selectedID) }
 
+    var selectedDeleted: Meeting? { deletedMeeting(deletedSelectionID) }
+
+    var shownMeeting: Meeting? { section == .recentlyDeleted ? selectedDeleted : selected }
+
+    var sections: [SidebarSection] { deleted.isEmpty ? [.meetings] : SidebarSection.allCases }
+
     func meeting(_ id: UUID?) -> Meeting? {
         meetings.first { $0.id == id }
+    }
+
+    func deletedMeeting(_ id: UUID?) -> Meeting? {
+        deleted.first { $0.id == id }
+    }
+
+    func show(_ section: SidebarSection) {
+        guard sections.contains(section) else { return }
+        self.section = section
+        if section == .recentlyDeleted, selectedDeleted == nil { deletedSelectionID = deleted.first?.id }
     }
 
     public func load() async {
@@ -90,7 +111,28 @@ public final class MeetingsModel {
             logger.error("Meetings unreadable: \(error)")
             failure = localized("Bilby couldn’t read your meetings: \(error.localizedDescription)")
         }
+        do {
+            try await store.recentlyDeleted().forEach(insertDeleted)
+        } catch {
+            logger.error("Recently deleted meetings unreadable: \(error)")
+        }
         isLoaded = true
+        eraseExpired()
+        followDays()
+    }
+
+    private func followDays() {
+        guard dayObserver == nil else { return }
+        dayObserver = NotificationCenter.default.addObserver(
+            forName: .NSCalendarDayChanged, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dayChanged() }
+        }
+    }
+
+    private func dayChanged() {
+        today = .now
+        eraseExpired(now: today)
     }
 
     @discardableResult
@@ -106,6 +148,7 @@ public final class MeetingsModel {
         }
         meetings = (drafts.map(\.meeting) + meetings).sorted(by: Meeting.newestFirst)
         selectedID = first.meeting.id
+        section = .meetings
         announce(
             drafts.count == 1
                 ? localized("Importing \(first.meeting.title)") : localized("Importing \(drafts.count) files"), .medium)
@@ -187,7 +230,7 @@ public final class MeetingsModel {
     }
 
     func canRename(_ meeting: Meeting) -> Bool {
-        !meeting.isReadOnly
+        !meeting.isReadOnly && !meeting.isDeleted
     }
 
     func startRenaming(_ id: UUID) {
@@ -208,7 +251,7 @@ public final class MeetingsModel {
         let previous = meeting.title
         guard !title.isEmpty, title != previous else { return }
         setTitle(title, of: id)
-        registerUndo(localized("Rename")) { $0.rename(id, to: previous) }
+        registerUndo(localized("Rename"), for: id) { $0.rename(id, to: previous) }
         guard jobs[id]?.isImporting != true else { return }
         saveTitle(title, of: id, revertingTo: previous)
     }
@@ -228,7 +271,44 @@ public final class MeetingsModel {
         }
     }
 
-    func moveToTrash(_ id: UUID) {
+    func moveToTrash(_ id: UUID, at date: Date = .now) {
+        moveToTrash(id, at: date, undoName: localized("Delete"))
+    }
+
+    func putBack(_ id: UUID) {
+        guard let meeting = deletedMeeting(id) else { return }
+        putBack(meeting, reimporting: nil, undoName: localized("Recover"))
+        listFocusRequests += 1
+    }
+
+    func putBackAll() {
+        let recovered = deleted
+        guard let first = recovered.first else { return }
+        for meeting in recovered.reversed() {
+            putBack(meeting, reimporting: nil, undoName: localized("Recover All"), announces: false)
+        }
+        announce(
+            recovered.count == 1
+                ? localized("\(first.title) recovered") : localized("\(recovered.count) meetings recovered"), .high)
+    }
+
+    func erase(_ ids: [UUID]) {
+        let wanted = Set(ids)
+        let erased = deleted.filter { wanted.contains($0.id) }
+        guard let first = erased.first else { return }
+        eraseFromDisk(erased)
+        listFocusRequests += 1
+        announce(
+            erased.count == 1
+                ? localized("\(first.title) deleted forever")
+                : localized("\(erased.count) meetings deleted forever"), .high)
+    }
+
+    func eraseExpired(now: Date = .now) {
+        eraseFromDisk(deleted.filter { $0.deletedAt.map { RecentlyDeleted.isExpired($0, now: now) } == true })
+    }
+
+    private func moveToTrash(_ id: UUID, at date: Date, undoName: String) {
         guard meeting(id) != nil else { return }
         if renamingID == id { renamingID = nil }
         let job = jobs[id]
@@ -240,76 +320,121 @@ public final class MeetingsModel {
         if copiedID == id { copiedID = nil }
         if reading?.id == id { reading = nil }
         listFocusRequests += 1
-        announce(localized("\(meeting.title) moved to the Trash"), .high)
-        registerUndo(localized("Move to Trash")) { $0.putBack(meeting, reimporting: source) }
-        if source == nil {
-            onDisk(id) { [store] in
-                do {
-                    self.trashedFolders[id] = try await store.moveToTrash(id)
-                } catch {
-                    self.notTrashed(meeting, error)
-                }
+        registerUndo(undoName, for: id) { $0.putBack(meeting, reimporting: source, undoName: undoName) }
+        guard source == nil else {
+            announce(localized("Import cancelled: \(meeting.title)"), .high)
+            startWaitingJobs()
+            return
+        }
+        var trashed = meeting
+        trashed.deletedAt = BilbyJSON.wholeSeconds(date)
+        insertDeleted(trashed)
+        announce(
+            job == nil
+                ? localized("\(meeting.title) moved to Recently Deleted")
+                : localized("\(meeting.title) moved to Recently Deleted. Transcription cancelled."), .high)
+        onDisk(id) { [store] in
+            do {
+                try await store.moveToTrash(id, at: date)
+            } catch {
+                self.notTrashed(meeting, error)
             }
         }
         startWaitingJobs()
     }
 
     private func notTrashed(_ meeting: Meeting, _ error: any Error) {
-        logger.error("Meeting not moved to the Trash: \(String(describing: type(of: error)), privacy: .public)")
+        logger.error("Meeting not deleted: \(String(describing: type(of: error)), privacy: .public)")
         guard self.meeting(meeting.id) == nil else { return }
+        removeDeleted(meeting.id)
         insert(meeting)
-        failure = localized("Bilby couldn’t move “\(meeting.title)” to the Trash: \(error.localizedDescription)")
+        failure = localized("Bilby couldn’t delete “\(meeting.title)”: \(error.localizedDescription)")
     }
 
-    private func putBack(_ meeting: Meeting, reimporting source: URL?) {
+    private func putBack(_ meeting: Meeting, reimporting source: URL?, undoName: String, announces: Bool = true) {
         guard self.meeting(meeting.id) == nil else { return }
+        let trashed = deletedMeeting(meeting.id)
+        var restored = meeting
+        restored.deletedAt = nil
+        removeDeleted(meeting.id)
+        if source != nil { restored.duration = 0 }
+        insert(restored)
         if let source {
-            var draft = meeting
-            draft.duration = 0
-            insert(draft)
             jobs[meeting.id] = MeetingJob(
                 id: meeting.id, turn: nextTurn(), engineID: engines.defaultEngine?.id, importing: source)
-        } else {
-            insert(meeting)
         }
         selectedID = meeting.id
-        announce(localized("\(meeting.title) put back"), .high)
-        registerUndo(localized("Move to Trash")) { $0.moveToTrash(meeting.id) }
+        if announces { announce(localized("\(meeting.title) recovered"), .high) }
+        registerUndo(undoName, for: meeting.id) { $0.moveToTrash(meeting.id, at: .now, undoName: undoName) }
         if source == nil {
-            restoreFolder(of: meeting)
+            restoreFolder(of: restored, trashed: trashed)
         } else {
             startWaitingJobs()
         }
     }
 
-    private func restoreFolder(of meeting: Meeting) {
+    private func restoreFolder(of meeting: Meeting, trashed: Meeting?) {
         onDisk(meeting.id) { [store] in
-            let folder = self.trashedFolders.removeValue(forKey: meeting.id)
             do {
-                let restored = try await store.putBack(meeting.id, from: folder)
+                let restored = try await store.putBack(meeting.id)
                 self.replace(restored)
                 if let title = self.meeting(meeting.id)?.title, title != restored.title {
                     self.saveTitle(title, of: meeting.id, revertingTo: restored.title)
                 }
             } catch {
-                self.notPutBack(meeting, error)
+                self.notPutBack(meeting, trashed: trashed, error)
             }
         }
     }
 
-    private func notPutBack(_ meeting: Meeting, _ error: any Error) {
+    private func notPutBack(_ meeting: Meeting, trashed: Meeting?, _ error: any Error) {
         logger.error("Meeting not put back: \(String(describing: type(of: error)), privacy: .public)")
         guard self.meeting(meeting.id) != nil else { return }
         remove(meeting.id)
-        failure = localized("Bilby couldn’t put “\(meeting.title)” back: \(error.localizedDescription)")
+        if let trashed, error as? MeetingStoreError != .notFound(meeting.id) { insertDeleted(trashed) }
+        failure = localized("Bilby couldn’t recover “\(meeting.title)”: \(error.localizedDescription)")
     }
 
-    private func registerUndo(_ name: String, _ action: @escaping @MainActor (MeetingsModel) -> Void) {
+    private func eraseFromDisk(_ erased: [Meeting]) {
+        for meeting in erased {
+            removeDeleted(meeting.id)
+            forgetUndo(of: meeting.id)
+            if reading?.id == meeting.id { reading = nil }
+            onDisk(meeting.id) { [store] in
+                do {
+                    try await store.erase(meeting.id)
+                } catch {
+                    self.notErased(meeting, error)
+                }
+            }
+        }
+    }
+
+    private func notErased(_ meeting: Meeting, _ error: any Error) {
+        logger.error("Meeting not erased: \(String(describing: type(of: error)), privacy: .public)")
+        insertDeleted(meeting)
+        failure = localized("Bilby couldn’t delete “\(meeting.title)”: \(error.localizedDescription)")
+    }
+
+    private final class UndoTarget {}
+
+    private func registerUndo(
+        _ name: String, for id: UUID, _ action: @escaping @MainActor (MeetingsModel) -> Void
+    ) {
         guard let undoManager else { return }
-        undoManager.registerUndo(withTarget: self) { model in
-            MainActor.assumeIsolated { action(model) }
+        let target = undoTargets[id] ?? UndoTarget()
+        undoTargets[id] = target
+        undoManager.registerUndo(withTarget: target) { [weak self] _ in
+            MainActor.assumeIsolated {
+                if let self { action(self) }
+            }
         }
         undoManager.setActionName(name)
+    }
+
+    private func forgetUndo(of id: UUID) {
+        guard let target = undoTargets.removeValue(forKey: id) else { return }
+        undoManager?.removeAllActions(withTarget: target)
     }
 
     func jobs(using engine: Engine) -> [MeetingJob] {
@@ -384,6 +509,23 @@ public final class MeetingsModel {
         guard self.meeting(meeting.id) == nil else { return }
         meetings.append(meeting)
         meetings.sort(by: Meeting.newestFirst)
+    }
+
+    private func removeDeleted(_ id: UUID) {
+        guard let index = deleted.firstIndex(where: { $0.id == id }) else { return }
+        deleted.remove(at: index)
+        if deletedSelectionID == id {
+            deletedSelectionID = deleted.isEmpty ? nil : deleted[min(index, deleted.count - 1)].id
+        }
+        guard deleted.isEmpty, section == .recentlyDeleted else { return }
+        section = .meetings
+        listFocusRequests += 1
+    }
+
+    private func insertDeleted(_ meeting: Meeting) {
+        guard deletedMeeting(meeting.id) == nil else { return }
+        deleted.append(meeting)
+        deleted.sort(by: Meeting.lastDeletedFirst)
     }
 
     private func replace(_ meeting: Meeting) {

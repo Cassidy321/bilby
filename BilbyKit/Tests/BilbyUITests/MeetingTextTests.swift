@@ -105,6 +105,31 @@ struct MeetingTextTests {
         #expect(history(morning.addingTimeInterval(-5 * 86_400)).contains(Wording.elapsed(65)))
     }
 
+    @Test func aDeletedMeetingSaysWhenItWasDeletedAndHowLongItStays() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let now = try #require(utc.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 10)))
+        func line(daysAgo: Int) -> String {
+            Wording.deletion(now.addingTimeInterval(Double(-daysAgo) * 86_400), now: now, calendar: utc)
+        }
+
+        #expect(line(daysAgo: 0) == "\(localized("Deleted today")) · \(localized("\(30) days left"))")
+        #expect(line(daysAgo: 1) == "\(localized("Deleted yesterday")) · \(localized("\(29) days left"))")
+        #expect(line(daysAgo: 2) == "\(localized("Deleted \(2) days ago")) · \(localized("\(28) days left"))")
+        #expect(line(daysAgo: 29) == "\(localized("Deleted \(29) days ago")) · \(localized("1 day left"))")
+        #expect(line(daysAgo: 30) == "\(localized("Deleted \(30) days ago")) · \(localized("last day"))")
+    }
+
+    @Test func aDeletedRowIsSpokenWithoutTheMiddleDot() {
+        let meeting = Meeting(
+            title: "Lundi", createdAt: model.today, origin: .imported("lundi.m4a"), deletedAt: model.today)
+
+        #expect(
+            model.spokenDeletion(of: meeting)
+                == "Lundi, \(localized("Deleted today")), \(localized("\(30) days left"))")
+        #expect(model.deletion(of: meeting) == "\(localized("Deleted today")) · \(localized("\(30) days left"))")
+    }
+
     @Test func lengthsAndPositions() {
         #expect(Wording.audioLength(0.2) == localized("\(1) s"))
         #expect(Wording.audioLength(59.4) == localized("\(59) s"))

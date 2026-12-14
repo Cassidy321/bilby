@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@ deleted forever" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ supprimée définitivement"
+          }
+        }
+      }
+    },
     "%@ didn’t answer in time" : {
       "localizations" : {
         "fr" : {
@@ -141,12 +151,22 @@
         }
       }
     },
-    "%@ moved to the Trash" : {
+    "%@ moved to Recently Deleted" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ mis à la corbeille"
+            "value" : "%@ déplacée dans Suppressions récentes"
+          }
+        }
+      }
+    },
+    "%@ moved to Recently Deleted. Transcription cancelled." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ déplacée dans Suppressions récentes. Transcription annulée."
           }
         }
       }
@@ -171,12 +191,12 @@
         }
       }
     },
-    "%@ put back" : {
+    "%@ recovered" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ remis à sa place"
+            "value" : "%@ récupérée"
           }
         }
       }
@@ -311,6 +331,16 @@
         }
       }
     },
+    "%lld days left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "encore %lld jours"
+          }
+        }
+      }
+    },
     "%lld files were not imported" : {
       "localizations" : {
         "fr" : {
@@ -337,6 +367,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld h %2$@ min"
+          }
+        }
+      }
+    },
+    "%lld meetings deleted forever" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld réunions supprimées définitivement"
+          }
+        }
+      }
+    },
+    "%lld meetings recovered" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld réunions récupérées"
           }
         }
       }
@@ -393,6 +443,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld voix"
+          }
+        }
+      }
+    },
+    "1 day left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "encore 1 jour"
           }
         }
       }
@@ -667,22 +727,22 @@
         }
       }
     },
+    "Bilby couldn’t delete “%@”: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas pu supprimer « %1$@ » : %2$@"
+          }
+        }
+      }
+    },
     "Bilby couldn’t keep “%@”" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’a pas pu garder « %@ »"
-          }
-        }
-      }
-    },
-    "Bilby couldn’t move “%@” to the Trash: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby n’a pas pu mettre « %1$@ » à la corbeille : %2$@"
           }
         }
       }
@@ -707,16 +767,6 @@
         }
       }
     },
-    "Bilby couldn’t put “%@” back: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby n’a pas pu remettre « %1$@ » à sa place : %2$@"
-          }
-        }
-      }
-    },
     "Bilby couldn’t read your engines: %@" : {
       "localizations" : {
         "fr" : {
@@ -737,6 +787,16 @@
         }
       }
     },
+    "Bilby couldn’t recover “%@”: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas pu récupérer « %1$@ » : %2$@"
+          }
+        }
+      }
+    },
     "Bilby couldn’t rename “%@”: %@" : {
       "localizations" : {
         "fr" : {
@@ -753,6 +813,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’a pas pu enregistrer tes moteurs : %@"
+          }
+        }
+      }
+    },
+    "Bilby erases %@ of audio and every transcript. This can’t be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby efface %@ d’audio et toutes les transcriptions. C’est irréversible."
+          }
+        }
+      }
+    },
+    "Bilby erases %@ of audio. This can’t be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby efface %@ d’audio. C’est irréversible."
+          }
+        }
+      }
+    },
+    "Bilby erases its %@ of audio and its transcript. This can’t be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby efface son audio de %@ et sa transcription. C’est irréversible."
+          }
+        }
+      }
+    },
+    "Bilby erases its %@ of audio. This can’t be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby efface son audio de %@. C’est irréversible."
           }
         }
       }
@@ -1083,6 +1183,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteur par défaut : %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer"
+          }
+        }
+      }
+    },
+    "Delete All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout supprimer"
+          }
+        }
+      }
+    },
+    "Delete all %lld meetings forever?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement les %lld réunions ?"
+          }
+        }
+      }
+    },
+    "Delete Forever" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement"
+          }
+        }
+      }
+    },
+    "Delete “%@” forever?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement « %@ » ?"
+          }
+        }
+      }
+    },
+    "Deleted %lld days ago" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée il y a %lld jours"
+          }
+        }
+      }
+    },
+    "Deleted today" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée aujourd’hui"
+          }
+        }
+      }
+    },
+    "Deleted yesterday" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée hier"
           }
         }
       }
@@ -1427,6 +1607,16 @@
         }
       }
     },
+    "Kept until %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardée jusqu’au %@"
+          }
+        }
+      }
+    },
     "key ending in %@" : {
       "localizations" : {
         "fr" : {
@@ -1463,6 +1653,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clé refusée par %1$@ (erreur %2$@)"
+          }
+        }
+      }
+    },
+    "last day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dernier jour"
           }
         }
       }
@@ -1613,16 +1813,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modèles de ce service"
-          }
-        }
-      }
-    },
-    "Move to Trash" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre à la corbeille"
           }
         }
       }
@@ -2003,6 +2193,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recevoir les versions de test"
+          }
+        }
+      }
+    },
+    "Recently Deleted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppressions récentes"
+          }
+        }
+      }
+    },
+    "Recover" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récupérer"
+          }
+        }
+      }
+    },
+    "Recover All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout récupérer"
           }
         }
       }
@@ -2433,6 +2653,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La transcription en cours s’arrêtera, l’audio est gardé."
+          }
+        }
+      }
+    },
+    "Then Bilby will erase its %@ of audio and its transcript." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite, Bilby effacera son audio de %@ et sa transcription."
+          }
+        }
+      }
+    },
+    "Then Bilby will erase its %@ of audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite, Bilby effacera son audio de %@."
           }
         }
       }

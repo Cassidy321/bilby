@@ -22,7 +22,7 @@ let package = Package(
         ),
         .target(name: "BilbyCore", swiftSettings: swiftSettings),
         .target(name: "BilbyStorage", dependencies: ["BilbyCore"], swiftSettings: swiftSettings),
-        .target(name: "BilbyTestSupport", dependencies: ["BilbyStorage"], swiftSettings: swiftSettings),
+        .target(name: "BilbyTestSupport", swiftSettings: swiftSettings),
         .target(
             name: "BilbyEngines",
             dependencies: ["BilbyCore", "BilbyStorage"],

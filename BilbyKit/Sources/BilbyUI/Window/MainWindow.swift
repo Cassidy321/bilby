@@ -7,7 +7,6 @@ public struct MainWindow: View {
     let meetings: MeetingsModel
     let navigation: AppNavigation
     let automaticUpdates: Binding<Bool>
-    @State private var section: SidebarSection = .meetings
     @State private var listFocusRequests = 0
     @State private var listFrame = CGRect(x: 0, y: 0, width: ColumnWidth.listIdeal, height: 0)
     @State private var window: NSWindow?
@@ -27,22 +26,29 @@ public struct MainWindow: View {
 
     public var body: some View {
         NavigationSplitView(columnVisibility: shownColumns) {
-            Sidebar(selection: $section, engines: engines, navigation: navigation)
+            Sidebar(meetings: meetings, navigation: navigation)
                 .navigationSplitViewColumnWidth(
                     min: ColumnWidth.sidebar.lowerBound, ideal: ColumnWidth.sidebarIdeal,
                     max: ColumnWidth.sidebar.upperBound)
         } content: {
-            MeetingList(meetings: meetings, focusRequests: listFocusRequests)
-                .columnBackground()
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .global)
-                } action: {
-                    listFrame = $0
+            Group {
+                if meetings.section == .recentlyDeleted {
+                    DeletedList(meetings: meetings, navigation: navigation, focusRequests: listFocusRequests)
+                } else {
+                    MeetingList(meetings: meetings, focusRequests: listFocusRequests)
                 }
-                .navigationTitle(section.title)
-                .withoutNativeTitle()
-                .toolbar {
-                    ColumnTitle(title: section.title, listFrame: listFrame) {
+            }
+            .columnBackground()
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                listFrame = $0
+            }
+            .navigationTitle(meetings.section.title)
+            .withoutNativeTitle()
+            .toolbar {
+                ColumnTitle(title: meetings.section.title, listFrame: listFrame) {
+                    if meetings.section == .meetings {
                         Button(action: navigation.chooseFiles) {
                             Text("Import…", bundle: .module)
                         }
@@ -50,8 +56,9 @@ public struct MainWindow: View {
                         .disabled(!navigation.isMainWindowFree)
                     }
                 }
-                .navigationSplitViewColumnWidth(
-                    min: ColumnWidth.list.lowerBound, ideal: ColumnWidth.listIdeal, max: ColumnWidth.list.upperBound)
+            }
+            .navigationSplitViewColumnWidth(
+                min: ColumnWidth.list.lowerBound, ideal: ColumnWidth.listIdeal, max: ColumnWidth.list.upperBound)
         } detail: {
             MeetingDetail(meetings: meetings, navigation: navigation, focusList: focusList)
                 .columnBackground()
