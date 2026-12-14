@@ -121,6 +121,20 @@ struct MeetingStoreTests {
         #expect(String(decoding: reread[1].body, as: UTF8.self).contains("Suite."))
     }
 
+    @Test func aMeetingThatCannotBeWrittenIsReportedAsNotSaved() async throws {
+        let stored = meeting("Weekly", at: 100)
+        try await store.create(stored)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o555], ofItemAtPath: store.folder(for: stored.id).path)
+
+        do {
+            try await store.update(stored.id) { $0.title = "Weekly sync" }
+            Issue.record("Writing into a read-only folder succeeded")
+        } catch {
+            #expect(ImportFailure(error) == .notSaved)
+        }
+    }
+
     @Test func aTranscriptionCutByAQuitIsResetAtLaunch() async throws {
         let stored = meeting("Weekly", at: 100)
         try await store.create(stored)

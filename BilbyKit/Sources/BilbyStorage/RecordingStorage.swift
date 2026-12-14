@@ -1,0 +1,31 @@
+import BilbyCore
+import Foundation
+
+extension MeetingStore {
+    public static let recordingFile = "recording.json"
+
+    @discardableResult
+    public func updateRecording<Result: Sendable>(
+        _ id: UUID, _ change: @Sendable (inout Recording) throws -> Result
+    ) throws -> Result {
+        var recording = try recording(for: id)
+        guard !recording.isReadOnly else { throw MeetingStoreError.newerFormat(id) }
+        let result = try change(&recording)
+        try write(BilbyJSON.encoder().encode(recording), to: Self.recordingFile, for: id)
+        return result
+    }
+
+    public func recording(for id: UUID) throws -> Recording {
+        let data = try contents(of: Self.recordingFile, for: id)
+        do {
+            return try BilbyJSON.decoder().decode(Recording.self, from: data)
+        } catch {
+            if Self.formatVersion(of: data) > Recording.currentFormatVersion { throw MeetingStoreError.newerFormat(id) }
+            throw error
+        }
+    }
+
+    public nonisolated func url(of segment: Recording.Segment, for id: UUID) -> URL {
+        url(of: segment.file, for: id)
+    }
+}
