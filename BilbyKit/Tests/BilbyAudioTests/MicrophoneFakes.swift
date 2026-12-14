@@ -1,13 +1,16 @@
-import BilbyCore
 import Foundation
 import Testing
 import os
 
 @testable import BilbyAudio
+@testable import BilbyCore
 
-final class ManualTimer: MicrophoneTimer {
+final class ManualTimer: RecordingTimer {
     static let origin: UInt64 = 1_000_000_000_000
     static let timebase = Timebase(numer: 1, denom: 1)
+
+    let origin: HostTimeReading
+    let timebase: Timebase
 
     private struct Sleeper {
         let id: Int
@@ -24,6 +27,14 @@ final class ManualTimer: MicrophoneTimer {
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
+    init(
+        origin: HostTimeReading = HostTimeReading(absolute: ManualTimer.origin, continuous: ManualTimer.origin),
+        timebase: Timebase = ManualTimer.timebase
+    ) {
+        self.origin = origin
+        self.timebase = timebase
+    }
+
     var now: Double {
         Self.seconds(state.withLock { $0.now })
     }
@@ -37,8 +48,8 @@ final class ManualTimer: MicrophoneTimer {
     }
 
     func reading(at seconds: Double) -> HostTimeReading {
-        let ticks = Self.origin + UInt64((seconds * 1_000_000_000).rounded())
-        return HostTimeReading(absolute: ticks, continuous: ticks)
+        let ticks = timebase.ticks(seconds)
+        return HostTimeReading(absolute: origin.absolute + ticks, continuous: origin.continuous + ticks)
     }
 
     func sleep(for duration: Duration) async throws {
@@ -104,6 +115,7 @@ final class FakeMicrophone: MicrophoneSource {
         var stops = 0
         var shutDowns = 0
         var hung: CheckedContinuation<Void, any Error>?
+        var spokenWhileStopping: [(from: Double, to: Double, level: Float)] = []
     }
 
     let timer: ManualTimer
@@ -160,10 +172,17 @@ final class FakeMicrophone: MicrophoneSource {
     }
 
     func stop() async {
-        state.withLock { state in
+        let late = state.withLock { state in
             state.stops += 1
-            state.isRunning = false
+            defer { state.spokenWhileStopping = [] }
+            return state.isRunning ? state.spokenWhileStopping : []
         }
+        for speech in late { speak(from: speech.from, to: speech.to, level: speech.level) }
+        state.withLock { $0.isRunning = false }
+    }
+
+    func speakWhileStopping(from start: Double, to end: Double, level: Float = 0.25) {
+        state.withLock { $0.spokenWhileStopping.append((start, end, level)) }
     }
 
     func shutDown() async {
@@ -204,14 +223,14 @@ final class FakeMicrophone: MicrophoneSource {
     }
 }
 
-final class StateLog: Sendable {
-    private let states = OSAllocatedUnfairLock(initialState: [MicrophoneState]())
+final class StreamLog<Element: Sendable>: Sendable {
+    private let elements = OSAllocatedUnfairLock(initialState: [Element]())
     private let finished = OSAllocatedUnfairLock(initialState: false)
 
-    init(_ stream: AsyncStream<MicrophoneState>) {
-        Task { [states, finished] in
-            for await state in stream {
-                states.withLock { $0.append(state) }
+    init(_ stream: AsyncStream<Element>) {
+        Task { [elements, finished] in
+            for await element in stream {
+                elements.withLock { $0.append(element) }
             }
             finished.withLock { $0 = true }
         }
@@ -221,13 +240,17 @@ final class StateLog: Sendable {
         finished.withLock { $0 }
     }
 
-    var all: [MicrophoneState] {
-        states.withLock { $0 }
+    var all: [Element] {
+        elements.withLock { $0 }
     }
 
-    var last: MicrophoneState? {
+    var last: Element? {
         all.last
     }
+}
+
+func rounded(_ value: Double) -> Double {
+    (value * 1_000).rounded() / 1_000
 }
 
 func eventually(

@@ -36,12 +36,14 @@ final class TapLog: Sendable {
 }
 
 struct TestTime: Sendable {
+    static let click = Date(timeIntervalSince1970: 1_797_244_927)
+
     let origin: HostTimeReading
     let clock: RecordingClock
 
-    init() {
-        origin = HostTimeReading.now()
-        clock = RecordingClock(clickedAt: Date(timeIntervalSince1970: 1_797_244_927), reading: origin)
+    init(origin: HostTimeReading = .now()) {
+        self.origin = origin
+        clock = RecordingClock(clickedAt: Self.click, reading: origin)
     }
 
     func hostTime(_ seconds: TimeInterval) -> UInt64 {
@@ -58,6 +60,7 @@ final class FakeTap: SystemAudioSource {
     private let lastBuffers: [FakeBuffer]
     private let openError: FakeError?
     private let startError: FakeError?
+    private let startTakes: Duration
     private let stopTakes: Duration
     private var ring: AudioRing?
     private var producer: FakeProducer?
@@ -68,7 +71,7 @@ final class FakeTap: SystemAudioSource {
         time: TestTime, log: TapLog, format: SystemAudioFormat = SystemAudioFormat(sampleRate: 1_000),
         change: (after: Duration, format: SystemAudioFormat)? = nil, buffers: [FakeBuffer] = [],
         lastBuffers: [FakeBuffer] = [], openError: FakeError? = nil, startError: FakeError? = nil,
-        stopTakes: Duration = .zero
+        startTakes: Duration = .zero, stopTakes: Duration = .zero
     ) {
         self.time = time
         self.log = log
@@ -78,6 +81,7 @@ final class FakeTap: SystemAudioSource {
         self.lastBuffers = lastBuffers
         self.openError = openError
         self.startError = startError
+        self.startTakes = startTakes
         self.stopTakes = stopTakes
     }
 
@@ -95,6 +99,7 @@ final class FakeTap: SystemAudioSource {
 
     func start(filling ring: AudioRing) throws {
         log.record("start")
+        usleep(UInt32(startTakes / .microseconds(1)))
         if let startError { throw startError }
         self.ring = ring
         startedAt = .now

@@ -1,0 +1,550 @@
+import BilbyCore
+import BilbyStorage
+import BilbyTestSupport
+import Foundation
+import Testing
+
+@testable import BilbyAudio
+
+@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
+struct CallRecorderTests {
+    private struct Span: Equatable, CustomStringConvertible {
+        let track: Recording.Track
+        let reason: Recording.Gap.Reason
+        let start: Double
+        let end: Double?
+
+        init(_ track: Recording.Track, _ reason: Recording.Gap.Reason, _ start: Double, _ end: Double?) {
+            self.track = track
+            self.reason = reason
+            self.start = start
+            self.end = end
+        }
+
+        init(_ gap: Recording.Gap) {
+            self.init(gap.track, gap.reason, rounded(gap.start), gap.end.map(rounded))
+        }
+
+        var description: String {
+            "\(track.rawValue) \(reason.rawValue) \(start)–\(end.map { "\($0)" } ?? "open")"
+        }
+    }
+
+    private static let gigabyte: Int64 = 1_000_000_000
+
+    private let timer = ManualTimer(origin: .now(), timebase: .host)
+    private let store = MeetingStore(root: Scratch.folder.appending(path: "Meetings"))
+    private let log = TapLog()
+    private let taps: TapFactory
+    private let microphones: MicrophoneFactory
+    private let disk = FakeDisk(available: 50 * CallRecorderTests.gigabyte)
+    private let sleep = FakeSleep()
+    private let access = Flag(true)
+    private let speakers = Flag(false)
+
+    init() {
+        taps = TapFactory(time: TestTime(origin: timer.reading(at: 0)), log: log)
+        microphones = MicrophoneFactory(timer: timer, log: log)
+    }
+
+    private func recorder(
+        silenceGrace: Duration = SystemTrack.silenceGrace, stopsAtCleanup: Bool = true
+    ) -> CallRecorder {
+        let (log, access, microphones, taps, speakers) = (log, access, microphones, taps, speakers)
+        let recorder = CallRecorder(
+            store: store,
+            devices: CallDevices(
+                availableCapacity: { _ in await disk.available() }, sleep: sleep, timer: timer,
+                wallClock: { TestTime.click },
+                microphoneAccess: {
+                    log.record("access")
+                    return access.isSet
+                },
+                microphone: { microphones.make() }, tap: { taps.make() }, builtInSpeakers: { speakers.isSet },
+                silenceGrace: silenceGrace))
+        if stopsAtCleanup { Scratch.beforeCleanup { try? await recorder.stop() } }
+        return recorder
+    }
+
+    private func recording(_ id: UUID) async throws -> Recording {
+        try await store.recording(for: id)
+    }
+
+    private func gaps(_ id: UUID, _ track: Recording.Track? = nil) async throws -> [Span] {
+        try await recording(id).gaps.filter { track == nil || $0.track == track }.map(Span.init)
+    }
+
+    private func segments(_ id: UUID, _ track: Recording.Track) async throws -> [Double] {
+        try await recording(id).segments.filter { $0.track == track }.map { rounded($0.start) }
+    }
+
+    private func samples(of file: String, in id: UUID) throws -> [Int16] {
+        try SegmentFile.samples(of: store.url(of: file, for: id))
+    }
+
+    private func calls(_ name: String) -> Int {
+        log.all.count { $0 == name }
+    }
+
+    private func microphoneRuns(_ count: Int = 1, sourceLocation: SourceLocation = #_sourceLocation) async {
+        await eventually("microphone \(count) runs", sourceLocation: sourceLocation) {
+            microphones.all.count == count && microphones.last?.isRunning == true
+        }
+    }
+
+    private func expectSleep(
+        at seconds: Double, count: Int = 1, sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await eventually("\(count) sleeps until \(seconds) in \(timer.deadlines)", sourceLocation: sourceLocation) {
+            timer.deadlines.count { abs($0 - seconds) < 0.000_1 } >= count
+        }
+    }
+
+    private func tick(to seconds: Double) async {
+        timer.advance(to: seconds)
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+
+    @Test func refusesToStartBelowTwoGigabytesAndCreatesNothing() async throws {
+        disk.set(2 * Self.gigabyte - 1)
+        let recorder = recorder()
+
+        await #expect(throws: CallRecorder.StartError.notEnoughSpace(available: 2 * Self.gigabyte - 1)) {
+            try await recorder.start(title: "Appel")
+        }
+
+        #expect(log.all.isEmpty)
+        #expect(try await store.meetings().isEmpty)
+        #expect(sleep.taken == 0)
+    }
+
+    @Test func aRefusedMicrophoneCreatesNothingAndNeverOpensTheTap() async throws {
+        access.set(false)
+        let recorder = recorder()
+
+        await #expect(throws: CallRecorder.StartError.microphoneDenied) {
+            try await recorder.start(title: "Appel")
+        }
+
+        #expect(log.all == ["access"])
+        #expect(try await store.meetings().isEmpty)
+        #expect(sleep.taken == 0)
+    }
+
+    @Test func asksForTheMicrophoneThenCreatesTheMeetingThenStartsTheMicrophoneThenTheTap() async throws {
+        let recorder = recorder()
+
+        let id = try await recorder.start(title: "Appel")
+        await eventually("the tap starts") { calls("start") == 1 }
+
+        #expect(log.all == ["access", "microphone", "open", "start"])
+        #expect(try await store.meeting(id).origin.kind == .recorded)
+        #expect(try await recording(id).segments.isEmpty)
+        #expect(sleep.held == 1)
+        await #expect(throws: CallRecorder.StartError.alreadyStarted) { try await recorder.start(title: "Appel") }
+    }
+
+    @Test func stoppingClosesBothTracksAtTheClickWritesTheReasonAndLetsTheMacSleep() async throws {
+        taps.then(
+            .init(
+                buffers: [.level(0.5, at: 0.2, frames: 100)], lastBuffers: [.level(0.5, at: 0.3, frames: 200)]))
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        await tick(to: 0.4)
+        microphones.last?.speak(from: 0.1, to: 0.35, level: 0.25)
+        microphones.last?.speakWhileStopping(from: 0.35, to: 0.6, level: 0.25)
+        await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 100 }
+
+        try await recorder.stop()
+
+        let recording = try await recording(id)
+        #expect(recording.stopReason == .user)
+        #expect(try await segments(id, .microphone) == [0.1])
+        #expect(try await segments(id, .system) == [0.2])
+        #expect(try samples(of: "microphone-1.caf", in: id).count == 14_400)
+        #expect(try samples(of: "system-1.caf", in: id).count == 200)
+        #expect(try SegmentFile.dataSize(of: store.url(of: "microphone-1.caf", for: id)) == 4 + 28_800)
+        #expect(try SegmentFile.dataSize(of: store.url(of: "system-1.caf", for: id)) == 4 + 400)
+        #expect(recording.gaps.isEmpty)
+        #expect(sleep.held == 0)
+        await eventually("the statuses end") { statuses.isFinished }
+        #expect(statuses.last?.phase == .stopped(.user))
+        #expect(abs((statuses.last?.duration ?? 0) - 0.4) < 0.000_1)
+    }
+
+    @Test func pausingThenResumingLeavesPausedGapsAndOpensNewSegments() async throws {
+        taps.then(.init(buffers: [.level(0.5, at: 0.2, frames: 300)]))
+        taps.then(.init(buffers: [.level(0.5, at: 5.2, frames: 300)]))
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0.1, to: 1.0)
+        await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 300 }
+
+        await tick(to: 1.0)
+        await recorder.pause()
+        #expect(sleep.held == 0)
+        await tick(to: 5.0)
+        try await recorder.resume()
+        await microphoneRuns(2)
+        microphones.last?.speak(from: 5.1, to: 6.0)
+        await eventually("the call is written again") { (try? samples(of: "system-2.caf", in: id).count) == 300 }
+        await tick(to: 6.0)
+        try await recorder.stop()
+
+        #expect(try await segments(id, .microphone) == [0.1, 5.1])
+        #expect(try await segments(id, .system) == [0.2, 5.2])
+        #expect(
+            try await gaps(id) == [
+                Span(.microphone, .paused, 1.0, 5.0), Span(.system, .paused, 1.0, 5.0),
+            ])
+        #expect(try await recording(id).stopReason == .user)
+        #expect(sleep.taken == 2)
+        #expect(sleep.held == 0)
+        #expect(calls("open") == 2)
+    }
+
+    @Test func stoppingWhilePausedEndsTheRecordingWhereItPaused() async throws {
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0, to: 1.0)
+
+        await tick(to: 1.0)
+        await recorder.pause()
+        await tick(to: 9.0)
+        try await recorder.stop()
+
+        #expect(try await recording(id).stopReason == .user)
+        #expect(try await gaps(id).isEmpty)
+        await eventually("the statuses end") { statuses.isFinished }
+        #expect(
+            statuses.all.contains {
+                if case .paused(let since) = $0.phase { abs(since - 1.0) < 0.000_1 } else { false }
+            })
+        #expect(statuses.last?.phase == .stopped(.user))
+        #expect(abs((statuses.last?.duration ?? 0) - 1.0) < 0.000_1)
+        #expect(calls("open") == 1)
+    }
+
+    @Test func aNewFormatRestartsTheCallTrackAfterACalmSecondInANewSegment() async throws {
+        taps.then(
+            .init(
+                buffers: [.level(0.5, at: 0, frames: 100)],
+                change: (.milliseconds(100), SystemAudioFormat(sampleRate: 500))))
+        taps.then(.init(buffers: [.level(0.25, at: 1.5, frames: 100)]))
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+        await eventually("the first tap fails") { calls("stop") == 1 }
+        await expectSleep(at: 1.0)
+
+        await tick(to: 0.99)
+        #expect(calls("open") == 1)
+        await tick(to: 1.0)
+        await eventually("the tap opens again") { calls("start") == 2 }
+        await eventually("the call is written again") { (try? samples(of: "system-2.caf", in: id).count) == 100 }
+        await tick(to: 2.0)
+        try await recorder.stop()
+
+        #expect(try await segments(id, .system) == [0, 1.5])
+        #expect(try await gaps(id, .system) == [Span(.system, .unavailable, 0.1, 1.0)])
+        #expect(Set(try samples(of: "system-2.caf", in: id)) == [8_192])
+        #expect(calls("open") == 2)
+        #expect(log.neverOpensTwiceAtOnce)
+    }
+
+    @Test func aTapThatKeepsFailingBacksOffAndNeverOpensTwiceAtOnce() async throws {
+        for _ in 0..<4 { taps.then(.init(startError: FakeError())) }
+        taps.then(.init(buffers: [.level(0.5, at: 15.5, frames: 100)]))
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+
+        for (index, next) in [1.0, 3.0, 7.0, 15.0].enumerated() {
+            await eventually("attempt \(index + 1) fails") { calls("stop") == index + 1 }
+            await expectSleep(at: next)
+            await tick(to: next - 0.01)
+            #expect(calls("open") == index + 1)
+            await tick(to: next)
+        }
+        await eventually("the fifth attempt starts") { calls("start") == 5 }
+        await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 100 }
+        await tick(to: 16.0)
+        try await recorder.stop()
+
+        #expect(try await gaps(id, .system) == [Span(.system, .unavailable, 0, 15.0)])
+        #expect(try await segments(id, .system) == [15.5])
+        #expect(calls("open") == 5)
+        #expect(log.neverOpensTwiceAtOnce)
+    }
+
+    @Test func stoppingWhileTheTapIsStillStartingReturnsAtOnce() async throws {
+        taps.then(.init(buffers: [.level(0.5, at: 0.2, frames: 100)], startTakes: .milliseconds(500)))
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+        await eventually("the tap is starting") { calls("start") == 1 }
+
+        let stopping = ContinuousClock.now
+        try await recorder.stop()
+
+        #expect(stopping.duration(to: .now) < .milliseconds(250))
+        #expect(try await recording(id).stopReason == .user)
+        await eventually("the late tap stops") { calls("stop") >= 1 }
+        #expect(try await recording(id).segments.filter { $0.track == .system }.isEmpty)
+        #expect(sleep.held == 0)
+    }
+
+    @Test func belowTheReserveTheRecordingStopsByItselfWithLowDisk() async throws {
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+
+        disk.set(199_000_000)
+        await expectSleep(at: 2.0)
+        await tick(to: 2.0)
+
+        await eventually("the statuses end") { statuses.isFinished }
+        #expect(statuses.last?.phase == .stopped(.lowDisk))
+        #expect(try await recording(id).stopReason == .lowDisk)
+        #expect(sleep.held == 0)
+    }
+
+    @Test func eightHundredMegabytesBeforeTheStopItWarnsAndKeepsRecording() async throws {
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        _ = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+
+        disk.set(999_000_000)
+        await expectSleep(at: 2.0)
+        await tick(to: 2.0)
+        await tick(to: 2.05)
+
+        let alerts = statuses.last?.alerts ?? []
+        #expect(statuses.last?.phase == .recording)
+        #expect(statuses.last?.availableCapacity == 999_000_000)
+        #expect(alerts.contains { if case .lowDisk(999_000_000, _) = $0 { true } else { false } })
+        disk.set(1_001_000_000)
+        await expectSleep(at: 4.0)
+        await tick(to: 4.0)
+        await tick(to: 4.05)
+        #expect(statuses.last?.alerts.isEmpty == true)
+    }
+
+    @Test func theStatusCarriesDurationBytesLevelsAndAlertsAtMostTwentyTimesASecond() async throws {
+        taps.then(.init(buffers: [.level(0.5, at: 0.05, frames: 1_000)]))
+        speakers.set(true)
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        _ = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0.05, to: 1.0, level: 0.25)
+        await expectSleep(at: 2.0)
+
+        for step in 1...100 { await tick(to: Double(step) / 100) }
+        await tick(to: 2.0)
+        await tick(to: 2.05)
+
+        let last = try #require(statuses.last)
+        #expect(statuses.all.count <= 23)
+        #expect(abs(last.duration - 2.05) < 0.000_1)
+        #expect(last.bytesWritten > 2 * 45_600)
+        #expect(abs((last.microphoneLevel ?? 0) - 0.25) < 0.001)
+        #expect(abs((last.callLevel ?? 0) - 0.5) < 0.001)
+        #expect(last.microphone == .recording)
+        #expect(last.alerts == [.builtInSpeakers])
+    }
+
+    @Test func aMicrophoneThatComesBackIsReportedAsChanged() async throws {
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        _ = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0.1, to: 1.0)
+        await tick(to: 1.0)
+        microphones.last?.changeConfiguration()
+        await expectSleep(at: 2.0, count: 2)
+        await tick(to: 2.0)
+        await eventually("the microphone restarts") {
+            microphones.last?.starts.count == 2 && microphones.last?.isRunning == true
+        }
+        microphones.last?.speak(from: 2.05, to: 2.5)
+        await tick(to: 2.5)
+        await tick(to: 2.55)
+
+        let change = statuses.last?.alerts.compactMap { alert -> (at: Double, interruption: Double)? in
+            if case .microphoneChanged(let at, let interruption) = alert { (at, interruption) } else { nil }
+        }
+        #expect(change?.count == 1)
+        #expect(abs((change?.first?.at ?? 0) - 1.0) < 0.000_1)
+        #expect((0.999...1.501).contains(change?.first?.interruption ?? 0))
+    }
+
+    @Test func aMicrophoneThatNeverStartsIsReportedLostWhileTheCallIsRecorded() async throws {
+        microphones.failEveryStart()
+        taps.then(.init(buffers: [.level(0.5, at: 0.2, frames: 100)]))
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        let id = try await recorder.start(title: "Appel")
+        await eventually("the first start fails") { microphones.last?.starts.count == 1 }
+        await expectSleep(at: 1.0)
+        await tick(to: 1.0)
+        await eventually("the second start fails") { microphones.last?.starts.count == 2 }
+        await expectSleep(at: 3.0)
+        await tick(to: 3.0)
+        await eventually("the third start fails") { microphones.last?.starts.count == 3 }
+        await tick(to: 3.05)
+
+        #expect(statuses.last?.alerts.contains(.microphoneLost(since: 0)) == true)
+        #expect(statuses.last?.microphoneLevel == nil)
+        #expect(try samples(of: "system-1.caf", in: id).count == 100)
+    }
+
+    @Test func nothingHeardIsReportedEvenWhileTheTapStillWaitsToStart() async throws {
+        taps.then(.init(startTakes: .seconds(2)))
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        _ = try await recorder.start(title: "Appel")
+        await eventually("the tap is starting") { calls("start") == 1 }
+
+        await tick(to: 45.0)
+        await tick(to: 45.05)
+
+        #expect(statuses.last?.alerts.contains(.heardNothingFromTheCall) == true)
+    }
+
+    @Test func aFreeSpaceQueryThatHangsNeverFreezesTheStatus() async throws {
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        _ = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        disk.hang()
+        await expectSleep(at: 2.0)
+
+        await tick(to: 2.0)
+        await eventually("the free space query hangs") { disk.isHanging }
+        await tick(to: 2.05)
+        await tick(to: 2.1)
+
+        #expect(abs((statuses.last?.duration ?? 0) - 2.1) < 0.000_1)
+        disk.release()
+    }
+
+    @Test func silenceFromTheStartIsReportedAsNothingHeardFromTheCall() async throws {
+        let recorder = recorder(silenceGrace: .milliseconds(100))
+        let statuses = StreamLog(recorder.statuses)
+        _ = try await recorder.start(title: "Appel")
+        await eventually("the tap starts") { calls("start") == 1 }
+        try await Task.sleep(for: .milliseconds(250))
+
+        await tick(to: 0.05)
+        await tick(to: 0.1)
+
+        #expect(statuses.last?.alerts.contains(.heardNothingFromTheCall) == true)
+    }
+
+    @Test func aRecorderLetGoWithoutAStopStopsBothCapturesAndLetsTheMacSleep() async throws {
+        var recorder: CallRecorder? = recorder(stopsAtCleanup: false)
+        _ = try await recorder?.start(title: "Appel")
+        await microphoneRuns()
+        await eventually("the tap starts") { calls("start") == 1 }
+
+        recorder = nil
+
+        await eventually("the microphone shuts down") { microphones.last?.shutDowns == 1 }
+        await eventually("the tap stops") { calls("stop") >= 1 }
+        #expect(sleep.held == 0)
+    }
+
+    @Test func theMacMaySleepAgainEvenWhenTheStopCannotBeWritten() async throws {
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        let folder = store.folder(for: id).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
+
+        await #expect(throws: (any Error).self) { try await recorder.stop() }
+
+        #expect(sleep.taken == 1)
+        #expect(sleep.held == 0)
+    }
+}
+
+@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
+struct SystemTrackTests {
+    private let timer = ManualTimer(origin: .now(), timebase: .host)
+    private let store = MeetingStore(root: Scratch.folder.appending(path: "Meetings"))
+    private let log = TapLog()
+    private let time: TestTime
+    private let taps: TapFactory
+
+    init() {
+        time = TestTime(origin: timer.reading(at: 0))
+        taps = TapFactory(time: time, log: log)
+    }
+
+    private func track(timer: any RecordingTimer) async throws -> SystemTrack {
+        let recording = Recording(startedAt: time.clock.startedAt)
+        let meeting = Meeting.recorded(recording, title: "Appel")
+        try await store.create(meeting, recording: recording)
+        let track = SystemTrack(
+            store: store, meeting: meeting.id, clock: time.clock, timer: timer, silenceGrace: .seconds(45),
+            makeTap: { [taps] in taps.make() })
+        Scratch.beforeCleanup { await track.stop(at: 0) }
+        return track
+    }
+
+    @Test func onlySilenceForFortyFiveSecondsIsNothingHeardUntilASound() async throws {
+        taps.then(
+            .init(
+                buffers: [.level(0, at: 0, frames: 100), .level(0.25, at: 50, frames: 100, after: .milliseconds(400))]))
+        let track = try await track(timer: timer)
+        await track.start()
+        await eventually("the tap starts") { log.all.contains("start") }
+
+        timer.advance(to: 44.9)
+        #expect(await track.snapshot.heardNothing == false)
+        timer.advance(to: 45)
+        #expect(await track.snapshot.heardNothing == true)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(await track.snapshot.heardNothing == false)
+        #expect(await track.snapshot.level != nil)
+    }
+
+    @Test func aSoundBeforeTheGraceMeansNothingIsEverReported() async throws {
+        taps.then(.init(buffers: [.level(0.25, at: 0, frames: 100)]))
+        let track = try await track(timer: timer)
+        await track.start()
+        try await Task.sleep(for: .milliseconds(200))
+
+        timer.advance(to: 120)
+
+        #expect(await track.snapshot.heardNothing == false)
+    }
+
+    @Test func anOpenWhoseWaitEndedJustBeforeAPauseNeverRunsBesideTheNextOne() async throws {
+        taps.then(
+            .init(
+                buffers: [.level(0.5, at: 0, frames: 100)],
+                change: (.milliseconds(100), SystemAudioFormat(sampleRate: 500))))
+        taps.then(.init(startTakes: .milliseconds(500)))
+        let gate = GateTimer(timer)
+        let track = try await track(timer: gate)
+
+        await track.start()
+        await eventually("the first tap fails and its retry waits") { gate.isWaiting }
+        await track.pause(at: 0.5)
+        await track.start()
+        await eventually("the second tap is starting") { log.all.count { $0 == "start" } == 2 }
+        gate.release()
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(log.neverOpensTwiceAtOnce)
+        #expect(log.all.count { $0 == "open" } == 2)
+        await track.stop(at: 1)
+    }
+}

@@ -92,6 +92,56 @@ struct RecordingTests {
         #expect(recording.gaps.map(\.end) == [980.6, nil])
     }
 
+    @Test(arguments: [(10.0, 10.1, false), (10.0, 9.9, false), (10.0, 10.11, true), (10.0, 9.8, true)])
+    func buffersJumpWhenTheyLandMoreThanATenthOfASecondFromWhereTheTrackEnds(
+        end: Double, start: Double, jumps: Bool
+    ) {
+        #expect(Recording.jumps(from: end, to: start) == jumps)
+    }
+
+    @Test func aJumpForwardLeavesAClosedGapBetweenTheTwoSegments() throws {
+        var recording = Recording(startedAt: startedAt)
+        _ = try recording.openSegment(.microphone, at: 0)
+
+        let next = try recording.openSegment(.microphone, at: 3_660, after: 60)
+
+        #expect(next.file == "microphone-2.caf")
+        #expect(next.start == 3_660)
+        #expect(recording.gaps.map(\.track) == [.microphone])
+        #expect(recording.gaps.map(\.reason) == [.unavailable])
+        #expect(recording.gaps.map(\.start) == [60])
+        #expect(recording.gaps.map(\.end) == [3_660])
+    }
+
+    @Test func aSegmentThatContinuesOrGoesBackLeavesNoGap() throws {
+        var recording = Recording(startedAt: startedAt)
+        _ = try recording.openSegment(.system, at: 0)
+
+        _ = try recording.openSegment(.system, at: 60.05, after: 60)
+        _ = try recording.openSegment(.system, at: 90, after: 120)
+
+        #expect(recording.segments.map(\.file) == ["system-1.caf", "system-2.caf", "system-3.caf"])
+        #expect(recording.gaps.isEmpty)
+    }
+
+    @Test func aPauseLeavesAClosedPausedGapOnEveryTrackAndClosesWhatWasOpen() throws {
+        var recording = Recording(startedAt: startedAt)
+        _ = try recording.openSegment(.microphone, at: 0)
+        try recording.openGap(.system, .unavailable, at: 30)
+
+        try recording.pause(from: 60, to: 70)
+
+        #expect(recording.gaps.map(\.track) == [.system, .microphone, .system])
+        #expect(recording.gaps.map(\.reason) == [.unavailable, .paused, .paused])
+        #expect(recording.gaps.map(\.start) == [30, 60, 60])
+        #expect(recording.gaps.map(\.end) == [60, 70, 70])
+        #expect(throws: RecordingError.stopped) {
+            var stopped = recording
+            stopped.stop(.user, at: 80)
+            try stopped.pause(from: 90, to: 95)
+        }
+    }
+
     @Test func aTrackHasOneOpenGapAtATimeAndKeepsItsFirstReason() throws {
         var recording = Recording(startedAt: startedAt)
         try recording.openGap(.microphone, .unavailable, at: 10)

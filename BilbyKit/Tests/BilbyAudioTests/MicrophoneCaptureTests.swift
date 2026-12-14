@@ -34,7 +34,7 @@ struct MicrophoneCaptureTests {
     private let store = MeetingStore(root: Scratch.folder.appending(path: "Meetings"))
     private let meeting = UUID()
     private let capture: MicrophoneCapture
-    private let log: StateLog
+    private let log: StreamLog<MicrophoneState>
 
     init() async throws {
         source = FakeMicrophone(timer: timer)
@@ -44,7 +44,7 @@ struct MicrophoneCaptureTests {
         let recording = Recording(startedAt: clock.startedAt)
         try await store.create(.recorded(recording, title: "Appel", id: meeting), recording: recording)
         capture = MicrophoneCapture(source: source, timer: timer, store: store, meeting: meeting, clock: clock)
-        log = StateLog(capture.states)
+        log = StreamLog(capture.states)
         Scratch.beforeCleanup { [capture] in await capture.stop() }
     }
 
@@ -125,6 +125,28 @@ struct MicrophoneCaptureTests {
         #expect(source.starts == [0, 3.0])
         await expectState(.stopped)
         #expect(log.all.map(rounded) == [.starting, .recording, .interrupted(since: 2.0), .recording, .stopped])
+    }
+
+    @Test func buffersThatJumpAheadAfterASleepCloseTheSegmentAndLeaveAGap() async throws {
+        await capture.start()
+        await running()
+        source.speak(from: 0.1, to: 1.0, level: 0.25)
+        await expectState(.recording)
+
+        source.speak(from: 5.0, to: 6.0, level: 0.5)
+        await settle()
+        timer.advance(to: 6.0)
+        await capture.stop()
+
+        let recording = try await recording()
+        #expect(recording.segments.map(\.file) == ["microphone-1.caf", "microphone-2.caf"])
+        #expect(recording.segments.map { rounded($0.start) } == [0.1, 5.0])
+        #expect(try await gaps() == [Span(.unavailable, 1.0, 5.0)])
+        #expect(try samples(of: "microphone-1.caf") == [Int16](repeating: 8_192, count: 43_200))
+        #expect(try samples(of: "microphone-2.caf") == [Int16](repeating: 16_384, count: 48_000))
+        #expect(source.starts == [0])
+        await expectState(.stopped)
+        #expect(log.all.map(rounded) == [.starting, .recording, .stopped])
     }
 
     @Test func theBurstOfT6WaitsForCalmAndThenBacksOffInsteadOfLooping() async throws {
@@ -300,6 +322,20 @@ struct MicrophoneCaptureTests {
         let spoken = [Int16](repeating: 8_192, count: 45_600) + [Int16](repeating: 24_575, count: 2_400)
         #expect(try samples(of: "microphone-1.caf") == spoken)
         #expect(try samples(of: "microphone-2.caf") == [Int16](repeating: 16_384, count: 48_000))
+    }
+
+    @Test func stoppingCutsTheVoiceAtTheClickEvenWhenItArrivesLater() async throws {
+        await capture.start()
+        await running()
+        timer.advance(to: 1.0)
+        source.speak(from: 0.1, to: 0.95)
+        source.speakWhileStopping(from: 0.95, to: 1.25)
+        await settle()
+
+        await capture.stop()
+
+        #expect(try samples(of: "microphone-1.caf") == [Int16](repeating: 8_192, count: 43_200))
+        #expect(try await gaps().isEmpty)
     }
 
     @Test func mutingBeforeTheStartRecordsNothingUntilUnmuted() async throws {
@@ -481,10 +517,6 @@ struct MicrophoneCaptureTests {
         #expect(abs((level ?? 0) - 0.5) < 0.001)
         await capture.stop()
     }
-}
-
-private func rounded(_ value: Double) -> Double {
-    (value * 1_000).rounded() / 1_000
 }
 
 private func rounded(_ state: MicrophoneState) -> MicrophoneState {

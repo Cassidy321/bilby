@@ -1,8 +1,7 @@
 import Foundation
 
-let arguments = Array(CommandLine.arguments.dropFirst())
-guard arguments.first == "--system", let recording = SystemRecording(arguments: arguments.dropFirst()) else {
-    Console.error(SystemRecording.usage)
+guard let recording = CallRecording(arguments: CommandLine.arguments.dropFirst()) else {
+    Console.error(CallRecording.usage)
     exit(EX_USAGE)
 }
 Responsibility.takeIt()

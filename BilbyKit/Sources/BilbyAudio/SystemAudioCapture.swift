@@ -3,28 +3,27 @@ import BilbyStorage
 import Dispatch
 import Foundation
 
-public actor SystemAudioCapture {
-    public enum Hearing: Sendable, Hashable {
+actor SystemAudioCapture {
+    enum Hearing: Sendable, Hashable {
         case noBuffer
         case onlySilence
         case sound
     }
 
-    public struct Report: Sendable, Hashable {
-        public var hearing: Hearing
-        public var heardNothingFromTheCall: Bool
-        public var level: Float?
+    struct Report: Sendable, Hashable {
+        var hearing: Hearing
+        var level: Float?
     }
 
-    public struct Counters: Sendable, Hashable {
-        public var buffers = 0
-        public var silentBuffers = 0
-        public var framesWritten: Int64 = 0
-        public var droppedFrames: UInt64 = 0
-        public var segments = 0
+    struct Counters: Sendable, Hashable {
+        var buffers = 0
+        var silentBuffers = 0
+        var framesWritten: Int64 = 0
+        var droppedFrames: UInt64 = 0
+        var segments = 0
     }
 
-    public enum CaptureError: Error, Hashable {
+    enum CaptureError: Error, Hashable {
         case alreadyStarted
         case formatChanged
     }
@@ -40,49 +39,44 @@ public actor SystemAudioCapture {
         let start: TimeInterval
     }
 
-    public static let silenceGrace: Duration = .seconds(45)
     static let drainInterval: Duration = .milliseconds(50)
     static let ringSeconds: Double = 4
-    static let allowedDrift: TimeInterval = 0.1
 
-    public nonisolated let reports: AsyncStream<Report>
+    nonisolated let reports: AsyncStream<Report>
     private let publisher: AsyncStream<Report>.Continuation
     private let queue = DispatchSerialQueue(label: "io.github.cassidy321.bilby.system-audio", qos: .userInitiated)
     private let store: MeetingStore
     private let meeting: UUID
     private let clock: RecordingClock
     private let source: any SystemAudioSource
-    private let silenceGrace: Duration
 
-    public private(set) var format: SystemAudioFormat?
+    private var format: SystemAudioFormat?
     private var phase = Phase.idle
     private var ring: AudioRing?
     private var writer: SegmentWriter?
     private var segmentStart: TimeInterval = 0
     private var trackEnd: TimeInterval?
+    private var cut: TimeInterval?
     private var meter: LevelMeter?
     private var hearing = Hearing.noBuffer
     private var tally = Counters()
-    private var listeningSince: ContinuousClock.Instant?
     private var lastReport: Report?
     private var failure: (any Error)?
     private var drainTask: Task<Void, Never>?
     private var stopTask: Task<Void, any Error>?
 
-    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
     }
 
-    public init(
+    init(
         store: MeetingStore, meeting: UUID, clock: RecordingClock,
-        source: sending any SystemAudioSource = ProcessTap(),
-        silenceGrace: Duration = SystemAudioCapture.silenceGrace
+        source: sending any SystemAudioSource
     ) {
         self.store = store
         self.meeting = meeting
         self.clock = clock
         self.source = source
-        self.silenceGrace = silenceGrace
         let (reports, publisher) = AsyncStream.makeStream(of: Report.self, bufferingPolicy: .bufferingNewest(1))
         self.reports = reports
         self.publisher = publisher
@@ -92,13 +86,13 @@ public actor SystemAudioCapture {
         publisher.finish()
     }
 
-    public var counters: Counters {
+    var counters: Counters {
         var counters = tally
         counters.droppedFrames = ring?.droppedFrames ?? 0
         return counters
     }
 
-    public func start() throws {
+    func start() throws {
         guard phase == .idle else { throw CaptureError.alreadyStarted }
         phase = .running
         do {
@@ -114,7 +108,6 @@ public actor SystemAudioCapture {
             finish(failing: nil)
             throw error
         }
-        listeningSince = .now
         drainTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: SystemAudioCapture.drainInterval)
@@ -123,7 +116,8 @@ public actor SystemAudioCapture {
         }
     }
 
-    public func stop() async throws {
+    func stop(cuttingAt cut: TimeInterval? = nil) async throws {
+        if self.cut == nil { self.cut = cut }
         let task = stopTask ?? Task { try await self.stopping() }
         stopTask = task
         try await task.value
@@ -162,8 +156,7 @@ public actor SystemAudioCapture {
     }
 
     private func fail(_ error: any Error) async {
-        let now = HostTimeReading.now()
-        let end = trackEnd ?? clock.seconds(atHostTime: now.absolute, readAt: now)
+        let end = trackEnd ?? clock.seconds(at: .now())
         finish(failing: error)
         try? await store.updateRecording(meeting) { try $0.openGap(.system, .unavailable, at: end) }
     }
@@ -194,47 +187,53 @@ public actor SystemAudioCapture {
     private func record(_ packet: AudioPacket) throws {
         guard packet.channels == format?.channels else { throw CaptureError.formatChanged }
         let start = clock.seconds(of: packet)
-        guard let writer, continues(writer, at: start) else {
+        let samples = beforeTheCut(packet, startingAt: start)
+        guard !samples.isEmpty else { return }
+        guard let writer, !Recording.jumps(from: end(of: writer), to: start) else {
             throw NeedsSegment(start: start)
         }
-        try writer.append(packet.samples, channels: packet.channels)
-        trackEnd = segmentStart + Double(writer.frames) / writer.sampleRate
+        try writer.append(samples, channels: packet.channels)
+        trackEnd = end(of: writer)
         tally.buffers += 1
-        tally.framesWritten += Int64(packet.frames)
-        if packet.samples.contains(where: { $0 != 0 }) {
+        tally.framesWritten += Int64(samples.count / packet.channels)
+        if samples.contains(where: { $0 != 0 }) {
             hearing = .sound
         } else {
             tally.silentBuffers += 1
             if hearing == .noBuffer { hearing = .onlySilence }
         }
-        meter?.add(packet.samples, channels: packet.channels)
+        meter?.add(samples, channels: packet.channels)
     }
 
-    private func continues(_ writer: SegmentWriter, at start: TimeInterval) -> Bool {
-        let expected = segmentStart + Double(writer.frames) / writer.sampleRate
-        return abs(start - expected) <= Self.allowedDrift
+    private func beforeTheCut(_ packet: AudioPacket, startingAt start: TimeInterval) -> UnsafeBufferPointer<Float> {
+        guard let cut, let sampleRate = format?.sampleRate else { return packet.samples }
+        let frames = min(max(Int(((cut - start) * sampleRate).rounded()), 0), packet.frames)
+        return UnsafeBufferPointer(rebasing: packet.samples[..<(frames * packet.channels)])
+    }
+
+    private func end(of writer: SegmentWriter) -> TimeInterval {
+        segmentStart + Double(writer.frames) / writer.sampleRate
     }
 
     private func openSegment(at start: TimeInterval, sampleRate: Double) async throws {
         trackEnd = trackEnd ?? start
         let previous = writer
+        let previousEnd = previous.map { end(of: $0) }
         writer = nil
         try previous?.close()
-        let segment = try await store.updateRecording(meeting) { try $0.openSegment(.system, at: start) }
+        let segment = try await store.updateRecording(meeting) {
+            try $0.openSegment(.system, at: start, after: previousEnd)
+        }
+        trackEnd = start
         writer = try SegmentWriter(creating: store.url(of: segment, for: meeting), sampleRate: sampleRate)
         segmentStart = start
         tally.segments += 1
     }
 
     private func publish() {
-        let report = Report(hearing: hearing, heardNothingFromTheCall: heardNothing, level: meter?.latest)
+        let report = Report(hearing: hearing, level: meter?.latest)
         guard report != lastReport else { return }
         lastReport = report
         publisher.yield(report)
-    }
-
-    private var heardNothing: Bool {
-        guard hearing != .sound, let listeningSince else { return false }
-        return listeningSince.duration(to: .now) >= silenceGrace
     }
 }

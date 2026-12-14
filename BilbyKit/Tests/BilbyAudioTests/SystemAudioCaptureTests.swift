@@ -22,7 +22,7 @@ struct SystemAudioCaptureTests {
     }
 
     private func capture(
-        _ meeting: UUID, grace: Duration = SystemAudioCapture.silenceGrace, firstTapBuffer: Int = 0,
+        _ meeting: UUID, firstTapBuffer: Int = 0,
         change: (after: Duration, format: SystemAudioFormat)? = nil, buffers: [FakeBuffer] = [],
         lastBuffers: [FakeBuffer] = [], openError: FakeError? = nil, startError: FakeError? = nil,
         stopTakes: Duration = .zero
@@ -32,8 +32,7 @@ struct SystemAudioCaptureTests {
             source: FakeTap(
                 time: time, log: log, format: SystemAudioFormat(sampleRate: 1_000, firstTapBuffer: firstTapBuffer),
                 change: change, buffers: buffers, lastBuffers: lastBuffers, openError: openError,
-                startError: startError, stopTakes: stopTakes),
-            silenceGrace: grace)
+                startError: startError, stopTakes: stopTakes))
     }
 
     private func written(_ level: Float) -> Float {
@@ -138,6 +137,19 @@ struct SystemAudioCaptureTests {
                 == [Int16](repeating: 16_384, count: 100) + [Int16](repeating: 8_192, count: 100))
     }
 
+    @Test func aStopAtAGivenTimeWritesNothingCapturedAfterIt() async throws {
+        let id = try await meeting()
+        let capture = capture(
+            id, buffers: [.level(0.5, at: 0, frames: 100)], lastBuffers: [.level(0.25, at: 0.1, frames: 100)])
+
+        try await capture.start()
+        try await capture.stop(cuttingAt: 0.15)
+
+        #expect(
+            try samples(of: "system-1.caf", in: id)
+                == [Int16](repeating: 16_384, count: 100) + [Int16](repeating: 8_192, count: 50))
+    }
+
     @Test func theMicrophoneOfAHeadsetUsedAsTheOutputStaysOutOfTheCallTrack() async throws {
         let id = try await meeting()
         let capture = capture(
@@ -189,7 +201,7 @@ struct SystemAudioCaptureTests {
         #expect(abs((recording.gaps.first?.start ?? 0) - 0.1) < 0.000_1)
     }
 
-    @Test func aFailureOpensTheGapWhereTheWrittenAudioEnds() async throws {
+    @Test func aSegmentThatCannotBeCreatedAfterAJumpLeavesGapsThatFollowEachOther() async throws {
         let id = try await meeting()
         try Data("someone else's file".utf8).write(to: store.url(of: "system-2.caf", for: id))
         let capture = capture(id, buffers: [.level(0.5, at: 1, frames: 100), .level(0.5, at: 4, frames: 100)])
@@ -199,8 +211,9 @@ struct SystemAudioCaptureTests {
         await #expect(throws: (any Error).self) { try await capture.stop() }
 
         let gaps = try await store.recording(for: id).gaps
-        #expect(gaps.map(\.reason) == [.unavailable])
-        #expect(abs((gaps.first?.start ?? 0) - 1.1) < 0.000_1)
+        #expect(gaps.map(\.reason) == [.unavailable, .unavailable])
+        #expect(gaps.map { rounded($0.start) } == [1.1, 4])
+        #expect(gaps.map { $0.end.map(rounded) } == [4, nil])
     }
 
     @Test func aTickDueWhileTheTapStopsDoesNotTurnTheStopIntoAFailure() async throws {
@@ -228,7 +241,7 @@ struct SystemAudioCaptureTests {
         #expect(try BilbyJSON.decoder().decode(Recording.self, from: onDisk).gaps.count == 1)
     }
 
-    @Test func aHoleInTheBuffersStartsANewSegmentAtTheTimeOfTheNextOne() async throws {
+    @Test func aHoleInTheBuffersStartsANewSegmentAtTheTimeOfTheNextOneAfterAGap() async throws {
         let id = try await meeting()
         let capture = capture(
             id,
@@ -239,7 +252,11 @@ struct SystemAudioCaptureTests {
         try await capture.start()
         try await capture.stop()
 
-        let segments = try await store.recording(for: id).segments
+        let recording = try await store.recording(for: id)
+        let segments = recording.segments
+        #expect(recording.gaps.map(\.reason) == [.unavailable])
+        #expect(recording.gaps.map { rounded($0.start) } == [1.2])
+        #expect(recording.gaps.map { $0.end.map(rounded) } == [4])
         #expect(segments.map(\.file) == ["system-1.caf", "system-2.caf"])
         #expect(abs((segments.last?.start ?? 0) - 4) < 0.000_1)
         #expect(try samples(of: "system-1.caf", in: id).count == 200)
@@ -247,68 +264,39 @@ struct SystemAudioCaptureTests {
         #expect(await capture.counters.segments == 2)
     }
 
-    @Test func withoutAnyBufferNothingIsHeardAfterTheGrace() async throws {
+    @Test func withoutAnyBufferNothingIsHeard() async throws {
         let id = try await meeting()
-        let capture = capture(id, grace: .milliseconds(200))
-
-        try await capture.start()
-        let report = await firstReport(of: capture) { $0.heardNothingFromTheCall }
-        try await capture.stop()
-
-        #expect(report?.hearing == .noBuffer)
-        #expect(try await store.recording(for: id).segments.isEmpty)
-    }
-
-    @Test func onlyZerosAreSilenceAndNothingIsHeardAfterTheGrace() async throws {
-        let id = try await meeting()
-        let capture = capture(id, grace: .milliseconds(200), buffers: [.level(0, at: 0, frames: 500)])
-
-        try await capture.start()
-        let report = await firstReport(of: capture) { $0.heardNothingFromTheCall }
-        try await capture.stop()
-
-        #expect(report?.hearing == .onlySilence)
-        #expect(try samples(of: "system-1.caf", in: id) == [Int16](repeating: 0, count: 500))
-        #expect(await capture.counters.silentBuffers == 1)
-    }
-
-    @Test func nothingIsSaidBeforeTheGraceIsOver() async throws {
-        let id = try await meeting()
-        let capture = capture(id, buffers: [.level(0, at: 0, frames: 500)])
+        let capture = capture(id)
 
         try await capture.start()
         let reports = try await reports(of: capture, for: .milliseconds(200)).map { $0.report }
 
         #expect(!reports.isEmpty)
-        #expect(reports.allSatisfy { !$0.heardNothingFromTheCall && $0.hearing == .onlySilence })
+        #expect(reports.allSatisfy { $0.hearing == .noBuffer })
+        #expect(try await store.recording(for: id).segments.isEmpty)
     }
 
-    @Test func aSoundIsHeardAndNeverReportedAsNothing() async throws {
+    @Test func onlyZerosAreSilence() async throws {
         let id = try await meeting()
-        let capture = capture(
-            id, grace: .milliseconds(200),
-            buffers: [.level(0, at: 0, frames: 100), .level(0.001, at: 0.1, frames: 1)])
+        let capture = capture(id, buffers: [.level(0, at: 0, frames: 500)])
 
         try await capture.start()
-        let reports = try await reports(of: capture, for: .milliseconds(600)).map { $0.report }
-
-        #expect(reports.last?.hearing == .sound)
-        #expect(reports.allSatisfy { !$0.heardNothingFromTheCall })
-    }
-
-    @Test func aSoundAfterTheGraceTakesBackNothingHeard() async throws {
-        let id = try await meeting()
-        let capture = capture(
-            id, grace: .milliseconds(200),
-            buffers: [.level(0, at: 0, frames: 100), .level(0.5, at: 1, frames: 100, after: .milliseconds(600))])
-
-        try await capture.start()
-        let nothing = await firstReport(of: capture) { $0.heardNothingFromTheCall }
-        let heard = await firstReport(of: capture) { $0.hearing == .sound }
+        let report = await firstReport(of: capture) { $0.hearing == .onlySilence }
         try await capture.stop()
 
-        #expect(nothing?.hearing == .onlySilence)
-        #expect(heard?.heardNothingFromTheCall == false)
+        #expect(report != nil)
+        #expect(try samples(of: "system-1.caf", in: id) == [Int16](repeating: 0, count: 500))
+        #expect(await capture.counters.silentBuffers == 1)
+    }
+
+    @Test func theSmallestSoundIsHeard() async throws {
+        let id = try await meeting()
+        let capture = capture(id, buffers: [.level(0, at: 0, frames: 100), .level(0.001, at: 0.1, frames: 1)])
+
+        try await capture.start()
+        let reports = try await reports(of: capture, for: .milliseconds(300)).map { $0.report }
+
+        #expect(reports.last?.hearing == .sound)
     }
 
     @Test func theLevelIsTheRootMeanSquareOfTheLastFiftyMilliseconds() async throws {

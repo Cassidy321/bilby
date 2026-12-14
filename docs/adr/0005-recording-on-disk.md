@@ -113,7 +113,7 @@ This adds one field to `transcript.json` (ADR 3). A segment gets an optional `tr
 
 ### Gaps in the transcript
 
-A gap stays in `recording.json`. The transcript opens with the `unavailable` gaps of 5 seconds or more, as clock times from `startedAt`: "Your voice is missing from 10:51 to 10:58: no microphone. The call is complete." Shorter gaps, such as a microphone switch, stay in `recording.json` only.
+A gap stays in `recording.json`. The transcript opens with the `unavailable` gaps of 10 seconds or more, as clock times from `startedAt`: "Your voice is missing from 10:51 to 10:58: no microphone. The call is complete." Shorter gaps, such as a microphone switch, stay in `recording.json` only.
 
 ### Alternatives considered
 

@@ -30,6 +30,8 @@ enum Responsibility {
             }
         }
         guard spawned == 0 else { return }
+        signal(SIGINT, SIG_IGN)
+        signal(SIGTERM, SIG_IGN)
         var status: Int32 = 0
         while waitpid(child, &status, 0) < 0, errno == EINTR {}
         let signal = status & 0x7F

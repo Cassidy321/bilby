@@ -44,6 +44,15 @@ struct RecordingStorageTests {
         #expect(try await store.meetings().map(\.id) == [meeting.id])
     }
 
+    @Test func theBytesOfTheSegmentsCountOnlyTheirAudioFiles() async throws {
+        let meeting = try await create(Recording(startedAt: .now))
+        try Data(count: 1_000).write(to: store.url(of: "microphone-1.caf", for: meeting.id))
+        try Data(count: 300).write(to: store.url(of: "system-1.caf", for: meeting.id))
+
+        #expect(store.segmentBytes(for: meeting.id) == 1_300)
+        #expect(store.segmentBytes(for: UUID()) == 0)
+    }
+
     @Test func aSegmentIsListedBeforeItsFileExists() async throws {
         let meeting = try await create(Recording(startedAt: startedAt))
 
