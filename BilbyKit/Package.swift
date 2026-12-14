@@ -22,6 +22,11 @@ let package = Package(
         ),
         .target(name: "BilbyCore", swiftSettings: swiftSettings),
         .target(name: "BilbyStorage", dependencies: ["BilbyCore"], swiftSettings: swiftSettings),
+        .target(name: "BilbyRing"),
+        .target(
+            name: "BilbyAudio", dependencies: ["BilbyCore", "BilbyStorage", "BilbyRing"], swiftSettings: swiftSettings),
+        .executableTarget(
+            name: "CrashWriter", dependencies: ["BilbyAudio"], path: "Tests/CrashWriter", swiftSettings: swiftSettings),
         .target(name: "BilbyTestSupport", swiftSettings: swiftSettings),
         .target(
             name: "BilbyEngines",
@@ -33,6 +38,8 @@ let package = Package(
             name: "BilbyUITests", dependencies: ["BilbyUI", "BilbyStorage", "BilbyEngines", "BilbyTestSupport"]),
         .testTarget(name: "BilbyCoreTests", dependencies: ["BilbyCore"]),
         .testTarget(name: "BilbyStorageTests", dependencies: ["BilbyStorage", "BilbyTestSupport"]),
+        .testTarget(
+            name: "BilbyAudioTests", dependencies: ["BilbyAudio", "BilbyRing", "BilbyTestSupport", "CrashWriter"]),
         .testTarget(name: "BilbyTestSupportTests", dependencies: ["BilbyTestSupport"]),
         .testTarget(
             name: "BilbyEnginesTests", dependencies: ["BilbyEngines", "BilbyTestSupport"],

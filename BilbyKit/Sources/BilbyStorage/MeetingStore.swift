@@ -53,9 +53,20 @@ public actor MeetingStore {
         url(of: Self.audioFile, for: id)
     }
 
-    public func create(_ meeting: Meeting) throws {
-        try fileManager.createDirectory(at: folder(for: meeting.id), withIntermediateDirectories: true)
-        try write(BilbyJSON.encoder().encode(meeting), to: Self.meetingFile, for: meeting.id)
+    public func create(_ meeting: Meeting, recording: Recording? = nil) throws {
+        let folder = folder(for: meeting.id)
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: false)
+        do {
+            if let recording {
+                try write(BilbyJSON.encoder().encode(recording), to: Self.recordingFile, for: meeting.id)
+            }
+            try write(BilbyJSON.encoder().encode(meeting), to: Self.meetingFile, for: meeting.id)
+            try DurableFile.flushToDrive(folder: root)
+        } catch {
+            try? fileManager.removeItem(at: folder)
+            throw error
+        }
     }
 
     @discardableResult
@@ -90,11 +101,7 @@ public actor MeetingStore {
     }
 
     public func saveTranscript(_ transcript: Transcript, responses: [EngineResponse], for id: UUID) throws {
-        if let stored = try? Data(contentsOf: url(of: Self.transcriptFile, for: id)),
-            Self.formatVersion(of: stored) > Transcript.currentFormatVersion
-        {
-            throw MeetingStoreError.newerFormat(id)
-        }
+        try refuseNewer(Self.transcriptFile, than: Transcript.currentFormatVersion, for: id)
         try write(Self.rawFile(responses), to: Self.rawTranscriptFile, for: id)
         try write(BilbyJSON.encoder().encode(transcript), to: Self.transcriptFile, for: id)
     }
@@ -218,11 +225,20 @@ public actor MeetingStore {
     }
 
     private func load(_ id: UUID) throws -> Meeting {
+        try BilbyJSON.decoder().decode(Meeting.self, from: contents(of: Self.meetingFile, for: id))
+    }
+
+    func contents(of file: String, for id: UUID) throws -> Data {
         do {
-            let data = try Data(contentsOf: url(of: Self.meetingFile, for: id))
-            return try BilbyJSON.decoder().decode(Meeting.self, from: data)
+            return try Data(contentsOf: url(of: file, for: id))
         } catch CocoaError.fileReadNoSuchFile {
             throw MeetingStoreError.notFound(id)
+        }
+    }
+
+    func refuseNewer(_ file: String, than version: Int, for id: UUID) throws {
+        if let stored = try? Data(contentsOf: url(of: file, for: id)), Self.formatVersion(of: stored) > version {
+            throw MeetingStoreError.newerFormat(id)
         }
     }
 
@@ -253,8 +269,8 @@ public actor MeetingStore {
         }
     }
 
-    private func write(_ data: Data, to file: String, for id: UUID) throws {
+    func write(_ data: Data, to file: String, for id: UUID) throws {
         guard fileManager.fileExists(atPath: folder(for: id).path) else { throw MeetingStoreError.notFound(id) }
-        try data.write(to: url(of: file, for: id), options: .atomic)
+        try DurableFile.replace(url(of: file, for: id), with: data)
     }
 }

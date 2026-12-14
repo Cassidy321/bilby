@@ -36,11 +36,14 @@ Record both tracks raw and separately. Echo removal and normalization happen aft
 
 ## Consequences
 
-- Entitlements: `com.apple.security.app-sandbox` stays. `com.apple.security.device.audio-input` (`ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`), `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` are added with the capture code in milestone 4. `NSAudioCaptureUsageDescription` is not offered by Xcode's Info tab and must be written by hand; without it, the tap delivers zeros.
+- Entitlements: `com.apple.security.app-sandbox` stays. `com.apple.security.device.audio-input` (`ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`), `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` are added with the capture code in milestone 2. `NSAudioCaptureUsageDescription` is not offered by Xcode's Info tab and must be written by hand; without it, the tap delivers zeros.
 - All-zero buffers do not prove a missing permission: Discord itself outputs exact digital silence when nobody speaks (T5, T6). If the call track has delivered only zero buffers since the recording started, after a grace period longer than the permission prompt, the recording view says that no call audio has been received and links to System Settings. It does not claim that the permission is missing.
 - If the microphone cannot be restarted, the recording view says that the microphone was lost while the call track keeps recording.
 - Bilby records the microphone even when the user is muted in the call app (T5). The recording view says so, and Bilby gets its own mute control for the microphone track.
-- On the built-in speakers, the microphone track carries the other side at about the level of the user's voice (T6). Transcribing it as is would duplicate their words under the user's name. Echo is removed before transcription, using the call track as the reference; the method is chosen and measured in milestone 4. The recording view recommends headphones when the output is the built-in speakers.
+- On the built-in speakers, the microphone track carries the other side at about the level of the user's voice (T6). Transcribing it as is would duplicate their words under the user's name. Echo is removed before transcription, using the call track as the reference; the method is chosen and measured in milestone 2. The recording view recommends headphones when the output is the built-in speakers.
 - Call audio is quiet: it is normalized before transcription.
-- Minimum macOS stays 14.2 unless a 14.2 or 14.3 machine shows the permission prompt does not exist there (AudioCap requires 14.4; not testable on this Mac).
+- Minimum macOS stays 14.2. In a macOS 14.2 (23C64) virtual machine on 2026-12-14, the System Audio Recording prompt exists, a denial gives all-zero buffers without an error as on 27, and the global tap that excludes Bilby captures another process at its exact level. Capture follows three rules there:
+  1. Request the microphone before starting the tap. On 14.2 the aggregate device also triggers the microphone prompt, and the tap delivers nothing while it is shown.
+  2. Never call `AudioDeviceStart` on the main actor: it returns only once the user has answered the prompt (22.7 s measured).
+  3. Place each track with the `mHostTime` of its first buffer, never by counting buffers: 14.2 delivers no buffer before the first captured sound, where 27 delivers zeros.
 - Not covered by these measurements: macOS 14 and 15, Intel Macs, call apps other than Discord, wired headsets, and AVAudioEngine's voice processing.
