@@ -94,6 +94,11 @@ struct SystemAudioCaptureTests {
 
         try await capture.start()
         for await _ in capture.reports {}
+        await #expect {
+            try await capture.stop()
+        } throws: { error in
+            (error as? CocoaError)?.code == .fileWriteFileExists
+        }
 
         let recording = try await store.recording(for: id)
         #expect(recording.segments.map(\.file) == ["system-1.caf"])
@@ -102,11 +107,6 @@ struct SystemAudioCaptureTests {
         #expect(recording.gaps.allSatisfy { $0.isOpen })
         #expect(try Data(contentsOf: blocking) == Data("someone else's file".utf8))
         #expect(log.all.last == "stop")
-        await #expect {
-            try await capture.stop()
-        } throws: { error in
-            (error as? CocoaError)?.code == .fileWriteFileExists
-        }
     }
 
     @Test func capturedAudioIsOnDiskWithinASecond() async throws {
