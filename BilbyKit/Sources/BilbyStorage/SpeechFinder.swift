@@ -8,6 +8,7 @@ public struct Speech: Hashable, Sendable {
 
 public enum SpeechFinder {
     public static let levelsPerSecond = 100
+    public static let margin: TimeInterval = 0.5
 
     static let levelsPerFrame = 2
     static let audibleLevel: Float = -60
@@ -16,7 +17,7 @@ public enum SpeechFinder {
     static let echoReduction: Float = 6
     static let neighborReach = 5
     static let speakingNeighbors = 5
-    static let marginFrames = 25
+    static let marginFrames = Int(margin * Double(levelsPerSecond / levelsPerFrame))
     static let surroundingFrames = 100
 
     public static func speech(in levels: [Float], beforeEchoRemoval original: [Float]? = nil) -> Speech? {

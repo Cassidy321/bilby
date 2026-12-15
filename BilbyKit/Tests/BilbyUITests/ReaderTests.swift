@@ -27,10 +27,43 @@ struct ReaderTests {
                 ]))
 
         #expect(passages.map(\.text) == ["On commence par le budget.", "Ensuite, l’export.", "D’accord.", "Bien."])
-        #expect(passages.map(\.voice) == [1, 1, 2, 1])
+        #expect(passages.map(\.voice) == [.number(1), .number(1), .number(2), .number(1)])
         #expect(passages.map(\.continues) == [false, true, false, false])
         #expect(passages.map(\.hasHead) == [true, false, true, true])
         #expect(passages.map(\.voiceName) == [voice(1), voice(1), voice(2), voice(1)])
+    }
+
+    @Test func theMicrophoneIsMeWhateverTheEngineCallsIt() {
+        let passages = Passage.passages(
+            of: transcript(
+                .segment,
+                [
+                    Segment(start: 0, end: 2, track: .microphone, speaker: "speaker_2", text: "Salut."),
+                    Segment(start: 2.5, end: 4, track: .microphone, speaker: "speaker_1", text: "Tu m’entends ?"),
+                    Segment(start: 5, end: 6, track: .system, speaker: "speaker_1", text: "Très bien."),
+                    Segment(start: 6, end: 7, track: .system, speaker: "speaker_2", text: "Moi aussi."),
+                    Segment(start: 7, end: 8, track: .microphone, text: "Parfait."),
+                ]))
+
+        #expect(passages.map(\.text) == ["Salut. Tu m’entends ?", "Très bien.", "Moi aussi.", "Parfait."])
+        #expect(passages.map(\.voice) == [.me, .number(1), .number(2), .me])
+        #expect(passages.map(\.voiceName) == [localized("Me"), voice(1), voice(2), localized("Me")])
+        #expect(Passage.plainText(of: passages).hasPrefix("\(localized("Me")) · 0:00\nSalut."))
+    }
+
+    @Test func aCallWhoseVoicesAreNotSeparatedIsNamedAsAWhole() {
+        let passages = Passage.passages(
+            of: transcript(
+                .segment,
+                [
+                    Segment(start: 0, end: 2, track: .system, text: "Bonjour."),
+                    Segment(start: 2, end: 3, track: .microphone, text: "Salut."),
+                    Segment(start: 3, end: 4, track: .system, text: "On commence ?"),
+                ]))
+
+        #expect(passages.map(\.voice) == [.call, .me, .call])
+        #expect(passages.map(\.voiceName) == [localized("The call"), localized("Me"), localized("The call")])
+        #expect(passages.map(\.hasHead) == [true, true, true])
     }
 
     @Test func aLongMonologueBreaksAtASentenceEndNotInTheMiddleOfOne() {

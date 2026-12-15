@@ -50,11 +50,11 @@ Presets are data (a bundled JSON file), not code paths.
 
 HTTPS is required, except for loopback and local network addresses (`NSAllowsLocalNetworking`). Since macOS 14, App Transport Security blocks IP addresses unless that key is set, and since macOS 15 reaching a server on the local network also asks the user for the Local Network permission, explained by `NSLocalNetworkUsageDescription`.
 
-The upload is a temporary copy of `audio.m4a` re-encoded to AAC mono at 16 kHz, 32 kbit/s: about 15 MB per hour, so most meetings fit a 25 MB limit in one request. Whisper models work at 16 kHz internally ([source](https://github.com/openai/whisper/blob/main/whisper/audio.py)). The copy is deleted after the transcription.
+The upload is a temporary copy of `audio.m4a` re-encoded to AAC mono at 16 kHz, 32 kbit/s: about 15 MB per hour, so most meetings fit a 25 MB limit in one request. Whisper models work at 16 kHz internally ([source](https://github.com/openai/whisper/blob/main/whisper/audio.py)). The copy is deleted after the transcription. A recorded call is sent as two uploads, one per track (ADR 5).
 
 ### Chunks
 
-Audio is split only when the upload is larger than the engine's limit. Cuts fall on the quietest point near each limit, so a word is not split. Segment and word times are shifted by the chunk's offset. Speaker labels are prefixed with the chunk number (`2:speaker_1`), because engines number speakers per request: a label from one chunk does not match the same label in another.
+Audio is split only when the upload is larger than the engine's limit. Cuts fall on the quietest point near each limit, so a word is not split. Segment and word times are shifted by the chunk's offset. Speaker labels are prefixed with the chunk number (`2:speaker_1`), because engines number speakers per request: a label from one chunk does not match the same label in another. For a recorded call, the limit applies to each track's upload, and the cut falls on the quietest 100 ms of its speech, near enough to the target for every chunk to stay under the limit.
 
 ### Response
 
@@ -65,7 +65,7 @@ Read tolerantly, never failing on an unknown field:
 
 Real calls to Mistral on 2026-12-11 confirmed this shape (`speaker_id`, empty `segments` without times, text starting with a space). Without `timestamp_granularities`, the answer dropped about 40 % of the dialogue, so presets always ask for segments. Mistral also accepts the OpenAI spelling `timestamp_granularities[]`.
 
-The `timing` of the transcript (ADR 3) is `word` if words came back, `segment` if only segments did, `none` otherwise. A transcript without times is kept, marked as such, and the app explains that this engine cannot sync the text with the audio.
+The `timing` of the transcript (ADR 3) is `word` if words came back, `segment` if only segments did, `none` otherwise. For a recorded call, it is the weaker of the two tracks, without counting an empty one. A transcript without times is kept, marked as such, and the app explains that this engine cannot sync the text with the audio.
 
 ### Errors
 
@@ -80,11 +80,14 @@ Each failure is put in one class, with one action in the interface:
 | `unauthorized` | HTTP 401, 403 | Change the key, which retries every meeting the account refused |
 | `tooLarge` | HTTP 413 | Limit uploads to 25 MB and retry; halve a limit already at 25 MB or less, down to 1 MB |
 | `rejected` | HTTP 400, 404, 415, 422 | Edit the engine (model, parameters), or retry |
-| `unreadable` | 2xx with no text | Edit the engine, or retry |
+| `unreadable` | 2xx with no text; for a track of a recorded call, 2xx with neither `text` nor `segments` | Edit the engine, or retry |
 | `local` | the upload could not be prepared on the Mac | Retry |
 | `audioUnreadable` | the meeting's audio is missing or has no sound | Show it in the Finder, or retry |
+| `noSpeech` | no speech in a recorded call: none found on the Mac, or an empty answer for every upload | Show it in the Finder, or retry |
 
 A failure is forgotten when its cause changes: a new key for the account clears `unauthorized`, a new model, parameters or upload limit clears that engine's `rejected`, `unreadable` and `tooLarge`. This holds for a request already sent with the old key or settings. The meeting goes back to `none`, or to its last transcript.
+
+An empty text for one track of a call is not a failure: a microphone that only heard a keyboard gives one. When one track fails, the other upload stops, and a retry sends both again.
 
 `alreadyRunning` is shown when a second transcription of the same meeting is refused. It is never written to `meeting.json`.
 

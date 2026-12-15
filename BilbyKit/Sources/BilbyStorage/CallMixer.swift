@@ -61,12 +61,16 @@ struct Envelope {
 }
 
 extension AudioWork {
-    func levels(of track: [TrackSegment], count: Int) throws -> [Float] {
+    func levels(
+        of track: [TrackSegment], count: Int, progress: (Double) -> Void = { _ in }
+    ) throws -> [Float] {
         let reader = TrackReader(track, rate: EchoRemover.sampleRate)
         var meter = PowerMeter()
         for start in stride(from: 0, to: count, by: EchoRemover.sampleRate) {
             try Task.checkCancellation()
-            meter.add(try reader.samples(in: start..<min(start + EchoRemover.sampleRate, count)))
+            let end = min(start + EchoRemover.sampleRate, count)
+            meter.add(try reader.samples(in: start..<end))
+            progress(Double(end) / Double(count))
         }
         return meter.levels()
     }

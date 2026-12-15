@@ -203,7 +203,13 @@ extension AudioWork {
     }
 
     private func writeM4A(to url: URL, count: Int, _ fill: (M4AWriter) async throws -> Void) async throws {
-        let writer = try M4AWriter(creating: url, format: .playback)
+        try await encode(to: url, as: .playback, fill)
+        try DurableFile.flushToDrive(file: url)
+        try checkM4A(at: url, count: count)
+    }
+
+    func encode(to url: URL, as format: AudioFormat, _ fill: (M4AWriter) async throws -> Void) async throws {
+        let writer = try M4AWriter(creating: url, format: format)
         do {
             try await fill(writer)
         } catch {
@@ -211,8 +217,6 @@ extension AudioWork {
             throw error
         }
         try await writer.finish()
-        try DurableFile.flushToDrive(file: url)
-        try checkM4A(at: url, count: count)
     }
 
     func checkM4A(at url: URL, count: Int) throws {
@@ -228,21 +232,27 @@ extension AudioWork {
     }
 }
 
-final class AssemblyProgress: Sendable {
-    enum Part: CaseIterable {
-        case microphone
-        case call
-        case voice
-        case mix
+enum AssemblyPart: WeightedPart {
+    case microphone
+    case call
+    case voice
+    case mix
 
-        var weight: Double {
-            switch self {
-            case .microphone, .call: 0.15
-            case .voice, .mix: 0.35
-            }
+    var weight: Double {
+        switch self {
+        case .microphone, .call: 0.15
+        case .voice, .mix: 0.35
         }
     }
+}
 
+typealias AssemblyProgress = SharedProgress<AssemblyPart>
+
+protocol WeightedPart: Hashable, Sendable {
+    var weight: Double { get }
+}
+
+final class SharedProgress<Part: WeightedPart>: Sendable {
     private struct State {
         var parts: [Part: Double] = [:]
         var reported = 0.0

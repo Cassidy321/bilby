@@ -9,6 +9,12 @@ struct StatusCard: Equatable {
         case running
     }
 
+    struct Track: Equatable {
+        let name: String
+        let bars: [Bar]
+        let share: Double
+    }
+
     enum Action: Hashable {
         case cancelImport
         case cancel
@@ -48,6 +54,7 @@ struct StatusCard: Equatable {
     var title: String
     var number: String?
     var bars: [Bar] = []
+    var tracks: [Track] = []
     var share: Double?
     var quote: String?
     var note: String
@@ -66,11 +73,17 @@ extension Meeting {
 extension MeetingJob {
     var share: Double? {
         switch step {
-        case .importing(let done), .preparing(let done): done
+        case .importing(let done), .preparing(let done), .preparingCall(let done): done
         case .uploading(let sent, _, let plan): plan.total > 0 ? Double(sent) / Double(plan.total) : 0
-        case .queued, .transcribing: nil
+        case .uploadingCall(let tracks): tracks.total > 0 ? Double(tracks.sent) / Double(tracks.total) : 0
+        case .queued, .transcribing, .transcribingCall: nil
         }
     }
+}
+
+extension [TrackUpload] {
+    fileprivate var sent: Int64 { reduce(0) { $0 + $1.sent } }
+    fileprivate var total: Int64 { reduce(0) { $0 + $1.plan.total } }
 }
 
 extension MeetingsModel {
@@ -103,7 +116,8 @@ extension MeetingsModel {
         let route = localized("It will go to \(place).")
         guard !hasNewEngine || !problem.keepsAudio else {
             return StatusCard(
-                title: problem.title, note: localized("The audio is kept. \(route)"), action: .retry, isFailure: true)
+                title: problem.title, note: localized("The audio is kept. \(route)"), action: .retry,
+                isFailure: !problem.isWarning, isWarning: problem.isWarning)
         }
         let fix = problem.fix.flatMap { engines.settings.isReadOnly && $0 != .showInFinder ? nil : $0 }
         let quote = serverAnswers[meeting.id].map { localized("Answer from \(account.name): “\($0)”") }
@@ -116,7 +130,8 @@ extension MeetingsModel {
         return StatusCard(
             title: problem.title, quote: quote,
             note: problem.keepsAudio ? localized("The audio is kept. \(advice)") : advice,
-            action: fix ?? retry, secondary: fix == nil ? nil : retry, isFailure: true)
+            action: fix ?? retry, secondary: fix == nil ? nil : retry, isFailure: !problem.isWarning,
+            isWarning: problem.isWarning)
     }
 
     private func readOnlyCard(for meeting: Meeting) -> StatusCard? {
@@ -161,7 +176,11 @@ extension MeetingsModel {
             let engine = meeting.transcription.result?.engine ?? text(of: meeting.id)?.engine
             let timing = meeting.transcription.result?.timing ?? text(of: meeting.id)?.timing
             guard timing == Timing.none, let engine else { return nil }
-            let missing = localized("\(engine.name) didn’t return any timing: the transcript doesn’t follow the audio.")
+            let unsynced = localized(
+                "\(engine.name) didn’t return any timing: the transcript doesn’t follow the audio.")
+            let missing =
+                meeting.origin.kind == .recorded
+                ? "\(unsynced) \(localized("So Bilby can’t tell your voice from the call."))" : unsynced
             guard let chosen = engines.defaultEngine,
                 chosen.id == meeting.transcription.engineID || chosen.name == engine.name
             else {
@@ -231,7 +250,64 @@ extension MeetingsModel {
                 bars: (1...plan.chunks).map { $0 < chunk ? .share(1) : $0 == chunk ? .running : .share(0) },
                 note: waitingNote(for: meeting, engine: engine, host: account?.host ?? "", wait: wait, now: now),
                 action: .cancel)
+        case .preparingCall(let done):
+            return StatusCard(
+                title: localized("Preparing the upload"), number: percent, bars: [.share(done)], share: done,
+                note: localized(
+                    "Bilby is removing the silences and the echo from your voice, then the two tracks will go to \(place)."
+                ),
+                action: .cancel)
+        case .uploadingCall(let tracks):
+            let total = Wording.megabytes(tracks.total, digits: 1...1)
+            return StatusCard(
+                title: localized("Uploading to \(name)"),
+                number: localized("\(Wording.megabytes(tracks.sent, digits: 1...1)) of \(total) MB"),
+                tracks: tracks.map(bars),
+                note: [route(of: meeting, tracks: tracks, place: place), cutNote(tracks, engine: engine)]
+                    .compactMap { $0 }.joined(separator: " "),
+                action: .cancel)
+        case .transcribingCall(let since, let tracks):
+            let wait = now.timeIntervalSince(since)
+            let length = Wording.audioLength(meeting.duration)
+            return StatusCard(
+                title: tracks.count > 1
+                    ? localized("\(name) is transcribing \(length) of the call, in two tracks")
+                    : localized("\(name) is transcribing \(length) of audio"),
+                number: localized("for \(Wording.elapsed(wait))"), bars: [.running],
+                note: waitingNote(for: meeting, engine: engine, host: account?.host ?? "", wait: wait, now: now),
+                action: .cancel)
         }
+    }
+
+    private func bars(of upload: TrackUpload) -> StatusCard.Track {
+        let total = upload.plan.total
+        return StatusCard.Track(
+            name: upload.track == .microphone ? localized("Your voice") : localized("The call"),
+            bars: bars(sent: upload.sent, chunk: upload.chunk, plan: upload.plan),
+            share: total > 0 ? Double(upload.sent) / Double(total) : 0)
+    }
+
+    private func route(of meeting: Meeting, tracks: [TrackUpload], place: String) -> String {
+        guard tracks.count > 1 else {
+            return tracks.first?.track == .microphone
+                ? localized("Bilby only heard your voice: it’s going to \(place), without the silences.")
+                : localized("Bilby only heard the call: it’s going to \(place), without the silences.")
+        }
+        guard let recorded = meeting.origin.fileSize else {
+            return localized("The two tracks are going separately to \(place), without the silences.")
+        }
+        let (from, to) = (Wording.megabytes(recorded), Wording.megabytes(tracks.total))
+        return localized(
+            "The two tracks are going separately to \(place), without the silences and compressed: \(from) MB recorded, \(to) MB sent."
+        )
+    }
+
+    private func cutNote(_ tracks: [TrackUpload], engine: Engine?) -> String? {
+        guard let engine, let limit = engine.uploadLimit, tracks.contains(where: { $0.plan.chunks > 1 }) else {
+            return nil
+        }
+        let accepted = Wording.megabytes(Int64(limit))
+        return localized("\(engine.name) accepts \(accepted) MB per upload: Bilby cut the audio at silences.")
     }
 
     private func bars(sent: Int64, chunk: Int, plan: UploadPlan) -> [StatusCard.Bar] {

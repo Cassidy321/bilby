@@ -30,6 +30,16 @@ public final class StubProtocol: URLProtocol {
         seen.withLock { $0[host] ?? [] }
     }
 
+    public static func fileName(in request: URLRequest) -> String? {
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var start = [UInt8](repeating: 0, count: 4_096)
+        let count = stream.read(&start, maxLength: start.count)
+        let head = String(decoding: start.prefix(max(0, count)), as: UTF8.self)
+        return head.firstMatch(of: /filename="([^"]+)"/).map { String($0.output.1) }
+    }
+
     public static func stops(for host: String) -> Int {
         stopped.withLock { $0[host] ?? 0 }
     }

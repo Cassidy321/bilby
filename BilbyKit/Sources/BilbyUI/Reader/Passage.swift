@@ -1,8 +1,22 @@
 import BilbyCore
 import Foundation
 
+enum Voice: Hashable, Sendable {
+    case me
+    case call
+    case number(Int)
+
+    var name: String {
+        switch self {
+        case .me: localized("Me")
+        case .call: localized("The call")
+        case .number(let number): localized("Voice \(number)")
+        }
+    }
+}
+
 struct Passage: Equatable, Sendable {
-    var voice: Int?
+    var voice: Voice?
     var start: TimeInterval?
     var text: String
     var continues = false
@@ -13,27 +27,22 @@ struct Passage: Equatable, Sendable {
     static let longParagraph = 500
 
     static func passages(of transcript: Transcript) -> [Passage] {
-        var voices: [String: Int] = [:]
+        var numbers: [String: Int] = [:]
         var passages: [Passage] = []
-        var previous: Segment?
+        var previous: (segment: Segment, voice: Voice?)?
         for segment in transcript.segments {
             let paragraphs = segment.text.split(whereSeparator: \.isNewline)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
             guard !paragraphs.isEmpty else { continue }
-            let voice = segment.speaker.map { speaker in
-                voices[speaker]
-                    ?? {
-                        voices[speaker] = voices.count + 1
-                        return voices.count
-                    }()
-            }
-            let sameVoice = segment.speaker != nil && segment.speaker == previous?.speaker
+            let voice = voice(of: segment, numbers: &numbers)
+            let sameVoice = voice != nil && voice == previous?.voice
             let joins =
                 previous.map {
-                    $0.speaker == segment.speaker
+                    $0.voice == voice
                         && flows(
-                            from: $0, into: segment, paragraph: passages.last?.text ?? "", timing: transcript.timing)
+                            from: $0.segment, into: segment, paragraph: passages.last?.text ?? "",
+                            timing: transcript.timing)
                 } ?? false
             for (index, paragraph) in paragraphs.enumerated() {
                 if index == 0, joins, let last = passages.indices.last {
@@ -45,9 +54,17 @@ struct Passage: Equatable, Sendable {
                             continues: sameVoice || index > 0))
                 }
             }
-            previous = segment
+            previous = (segment, voice)
         }
         return passages
+    }
+
+    private static func voice(of segment: Segment, numbers: inout [String: Int]) -> Voice? {
+        guard segment.track != .microphone else { return .me }
+        guard let speaker = segment.speaker else { return segment.track == .system ? .call : nil }
+        let number = numbers[speaker] ?? numbers.count + 1
+        numbers[speaker] = number
+        return .number(number)
     }
 
     private static func flows(from previous: Segment, into next: Segment, paragraph: String, timing: Timing) -> Bool {
@@ -70,7 +87,7 @@ struct Passage: Equatable, Sendable {
     }
 
     var voiceName: String? {
-        voice.map { localized("Voice \($0)") }
+        voice?.name
     }
 
     var time: String? {

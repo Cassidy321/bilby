@@ -36,8 +36,11 @@ public struct Transcript: Codable, Hashable, Sendable {
     }
 
     public var voices: Int? {
-        let labels = Set(segments.compactMap(\.speaker))
-        return labels.isEmpty ? nil : labels.count
+        let labels = Set(segments.filter { $0.track != .microphone }.compactMap(\.speaker))
+        let tracks = Set(segments.compactMap(\.track))
+        let others = tracks.contains(.system) ? max(1, labels.count) : labels.count
+        let voices = others + (tracks.contains(.microphone) ? 1 : 0)
+        return voices == 0 ? nil : voices
     }
 
     public var text: String {
@@ -78,6 +81,7 @@ public enum Timing: String, Codable, Hashable, Sendable, Comparable {
 public struct Segment: Codable, Hashable, Sendable {
     public var start: TimeInterval?
     public var end: TimeInterval?
+    public var track: Recording.Track?
     public var speaker: String?
     public var text: String
     public var words: [Word]?
@@ -85,12 +89,14 @@ public struct Segment: Codable, Hashable, Sendable {
     public init(
         start: TimeInterval? = nil,
         end: TimeInterval? = nil,
+        track: Recording.Track? = nil,
         speaker: String? = nil,
         text: String,
         words: [Word]? = nil
     ) {
         self.start = start
         self.end = end
+        self.track = track
         self.speaker = speaker
         self.text = text
         self.words = words

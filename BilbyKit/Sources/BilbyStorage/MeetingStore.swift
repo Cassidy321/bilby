@@ -5,10 +5,14 @@ import os
 public struct EngineResponse: Hashable, Sendable {
     public var offset: TimeInterval
     public var body: Data
+    public var track: Recording.Track?
+    public var map: TimeMap?
 
-    public init(offset: TimeInterval, body: Data) {
+    public init(offset: TimeInterval, body: Data, track: Recording.Track? = nil, map: TimeMap? = nil) {
         self.offset = offset
         self.body = body
+        self.track = track
+        self.map = map
     }
 }
 
@@ -102,7 +106,7 @@ public actor MeetingStore {
 
     public func saveTranscript(_ transcript: Transcript, responses: [EngineResponse], for id: UUID) throws {
         try refuseNewer(Self.transcriptFile, than: Transcript.currentFormatVersion, for: id)
-        try write(Self.rawFile(responses), to: Self.rawTranscriptFile, for: id)
+        try write(try Self.rawFile(responses), to: Self.rawTranscriptFile, for: id)
         try write(BilbyJSON.encoder().encode(transcript), to: Self.transcriptFile, for: id)
     }
 
@@ -114,14 +118,23 @@ public actor MeetingStore {
         return try entries.map { entry in
             let body = try JSONSerialization.data(
                 withJSONObject: entry["response"] ?? NSNull(), options: .fragmentsAllowed)
-            return EngineResponse(offset: entry["offset"] as? TimeInterval ?? 0, body: body)
+            let map = try entry["map"].map { try JSONSerialization.data(withJSONObject: $0) }
+            return EngineResponse(
+                offset: entry["offset"] as? TimeInterval ?? 0, body: body,
+                track: (entry["track"] as? String).flatMap(Recording.Track.init),
+                map: try map.map { try BilbyJSON.decoder().decode(TimeMap.self, from: $0) })
         }
     }
 
-    static func rawFile(_ responses: [EngineResponse]) -> Data {
+    static func rawFile(_ responses: [EngineResponse]) throws -> Data {
         var data = Data("{\n  \"formatVersion\" : \(rawFormatVersion),\n  \"responses\" : [".utf8)
         for (index, response) in responses.enumerated() {
-            data += Data("\(index == 0 ? "" : ",")\n    { \"offset\" : \(response.offset), \"response\" : ".utf8)
+            data += Data("\(index == 0 ? "" : ",")\n    { \"offset\" : \(response.offset), ".utf8)
+            if let track = response.track { data += Data("\"track\" : \"\(track.rawValue)\", ".utf8) }
+            if let map = response.map {
+                data += Data("\"map\" : ".utf8) + (try JSONEncoder().encode(map)) + Data(", ".utf8)
+            }
+            data += Data("\"response\" : ".utf8)
             data += response.body
             data += Data(" }".utf8)
         }

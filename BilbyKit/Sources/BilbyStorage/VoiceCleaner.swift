@@ -44,7 +44,7 @@ extension AudioWork {
 }
 
 extension Range<Int> {
-    fileprivate func shifted(by offset: Int) -> Range<Int> {
+    func shifted(by offset: Int) -> Range<Int> {
         lowerBound + offset..<upperBound + offset
     }
 }
