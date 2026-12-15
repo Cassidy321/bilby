@@ -10,9 +10,19 @@ public enum AudioAnalysis {
     ) async throws -> TimeInterval {
         try await AudioWork().quietestPoint(in: source, around: time, within: radius, step: step)
     }
+
+    public static func speechLevel(of track: URL) async throws -> Float? {
+        try await AudioWork().speechLevel(of: track)
+    }
 }
 
 extension AudioWork {
+    func speechLevel(of track: URL) throws -> Float? {
+        guard let segment = try TrackSegment(reading: track) else { return nil }
+        let count = Int((segment.duration * Double(EchoRemover.sampleRate)).rounded())
+        return SpeechFinder.speech(in: try levels(of: [segment], count: count))?.level
+    }
+
     func quietestPoint(
         in source: URL, around time: TimeInterval, within radius: TimeInterval, step: TimeInterval
     ) async throws -> TimeInterval {

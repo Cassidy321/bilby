@@ -8,8 +8,8 @@ Status: Accepted
 A meeting is the unit of Bilby: an audio file, its transcription, later its summary. The product rule is that files are the source of truth, not a database. Whatever lands on disk in the first release has to stay readable in every later one, because users keep their meetings across updates.
 
 Two later milestones constrain the format now:
-- The synced transcript editor (milestone 2) needs a time for every piece of text. Engines do not agree on the unit: Mistral only times segments, Groq and OpenAI `whisper-1` also time words, OpenAI's current `gpt-transcribe` documents neither (see ADR 4).
-- Call recording (milestone 4) adds two raw tracks, the microphone and the system audio (ADR 1).
+- The synced transcript editor needs a time for every piece of text. Engines do not agree on the unit: Mistral only times segments, Groq and OpenAI `whisper-1` also time words, OpenAI's current `gpt-transcribe` documents neither (see ADR 4).
+- Call recording adds two raw tracks, the microphone and the system audio (ADR 1).
 
 ## Decision
 
@@ -26,11 +26,11 @@ A deleted meeting moves, folder and all, to `Application Support/Bilby/Deleted/`
 | File | Written | Content |
 |---|---|---|
 | `meeting.json` | always | metadata and transcription state |
-| `audio.m4a` | always | the audio played back and sent to engines |
-| `microphone.m4a`, `system.m4a` | recorded calls only (milestone 4) | the raw tracks |
+| `audio.m4a` | once the import or the recording is ready | the audio played back, and sent to engines for an import |
+| `microphone.m4a`, `system.m4a` | recorded calls only, for each track that has sound | the raw tracks, on the timeline of `audio.m4a` |
 | `transcript.json` | after a transcription | segments with times and speakers |
 | `transcript.raw.json` | after a transcription | the engine responses, untouched |
-| `summary.json` | milestone 3 | |
+| `summary.json` | not yet | |
 
 An imported file is converted to `audio.m4a` (AAC, mono) and the original is not kept: one format to play and to send. A video file keeps only its audio.
 
@@ -50,15 +50,17 @@ A recorded call is written as ADR 5 describes, with `recording.json` and an opti
 }
 ```
 
+`duration` is 0 until the audio is in place: the import is converted, or the recording is assembled (ADR 5).
+
 `transcription.state` is one of `none`, `queued`, `running`, `done`, `failed`. `error` names the class of failure from ADR 4, never a raw server message. At launch, a meeting left in `queued` or `running` goes back to `none`: the app never sends audio by itself after a restart.
 
 Optional fields, absent from the files written before them, which stay readable without a new `formatVersion`. A value of `error` or `result` that an older Bilby does not know is ignored, so the meeting stays listed:
 
 | Field | Content |
 |---|---|
-| `origin.fileSize` | size of the imported file, in bytes |
+| `origin.fileSize` | size of the imported file, or of all the segments of a recording, in bytes |
 | `transcription.httpStatus` | HTTP status of a failure, so the app can still name it after a restart |
-| `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload, `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent |
+| `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload (for a recorded call, the microphone counts as one), `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent |
 | `deletedAt` | when the meeting was deleted, written before its folder moves to `Deleted/` and removed when it comes back. A meeting from a newer Bilby is never rewritten: its folder's modification date stands in |
 
 ```json

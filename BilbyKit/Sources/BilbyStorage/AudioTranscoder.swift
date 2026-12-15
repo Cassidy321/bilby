@@ -94,40 +94,16 @@ actor AudioWork {
         let partial = AudioTranscoder.partialURL(for: destination)
         try? FileManager.default.removeItem(at: partial)
         defer { try? FileManager.default.removeItem(at: partial) }
-        let writer = try AVAssetWriter(outputURL: partial, fileType: .m4a)
-        let input = AVAssetWriterInput(
-            mediaType: .audio,
-            outputSettings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: format.sampleRate,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderBitRateKey: format.bitRate,
-            ])
-        input.expectsMediaDataInRealTime = false
-        writer.add(input)
-
         guard reader.startReading() else {
             throw AudioTranscoderError.unreadable(reader.error?.localizedDescription ?? "")
         }
-        guard writer.startWriting() else {
-            throw AudioTranscoderError.unwritable(writer.error?.localizedDescription ?? "")
-        }
-        writer.startSession(atSourceTime: reader.timeRange.start)
+        let writer = try M4AWriter(creating: partial, format: format, startingAt: reader.timeRange.start)
 
         var lastReported = -1.0
         do {
             while let buffer = output.copyNextSampleBuffer() {
                 try Task.checkCancellation()
-                let waitStarted = ContinuousClock.now
-                while !input.isReadyForMoreMediaData {
-                    guard writer.status == .writing, ContinuousClock.now - waitStarted < .seconds(10) else {
-                        throw AudioTranscoderError.unwritable(writer.error?.localizedDescription ?? "encoder stalled")
-                    }
-                    try await Task.sleep(for: .milliseconds(2))
-                }
-                guard input.append(buffer) else {
-                    throw AudioTranscoderError.unwritable(writer.error?.localizedDescription ?? "")
-                }
+                try await writer.append(buffer)
                 let done = (buffer.presentationTimeStamp.seconds - window.lowerBound) / max(length, 0.001)
                 if done - lastReported >= 0.01 {
                     lastReported = done
@@ -136,19 +112,15 @@ actor AudioWork {
             }
         } catch {
             reader.cancelReading()
-            writer.cancelWriting()
+            writer.cancel()
             throw error
         }
 
         if reader.status == .failed {
-            writer.cancelWriting()
+            writer.cancel()
             throw AudioTranscoderError.unreadable(reader.error?.localizedDescription ?? "")
         }
-        input.markAsFinished()
-        await writer.finishWriting()
-        if writer.status != .completed {
-            throw AudioTranscoderError.unwritable(writer.error?.localizedDescription ?? "")
-        }
+        try await writer.finish()
         if FileManager.default.fileExists(atPath: destination.path) {
             _ = try FileManager.default.replaceItemAt(destination, withItemAt: partial)
         } else {

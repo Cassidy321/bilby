@@ -35,6 +35,7 @@ public actor CallRecorder {
 
     private var phase = Phase.idle
     private var session: Session?
+    private var folderLock: FolderLock?
     private var microphone: MicrophoneCapture?
     private var microphoneGeneration = 0
     private(set) var microphoneState = MicrophoneState.starting
@@ -68,7 +69,10 @@ public actor CallRecorder {
         if let sleepAssertion { devices.sleep.allowSleep(sleepAssertion) }
         if let session {
             let end = session.clock.seconds(at: devices.timer.reading())
-            Task { [system = session.system] in await system.stop(at: end) }
+            Task { [system = session.system, folderLock] in
+                await system.stop(at: end)
+                withExtendedLifetime(folderLock) {}
+            }
         }
         publisher.finish()
     }
@@ -111,6 +115,11 @@ public actor CallRecorder {
         let recording = Recording(startedAt: clock.startedAt)
         let meeting = Meeting.recorded(recording, title: title)
         try await store.create(meeting, recording: recording)
+        do {
+            folderLock = try FolderLock(store.folder(for: meeting.id), waiting: true)
+        } catch {
+            logger.error("The recording is not locked: \(logDescription(of: error), privacy: .public)")
+        }
         let session = Session(
             meeting: meeting.id, clock: clock, clickedAt: clock.seconds(at: reading),
             system: SystemTrack(
@@ -162,7 +171,10 @@ public actor CallRecorder {
         stopTimers()
         await halt(session, at: reading) { await $0.stop(at: end) }
         allowSleep()
-        defer { publisher.finish() }
+        defer {
+            folderLock = nil
+            publisher.finish()
+        }
         try await store.updateRecording(session.meeting) { $0.stop(reason, at: end) }
     }
 

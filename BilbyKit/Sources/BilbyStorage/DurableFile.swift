@@ -49,6 +49,28 @@ public enum DurableFile {
         }
     }
 
+    static func read(_ bytes: UnsafeMutableRawBufferPointer, from descriptor: Int32, at offset: Int64) throws {
+        var done = 0
+        while done < bytes.count {
+            let result = pread(
+                descriptor, bytes.baseAddress?.advanced(by: done), bytes.count - done, off_t(offset) + off_t(done))
+            if result < 0, errno == EINTR { continue }
+            try check(result)
+            guard result > 0 else { throw failure(.EIO) }
+            done += result
+        }
+    }
+
+    static func flushToDrive(file: URL) throws {
+        let descriptor = try open(file, flags: O_RDONLY)
+        defer { close(descriptor) }
+        try flushToDrive(descriptor)
+    }
+
+    static func move(_ source: URL, to destination: URL) throws {
+        try check(rename(source.path, destination.path))
+    }
+
     public static func truncate(_ descriptor: Int32, to size: Int64) throws {
         try check(ftruncate(descriptor, off_t(size)))
     }
