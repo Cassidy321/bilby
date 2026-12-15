@@ -8,6 +8,7 @@ import os
 final class ManualTimer: RecordingTimer {
     static let origin: UInt64 = 1_000_000_000_000
     static let timebase = Timebase(numer: 1, denom: 1)
+    static let rounding = Duration.microseconds(100)
 
     let origin: HostTimeReading
     let timebase: Timebase
@@ -44,7 +45,7 @@ final class ManualTimer: RecordingTimer {
     }
 
     func sleeps(until seconds: Double) -> Int {
-        deadlines.count { abs($0 - seconds) < 0.000_1 }
+        deadlines.count { abs($0 - seconds) < Self.seconds(Self.rounding) }
     }
 
     func reading() -> HostTimeReading {
@@ -86,8 +87,8 @@ final class ManualTimer: RecordingTimer {
         let target = Duration.seconds(seconds)
         let due = state.withLock { state in
             state.now = max(state.now, target)
-            let due = state.sleepers.filter { $0.deadline <= target + .microseconds(1) }
-            state.sleepers.removeAll { $0.deadline <= target + .microseconds(1) }
+            let due = state.sleepers.filter { $0.deadline <= target + Self.rounding }
+            state.sleepers.removeAll { $0.deadline <= target + Self.rounding }
             return due.sorted { $0.deadline < $1.deadline }
         }
         for sleeper in due { sleeper.continuation.resume() }
