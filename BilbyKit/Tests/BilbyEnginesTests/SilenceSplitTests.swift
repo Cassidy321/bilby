@@ -14,7 +14,8 @@ struct SilenceSplitTests {
         let merged = CallTranscript.merge([
             TrackAnswer(
                 track: .microphone, map: map,
-                parts: [TrackAnswer.Part(range: 0...map.uploadDuration, response: response, body: body)], elapsed: 1)
+                parts: [TrackAnswer.Part(range: 0...map.uploadDuration, response: response, body: body)],
+                plan: UploadPlan(sizes: [1]), elapsed: 1)
         ])
         return merged.segments
     }

@@ -75,13 +75,15 @@ extension MeetingJob {
         switch step {
         case .importing(let done), .preparing(let done), .preparingCall(let done): done
         case .uploading(let sent, _, let plan): plan.total > 0 ? Double(sent) / Double(plan.total) : 0
-        case .uploadingCall(let tracks): tracks.total > 0 ? Double(tracks.sent) / Double(tracks.total) : 0
+        case .uploadingCall(let tracks):
+            tracks.leaving.total > 0 ? Double(tracks.leaving.sent) / Double(tracks.leaving.total) : 0
         case .queued, .transcribing, .transcribingCall: nil
         }
     }
 }
 
 extension [TrackUpload] {
+    fileprivate var leaving: [TrackUpload] { filter { !$0.isReceived } }
     fileprivate var sent: Int64 { reduce(0) { $0 + $1.sent } }
     fileprivate var total: Int64 { reduce(0) { $0 + $1.plan.total } }
 }
@@ -258,19 +260,20 @@ extension MeetingsModel {
                 ),
                 action: .cancel)
         case .uploadingCall(let tracks):
-            let total = Wording.megabytes(tracks.total, digits: 1...1)
+            let leaving = tracks.leaving
+            let total = Wording.megabytes(leaving.total, digits: 1...1)
             return StatusCard(
                 title: localized("Uploading to \(name)"),
-                number: localized("\(Wording.megabytes(tracks.sent, digits: 1...1)) of \(total) MB"),
-                tracks: tracks.map(bars),
-                note: [route(of: meeting, tracks: tracks, place: place), cutNote(tracks, engine: engine)]
+                number: localized("\(Wording.megabytes(leaving.sent, digits: 1...1)) of \(total) MB"),
+                tracks: leaving.map(bars),
+                note: [route(of: meeting, tracks: tracks, place: place), cutNote(leaving, engine: engine)]
                     .compactMap { $0 }.joined(separator: " "),
                 action: .cancel)
         case .transcribingCall(let since, let tracks):
             let wait = now.timeIntervalSince(since)
             let length = Wording.audioLength(meeting.duration)
             return StatusCard(
-                title: tracks.count > 1
+                title: tracks.leaving.count > 1
                     ? localized("\(name) is transcribing \(length) of the call, in two tracks")
                     : localized("\(name) is transcribing \(length) of audio"),
                 number: localized("for \(Wording.elapsed(wait))"), bars: [.running],
@@ -288,8 +291,15 @@ extension MeetingsModel {
     }
 
     private func route(of meeting: Meeting, tracks: [TrackUpload], place: String) -> String {
-        guard tracks.count > 1 else {
-            return tracks.first?.track == .microphone
+        let leaving = tracks.leaving
+        guard leaving.count > 1 else {
+            let isVoice = leaving.first?.track == .microphone
+            if tracks.count > 1 {
+                return isVoice
+                    ? localized("The call is already transcribed: only your voice is going to \(place).")
+                    : localized("Your voice is already transcribed: only the call is going to \(place).")
+            }
+            return isVoice
                 ? localized("Bilby only heard your voice: it’s going to \(place), without the silences.")
                 : localized("Bilby only heard the call: it’s going to \(place), without the silences.")
         }

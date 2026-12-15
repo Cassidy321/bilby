@@ -17,7 +17,7 @@ struct CallTranscriptTests {
                 let body = Data(part.json.utf8)
                 let response = try JSONDecoder().decode(TranscriptionResponse.self, from: body)
                 return TrackAnswer.Part(range: part.range, response: response, body: body)
-            }, elapsed: 1)
+            }, plan: UploadPlan(sizes: bodies.map { _ in 1 }), elapsed: 1)
     }
 
     private func expectTimes(

@@ -26,10 +26,18 @@ public struct TrackUpload: Hashable, Sendable {
     public fileprivate(set) var chunk = 1
     public fileprivate(set) var sent: Int64 = 0
     public fileprivate(set) var isSending = true
+    public fileprivate(set) var isReceived = false
 
     public init(track: Recording.Track, plan: UploadPlan) {
         self.track = track
         self.plan = plan
+    }
+
+    fileprivate init(received answer: TrackAnswer) {
+        self.init(track: answer.track, plan: answer.plan)
+        chunk = plan.chunks
+        isReceived = true
+        chunkSent()
     }
 
     fileprivate mutating func chunkSent() {
@@ -135,6 +143,10 @@ private final class CallProgress: Sendable {
         change(track) { $0.chunkSent() }
     }
 
+    func stopped(_ track: Recording.Track) {
+        change(track) { $0.isSending = false }
+    }
+
     private func change(_ track: Recording.Track, _ change: @Sendable (inout TrackUpload) -> Void) {
         uploads.withLock { uploads in
             guard let index = uploads.firstIndex(where: { $0.track == track }) else { return }
@@ -162,6 +174,7 @@ public struct Transcriber: Sendable {
     public let convert: AudioConversion
     public let prepareCall: CallPreparation
     private let running = RunningTranscriptions()
+    private let received = ReceivedAnswers()
 
     public init(
         store: MeetingStore, client: EngineClient = EngineClient(), workFolder: URL? = nil,
@@ -175,6 +188,14 @@ public struct Transcriber: Sendable {
         self.workFolder =
             workFolder
             ?? FileManager.default.temporaryDirectory.appending(path: "bilby-upload", directoryHint: .isDirectory)
+    }
+
+    public func hasAnswers(for id: UUID) -> Bool {
+        received.hasAnswers(for: id)
+    }
+
+    public func forgetAnswers(for id: UUID) {
+        received.forget(id)
     }
 
     public func removeLeftovers() async {
@@ -210,6 +231,7 @@ public struct Transcriber: Sendable {
                 segments: answer.segments
             )
             try await store.saveTranscript(transcript, responses: answer.responses, for: meeting.id)
+            received.forget(meeting.id)
             phase(.answered(timing: answer.timing, speakers: answer.segments.contains { $0.speaker != nil }))
             let result = TranscriptionResult(
                 engine: transcript.engine, timing: transcript.timing,
@@ -221,6 +243,7 @@ public struct Transcriber: Sendable {
                 _ = try? await save(.failed(error, engineID: engineID), of: meeting)
                 throw error
             }
+            received.forget(meeting.id)
             _ = try? await save(TranscriptionStatus(state: .none, engineID: engineID), of: meeting)
             throw CancellationError()
         }
@@ -249,13 +272,15 @@ public struct Transcriber: Sendable {
         _ meeting: Meeting, with endpoint: Endpoint, in folder: URL,
         phase: @escaping @Sendable (TranscriptionPhase) -> Void
     ) async throws -> Answer {
+        let isRetry = received.hasAnswers(for: meeting.id)
         let uploads = try await prepareCall(meeting.id, store, endpoint.engine.uploadLimit, folder) {
-            phase(.preparingCall($0))
+            phase(isRetry ? .preparing($0) : .preparingCall($0))
         }
         guard !uploads.isEmpty else { throw TranscriberError.nothingSaid(meeting.id) }
         do {
-            let answers = try await send(uploads, with: endpoint, in: folder, phase: phase)
+            let answers = try await send(uploads, of: meeting.id, with: endpoint, in: folder, phase: phase)
             guard !answers.flatMap(\.parts).allSatisfy(\.response.isBlank) else {
+                received.forget(meeting.id)
                 throw TranscriberError.nothingSaid(meeting.id)
             }
             let merged = CallTranscript.merge(answers)
@@ -270,28 +295,53 @@ public struct Transcriber: Sendable {
                 },
                 elapsed: answers.map(\.elapsed).max() ?? 0)
         } catch let error as MissingTimes {
+            received.forget(meeting.id)
             phase(.answered(timing: .none, speakers: error.speakers))
             return try await transcribeWhole(meeting, with: endpoint, in: folder, phase: phase)
         }
     }
 
     private func send(
-        _ uploads: [CallUpload], with endpoint: Endpoint, in folder: URL,
+        _ uploads: [CallUpload], of id: UUID, with endpoint: Endpoint, in folder: URL,
         phase: @escaping @Sendable (TranscriptionPhase) -> Void
     ) async throws -> [TrackAnswer] {
+        let request = EngineRequest(endpoint)
+        var answers = received.answers(for: id, to: request)
         let tracks = try uploads.map { upload in
-            TrackUpload(track: upload.track, plan: UploadPlan(sizes: try upload.chunks.map { try size(of: $0.file) }))
+            try answers[upload.track].map(TrackUpload.init(received:))
+                ?? TrackUpload(
+                    track: upload.track, plan: UploadPlan(sizes: try upload.chunks.map { try size(of: $0.file) }))
         }
         let progress = CallProgress(tracks, report: phase)
-        return try await withThrowingTaskGroup(of: TrackAnswer.self) { group in
-            for (upload, track) in zip(uploads, tracks) {
+        var failures: [Recording.Track: any Error] = [:]
+        try await withThrowingTaskGroup(of: (Recording.Track, Result<TrackAnswer, any Error>).self) { group in
+            for (upload, track) in zip(uploads, tracks) where answers[upload.track] == nil {
                 group.addTask {
-                    try await send(upload, plan: track.plan, with: endpoint, in: folder, progress: progress)
+                    do {
+                        let answer = try await send(
+                            upload, plan: track.plan, with: endpoint, in: folder, progress: progress)
+                        return (upload.track, .success(answer))
+                    } catch let error where !(error is MissingTimes || error is CancellationError) {
+                        progress.stopped(upload.track)
+                        return (upload.track, .failure(error))
+                    }
                 }
             }
-            let answers = try await group.reduce(into: [:]) { $0[$1.track] = $1 }
-            return uploads.compactMap { answers[$0.track] }
+            for try await (track, result) in group {
+                switch result {
+                case .success(let answer):
+                    answers[track] = answer
+                    received.keep(answer, for: id, to: request)
+                case .failure(let error): failures[track] = error
+                }
+            }
         }
+        if let failure = Self.mostUseful(uploads.compactMap { failures[$0.track] }) { throw failure }
+        return uploads.compactMap { answers[$0.track] }
+    }
+
+    private static func mostUseful(_ failures: [any Error]) -> (any Error)? {
+        failures.first { [.unauthorized, .tooLarge].contains(TranscriptionFailure($0)) } ?? failures.first
     }
 
     private func send(
@@ -310,7 +360,7 @@ public struct Transcriber: Sendable {
         let parts = zip(upload.chunks, answers).map {
             TrackAnswer.Part(range: $0.range, response: $1.response, body: $1.body)
         }
-        return TrackAnswer(track: upload.track, map: upload.map, parts: parts, elapsed: elapsed)
+        return TrackAnswer(track: upload.track, map: upload.map, parts: parts, plan: plan, elapsed: elapsed)
     }
 
     private func send(

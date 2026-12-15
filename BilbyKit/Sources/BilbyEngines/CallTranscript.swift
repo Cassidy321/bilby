@@ -12,6 +12,7 @@ struct TrackAnswer: Sendable {
     let track: Recording.Track
     let map: TimeMap
     let parts: [Part]
+    let plan: UploadPlan
     let elapsed: TimeInterval
 }
 

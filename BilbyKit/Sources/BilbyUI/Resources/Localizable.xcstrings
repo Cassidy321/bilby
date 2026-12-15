@@ -3007,6 +3007,16 @@
         }
       }
     },
+    "The call is already transcribed: only your voice is going to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel est déjà transcrit : seule ta voix part vers %@."
+          }
+        }
+      }
+    },
     "The file may be damaged, or in a format your Mac can’t open. Nothing was imported." : {
       "localizations" : {
         "fr" : {
@@ -3733,6 +3743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix"
+          }
+        }
+      }
+    },
+    "Your voice is already transcribed: only the call is going to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix est déjà transcrite : seul l’appel part vers %@."
           }
         }
       }

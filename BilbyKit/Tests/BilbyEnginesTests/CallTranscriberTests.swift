@@ -173,6 +173,21 @@ struct CallTranscriberTests {
         #expect(sentFiles().count == 2)
     }
 
+    @Test func tryingAgainAfterTwoEmptyAnswersAsksTheEngineAgain() async throws {
+        answer(["microphone-1.m4a": .text(Self.empty), "system-1.m4a": .text(Self.empty)])
+        let meeting = try await recordedMeeting()
+        let transcriber = transcriber(uploads(.microphone, .system))
+        let endpoint = stub.endpoint()
+        await #expect(throws: TranscriberError.nothingSaid(meeting.id)) {
+            _ = try await transcriber.transcribe(meeting, with: endpoint)
+        }
+
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .text(Self.call)])
+        _ = try await transcriber.transcribe(meeting, with: endpoint)
+
+        #expect(try await texts(of: meeting).count == 4)
+    }
+
     @Test func anAnswerThatIsNotATranscriptStillFails() async throws {
         answer(["microphone-1.m4a": .text(#"{"status":"ok"}"#), "system-1.m4a": .text(Self.call)])
         let meeting = try await recordedMeeting()
@@ -184,16 +199,106 @@ struct CallTranscriberTests {
         #expect(try await store.meeting(meeting.id).transcription.error == .unreadable)
     }
 
-    @Test func aTrackThatFailsStopsTheOtherOne() async throws {
-        answer(["microphone-1.m4a": .silence, "system-1.m4a": .refusal(401)])
-        let meeting = try await recordedMeeting()
-
+    private func expectFailure(
+        _ failure: TranscriptionFailure, of meeting: Meeting, by transcriber: Transcriber, with endpoint: Endpoint
+    ) async throws {
         await #expect(throws: EngineError.self) {
-            _ = try await transcribe(meeting, uploads(.microphone, .system))
+            _ = try await transcriber.transcribe(meeting, with: endpoint)
+        }
+        #expect(try await store.meeting(meeting.id).transcription.error == failure)
+        #expect(try await store.transcript(for: meeting.id) == nil)
+    }
+
+    @Test func tryingAgainSendsOnlyTheTrackThatFailed() async throws {
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .refusal(500)])
+        let meeting = try await recordedMeeting()
+        let transcriber = transcriber(uploads(.microphone, .system))
+        let endpoint = stub.endpoint()
+        try await expectFailure(.server, of: meeting, by: transcriber, with: endpoint)
+        #expect(sentFiles() == ["microphone-1.m4a", "system-1.m4a"])
+
+        answer(["system-1.m4a": .text(Self.call)])
+        let done = try await transcriber.transcribe(meeting, with: endpoint) { phase in
+            phases.withLock { $0.append(phase) }
         }
 
-        #expect(try await store.meeting(meeting.id).transcription.error == .unauthorized)
-        #expect(try await store.transcript(for: meeting.id) == nil)
+        #expect(sentFiles() == ["microphone-1.m4a", "system-1.m4a", "system-1.m4a"])
+        #expect(try await texts(of: meeting) == ["Salut.", "Bonjour.", "Ça marche.", "À vendredi."])
+        #expect(try await store.engineResponses(for: meeting.id).map(\.track) == [.microphone, .system])
+        #expect(done.transcription.result?.voices == 3)
+        let first = phases.withLock { $0 }.lazy.compactMap { phase in
+            if case .uploadingCall(let tracks) = phase { tracks } else { nil }
+        }.first
+        #expect(first?.map(\.sent) == [1_000, 0])
+        #expect(first?.map(\.isSending) == [false, true])
+        #expect(first?.map(\.isReceived) == [true, false])
+        #expect(phases.withLock { $0.first } == .preparing(1))
+
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .text(Self.call)])
+        _ = try await transcriber.transcribe(done, with: endpoint)
+        #expect(sentFiles().count == 5)
+    }
+
+    @Test func changingTheModelSendsBothAgain() async throws {
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .refusal(500)])
+        let meeting = try await recordedMeeting()
+        let transcriber = transcriber(uploads(.microphone, .system))
+        try await expectFailure(.server, of: meeting, by: transcriber, with: stub.endpoint())
+
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .text(Self.call)])
+        _ = try await transcriber.transcribe(meeting, with: stub.endpoint(model: "another"))
+
+        #expect(sentFiles().count == 4)
+    }
+
+    @Test func aNewKeyKeepsTheAnswerAlreadyReceived() async throws {
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .refusal(401)])
+        let meeting = try await recordedMeeting()
+        let transcriber = transcriber(uploads(.microphone, .system))
+        try await expectFailure(.unauthorized, of: meeting, by: transcriber, with: stub.endpoint(key: "old"))
+
+        answer(["system-1.m4a": .text(Self.call)])
+        _ = try await transcriber.transcribe(meeting, with: stub.endpoint(uploadLimit: 25_000_000, key: "new"))
+
+        #expect(sentFiles().count == 3)
+        #expect(try await texts(of: meeting).count == 4)
+    }
+
+    @Test(arguments: [(500, 413, TranscriptionFailure.tooLarge), (500, 401, .unauthorized), (429, 500, .rateLimited)])
+    func whenBothTracksFailTheErrorThatCanBeFixedIsShown(
+        voice: Int, call: Int, shown: TranscriptionFailure
+    ) async throws {
+        answer(["microphone-1.m4a": .refusal(voice), "system-1.m4a": .refusal(call)])
+        let meeting = try await recordedMeeting()
+
+        try await expectFailure(
+            shown, of: meeting, by: transcriber(uploads(.microphone, .system)), with: stub.endpoint())
+
+        #expect(sentFiles().count == 2)
+    }
+
+    @Test(arguments: [true, false])
+    func cancellingOrDeletingForgetsTheAnswerAlreadyReceived(byCancelling: Bool) async throws {
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .refusal(500)])
+        let meeting = try await recordedMeeting()
+        let transcriber = transcriber(uploads(.microphone, .system))
+        let endpoint = stub.endpoint()
+        try await expectFailure(.server, of: meeting, by: transcriber, with: endpoint)
+
+        if byCancelling {
+            answer(["system-1.m4a": .silence])
+            let task = Task { try await transcriber.transcribe(meeting, with: endpoint) }
+            while sentFiles().count < 3 { try await Task.sleep(for: .milliseconds(5)) }
+            task.cancel()
+            await #expect(throws: CancellationError.self) { _ = try await task.value }
+        } else {
+            transcriber.forgetAnswers(for: meeting.id)
+        }
+        let before = sentFiles().count
+        answer(["microphone-1.m4a": .text(Self.voice), "system-1.m4a": .text(Self.call)])
+        _ = try await transcriber.transcribe(meeting, with: endpoint)
+
+        #expect(sentFiles().count == before + 2)
     }
 
     @Test func anEngineWithoutTimesGetsTheMixedAudio() async throws {
