@@ -37,7 +37,7 @@ public actor CallRecorder {
     private var session: Session?
     private var microphone: MicrophoneCapture?
     private var microphoneGeneration = 0
-    private var microphoneState = MicrophoneState.starting
+    private(set) var microphoneState = MicrophoneState.starting
     private var microphoneLevel: Float?
     private var microphoneChange: CallAlert?
     private var system = SystemTrack.Snapshot()

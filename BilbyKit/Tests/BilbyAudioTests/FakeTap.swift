@@ -9,9 +9,12 @@ struct FakeBuffer: Sendable {
     var samples: [Float]
     var headsetMicrophone: [Float]?
     var after: Duration = .zero
+    var once: Flag?
 
-    static func level(_ level: Float, at: TimeInterval, frames: Int, after: Duration = .zero) -> FakeBuffer {
-        FakeBuffer(at: at, samples: [Float](repeating: level, count: frames * 2), after: after)
+    static func level(
+        _ level: Float, at: TimeInterval, frames: Int, after: Duration = .zero, once: Flag? = nil
+    ) -> FakeBuffer {
+        FakeBuffer(at: at, samples: [Float](repeating: level, count: frames * 2), after: after, once: once)
     }
 
     static func headset(call: Float, microphone: Float, at: TimeInterval, frames: Int) -> FakeBuffer {
@@ -19,6 +22,12 @@ struct FakeBuffer: Sendable {
             at: at, samples: [Float](repeating: call, count: frames * 2),
             headsetMicrophone: [Float](repeating: microphone, count: frames))
     }
+}
+
+struct FakeChange: Sendable {
+    let format: SystemAudioFormat
+    let happens = Flag(false)
+    let isNoticed = Flag(false)
 }
 
 struct FakeError: Error, Equatable {}
@@ -55,33 +64,34 @@ final class FakeTap: SystemAudioSource {
     private let time: TestTime
     private let log: TapLog
     private let opened: SystemAudioFormat
-    private let change: (after: Duration, format: SystemAudioFormat)?
+    private let change: FakeChange?
+    private let firstBuffers: [FakeBuffer]
     private let buffers: [FakeBuffer]
     private let lastBuffers: [FakeBuffer]
     private let openError: FakeError?
     private let startError: FakeError?
-    private let startTakes: Duration
+    private let finishesStarting: Flag
     private let stopTakes: Duration
     private var ring: AudioRing?
     private var producer: FakeProducer?
-    private var startedAt: ContinuousClock.Instant?
     private var stopped = false
 
     init(
         time: TestTime, log: TapLog, format: SystemAudioFormat = SystemAudioFormat(sampleRate: 1_000),
-        change: (after: Duration, format: SystemAudioFormat)? = nil, buffers: [FakeBuffer] = [],
+        change: FakeChange? = nil, firstBuffers: [FakeBuffer] = [], buffers: [FakeBuffer] = [],
         lastBuffers: [FakeBuffer] = [], openError: FakeError? = nil, startError: FakeError? = nil,
-        startTakes: Duration = .zero, stopTakes: Duration = .zero
+        finishesStarting: Flag = Flag(true), stopTakes: Duration = .zero
     ) {
         self.time = time
         self.log = log
         self.opened = format
         self.change = change
+        self.firstBuffers = firstBuffers
         self.buffers = buffers
         self.lastBuffers = lastBuffers
         self.openError = openError
         self.startError = startError
-        self.startTakes = startTakes
+        self.finishesStarting = finishesStarting
         self.stopTakes = stopTakes
     }
 
@@ -93,16 +103,19 @@ final class FakeTap: SystemAudioSource {
 
     func format() throws -> SystemAudioFormat {
         if stopped { throw FakeError() }
-        guard let change, let startedAt, startedAt.duration(to: .now) >= change.after else { return opened }
+        guard let change, change.happens.isSet else { return opened }
+        change.isNoticed.set(true)
         return change.format
     }
 
     func start(filling ring: AudioRing) throws {
         log.record("start")
-        usleep(UInt32(startTakes / .microseconds(1)))
+        while !finishesStarting.isSet { usleep(1_000) }
         if let startError { throw startError }
         self.ring = ring
-        startedAt = .now
+        for buffer in firstBuffers {
+            buffer.deliver(to: ring, time: time)
+        }
         producer = FakeProducer(ring: ring, time: time, buffers: buffers)
     }
 
@@ -162,7 +175,7 @@ private final class FakeProducer {
     private static func run(_ context: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
         let schedule = context.assumingMemoryBound(to: Schedule.self).pointee
         for buffer in schedule.buffers {
-            while schedule.start.duration(to: .now) < buffer.after {
+            while schedule.start.duration(to: .now) < buffer.after || buffer.once?.isSet == false {
                 if schedule.stopping.withLock({ $0 }) { return nil }
                 usleep(1_000)
             }
