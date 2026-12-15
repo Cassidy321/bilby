@@ -10,18 +10,28 @@ public enum TestAudio {
     ) throws {
         let format = try require(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: channels))
         let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let tone = try oneSecond(of: format) { 0.5 * Float(sin(2 * Double.pi * 440 * Double($0) / sampleRate)) }
+        let silence = try oneSecond(of: format) { _ in 0 }
         for part in parts {
-            let frames = AVAudioFrameCount(part.seconds * sampleRate)
-            let buffer = try require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
-            buffer.frameLength = frames
-            for channel in 0..<Int(channels) {
-                let data = try require(buffer.floatChannelData?[channel])
-                for frame in 0..<Int(frames) {
-                    data[frame] = part.loud ? 0.5 * Float(sin(2 * Double.pi * 440 * Double(frame) / sampleRate)) : 0
-                }
+            let second = part.loud ? tone : silence
+            var remaining = AVAudioFrameCount(part.seconds * sampleRate)
+            while remaining > 0 {
+                second.frameLength = min(remaining, second.frameCapacity)
+                try file.write(from: second)
+                remaining -= second.frameLength
             }
-            try file.write(from: buffer)
         }
+    }
+
+    private static func oneSecond(of format: AVAudioFormat, _ sample: (Int) -> Float) throws -> AVAudioPCMBuffer {
+        let frames = AVAudioFrameCount(format.sampleRate)
+        let buffer = try require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+        let channels = try require(buffer.floatChannelData)
+        for frame in 0..<Int(frames) {
+            let value = sample(frame)
+            for channel in 0..<Int(format.channelCount) { channels[channel][frame] = value }
+        }
+        return buffer
     }
 
     public static func temporaryURL(_ name: String) -> URL {

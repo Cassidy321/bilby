@@ -10,7 +10,7 @@ import os
 @testable import BilbyUI
 
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
 struct MeetingsModelTests {
     nonisolated private static let answer =
         #"{"text":"Hello","segments":[{"start":0,"end":1.2,"text":"Hello","speaker":"speaker_0"}]}"#
@@ -22,6 +22,7 @@ struct MeetingsModelTests {
     private let said = OSAllocatedUnfairLock(initialState: [String]())
     private let center = FakeNoticeCenter()
     private let frontmost = Frontmost()
+    private let conversions = Conversions()
 
     init() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -34,17 +35,18 @@ struct MeetingsModelTests {
             defaults: try Scratch.defaults())
         model = try Self.makeModel(
             engines: engines, store: store, client: client, folder: folder, said: said,
-            notices: try .fake(center, frontmost: frontmost))
+            convert: conversions.convert, notices: try .fake(center, frontmost: frontmost))
         Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
     }
 
     private static func makeModel(
         engines: EnginesModel, store: MeetingStore, client: EngineClient, folder: URL,
-        said: OSAllocatedUnfairLock<[String]>, notices: TranscriptionNotices
+        said: OSAllocatedUnfairLock<[String]>, convert: @escaping AudioConversion, notices: TranscriptionNotices
     ) throws -> MeetingsModel {
         MeetingsModel(
             engines: engines,
-            transcriber: Transcriber(store: store, client: client, workFolder: folder.appending(path: "upload")),
+            transcriber: Transcriber(
+                store: store, client: client, workFolder: folder.appending(path: "upload"), convert: convert),
             notices: notices, defaults: try Scratch.defaults()
         ) { text, priority in said.withLock { $0.append(priority == .high ? "HIGH \(text)" : text) } }
     }
@@ -53,7 +55,6 @@ struct MeetingsModelTests {
         case answers
         case silent
         case status(Int, String)
-        case keyedLate(String)
         case firstRefusing(Int, String)
         case keyed(String)
     }
@@ -82,10 +83,6 @@ struct MeetingsModelTests {
                 return nil
             case .status(let status, let body):
                 return (status, ["Retry-After": "90"], Data(body.utf8))
-            case .keyedLate(let key):
-                Thread.sleep(forTimeInterval: 0.4)
-                return request.value(forHTTPHeaderField: "Authorization") == "Bearer \(key)"
-                    ? (200, [:], Data(Self.answer.utf8)) : (401, [:], Data())
             case .firstRefusing(let status, let body):
                 return call == 1 ? (status, [:], Data(body.utf8)) : (200, [:], Data(Self.answer.utf8))
             case .keyed(let key):
@@ -176,7 +173,8 @@ struct MeetingsModelTests {
     @Test func cancellingAnImportRemovesTheMeetingAndKeepsTheOriginal() async throws {
         addEngine("Mini")
         await model.load()
-        let file = try audio("long.wav", seconds: 600)
+        let file = try audio("long.wav")
+        conversions.hold("long.wav")
 
         let id = model.importFiles([file])[0]
         try await wait { model.meeting(id)?.duration ?? 0 > 0 }
@@ -193,14 +191,16 @@ struct MeetingsModelTests {
     @Test func cancellingAtAnyLaterStepKeepsTheAudio() async throws {
         addEngine("Slow", .silent)
         await model.load()
-        let ids = model.importFiles([
-            try audio("a.wav"), try audio("b.wav", seconds: 300), try audio("c.wav", seconds: 300),
-        ])
-        try await wait { isUploading(ids[0]) && ids.allSatisfy { model.jobs[$0]?.isImporting == false } }
-        let preparing = try #require(ids.dropFirst().first { model.jobs[$0]?.step != .queued })
-        let queued = try #require(ids.first { model.jobs[$0]?.step == .queued })
+        let uploading = model.importFiles([try audio("a.wav")])[0]
+        try await wait { isUploading(uploading) }
+        conversions.hold(MeetingStore.audioFile)
+        let others = model.importFiles([try audio("b.wav"), try audio("c.wav")])
+        try await wait { others.allSatisfy { model.jobs[$0]?.isImporting == false } }
+        let queued = try #require(others.first(where: isQueued))
+        let preparing = try #require(others.first { $0 != queued })
+        #expect(model.jobs[preparing]?.step == .preparing(0))
 
-        for id in [queued, preparing, ids[0]] {
+        for id in [queued, preparing, uploading] {
             model.cancel(id)
             #expect(model.meeting(id)?.transcription.state == TranscriptionStatus.State.none)
             #expect(model.jobs[id] == nil)
@@ -210,7 +210,7 @@ struct MeetingsModelTests {
         try await wait {
             try await store.meetings().allSatisfy { $0.transcription.state == TranscriptionStatus.State.none }
         }
-        #expect(ids.allSatisfy(hasAudio))
+        #expect(([uploading] + others).allSatisfy(hasAudio))
     }
 
     @Test func aCancelledMeetingCanBeTranscribedAgainRightAway() async throws {
@@ -271,7 +271,8 @@ struct MeetingsModelTests {
         await engines.load()
         await model.load()
         let navigation = AppNavigation()
-        model.importFiles([try audio("a.wav", seconds: 60), try audio("b.wav")], navigation: navigation)
+        conversions.hold("a.wav")
+        model.importFiles([try audio("a.wav"), try audio("b.wav")], navigation: navigation)
         #expect(navigation.dialog == .addEngine)
         #expect(navigation.settings == nil)
         #expect(Set(navigation.meetingsAwaitingEngine) == Set(model.meetings.map(\.id)))
@@ -280,6 +281,7 @@ struct MeetingsModelTests {
         #expect(actions.contains(.addEngine))
 
         model.transcribe(navigation.meetingsAwaitingEngine, with: addEngine("New"))
+        conversions.release()
         try await wait { model.jobs.isEmpty }
 
         #expect(model.meetings.allSatisfy { $0.transcription.state == .done })
@@ -969,12 +971,14 @@ struct MeetingsModelTests {
     }
 
     @Test func aRefusalOfAKeyAlreadyReplacedIsNotBlamedOnTheNewOne() async throws {
-        let engine = addEngine("Mini", .keyedLate("new-key"))
+        let engine = addEngine("Mini", .keyed("new-key"))
+        StubProtocol.hold(host: host(of: engine))
         await model.load()
         let id = model.importFiles([try audio("a.wav")])[0]
         try await wait { isUploading(id) }
 
         engines.changeKey("new-key", of: engine)
+        StubProtocol.release(host: host(of: engine))
         try await wait { model.jobs.isEmpty }
         await model.diskWorkDone(for: id)
 

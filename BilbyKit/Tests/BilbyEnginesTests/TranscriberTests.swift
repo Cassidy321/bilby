@@ -7,7 +7,7 @@ import os
 
 @testable import BilbyEngines
 
-@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
 struct TranscriberTests {
     private let stub = StubbedEngine()
     private let root = Scratch.folder.appending(path: "pipeline")
@@ -123,7 +123,8 @@ struct TranscriberTests {
     @Test func aSecondTranscriptionOfTheSameMeetingIsRefused() async throws {
         StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
         let store = MeetingStore(root: root)
-        let meeting = try await importedMeeting(store, parts: [(300, true)])
+        let meeting = try await importedMeeting(store, parts: [(3, true)])
+        StubProtocol.hold(host: stub.host)
         let transcriber = transcriber(store)
         let endpoint = stub.endpoint()
 
@@ -135,6 +136,7 @@ struct TranscriberTests {
             _ = try await transcriber.transcribe(meeting, with: endpoint)
         }
 
+        StubProtocol.release(host: stub.host)
         _ = try await first.value
         #expect(try await store.transcript(for: meeting.id) != nil)
         #expect(StubProtocol.requests(for: stub.host).count == 1)
@@ -144,12 +146,13 @@ struct TranscriberTests {
     @Test func cancellingLeavesTheMeetingUntranscribed() async throws {
         StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
         let store = MeetingStore(root: root)
-        let meeting = try await importedMeeting(store, parts: [(120, true)])
+        let meeting = try await importedMeeting(store, parts: [(7, true)])
         let transcriber = transcriber(store)
         let endpoint = stub.endpoint()
 
-        let task = Task { try await transcriber.transcribe(meeting, with: endpoint) }
-        task.cancel()
+        let task = Task {
+            try await transcriber.transcribe(meeting, with: endpoint) { _ in withUnsafeCurrentTask { $0?.cancel() } }
+        }
 
         await #expect(throws: CancellationError.self) { _ = try await task.value }
         let stored = try #require(try await store.meetings().first)

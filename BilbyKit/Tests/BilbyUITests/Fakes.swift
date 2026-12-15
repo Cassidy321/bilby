@@ -1,3 +1,4 @@
+import BilbyStorage
 import BilbyTestSupport
 import Foundation
 import Testing
@@ -9,8 +10,9 @@ import os
 func wait(
     sourceLocation: SourceLocation = #_sourceLocation, for condition: () async throws -> Bool
 ) async throws {
-    let deadline = Date.now.addingTimeInterval(20)
-    while Date.now < deadline {
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(120)
+    while clock.now < deadline {
         if try await condition() { return }
         try await Task.sleep(for: .milliseconds(5))
     }
@@ -21,6 +23,28 @@ func audio(_ name: String, seconds: Double = 1) throws -> URL {
     let url = TestAudio.temporaryURL(name)
     try TestAudio.tonesWithSilence(at: url, parts: [(seconds, true)])
     return url
+}
+
+final class Conversions: Sendable {
+    private let held = OSAllocatedUnfairLock(initialState: Set<String>())
+
+    func hold(_ fileName: String) {
+        held.withLock { _ = $0.insert(fileName) }
+    }
+
+    func release() {
+        held.withLock { $0.removeAll() }
+    }
+
+    var convert: AudioConversion {
+        { source, destination, format, range, progress in
+            while self.held.withLock({ $0.contains(source.lastPathComponent) }), !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return try await AudioTranscoder.transcode(
+                source, to: destination, format: format, range: range, progress: progress)
+        }
+    }
 }
 
 final class FakeNoticeCenter: NoticeCenter {

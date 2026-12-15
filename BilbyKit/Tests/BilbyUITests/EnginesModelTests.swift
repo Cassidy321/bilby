@@ -39,19 +39,8 @@ struct EnginesModelTests {
     }
 
     private func settle(_ model: EnginesModel) async throws {
-        let deadline = Date.now.addingTimeInterval(10)
-        while !model.testing.isEmpty, Date.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await wait { model.testing.isEmpty }
         await model.waitForSaves()
-    }
-
-    private func wait(for condition: () -> Bool) async throws {
-        let deadline = Date.now.addingTimeInterval(10)
-        while !condition(), Date.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(condition())
     }
 
     private func leaveTheServerSilent() {
@@ -149,10 +138,7 @@ struct EnginesModelTests {
         let account = account
         let engine = model.add(
             Engine(name: "Mini", accountID: account.id, model: "mini"), account: account, key: "sk-old")
-        let deadline = Date.now.addingTimeInterval(10)
-        while StubProtocol.requests(for: host).isEmpty, Date.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await wait { !StubProtocol.requests(for: host).isEmpty }
 
         model.changeKey("sk-new", testing: engine)
         try await Task.sleep(for: .milliseconds(200))

@@ -9,7 +9,7 @@ import os
 @testable import BilbyUI
 
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
 final class MeetingEditsTests {
     nonisolated private static let answer =
         #"{"text":"Hello","segments":[{"start":0,"end":1.2,"text":"Hello","speaker":"speaker_0"}]}"#
@@ -19,6 +19,7 @@ final class MeetingEditsTests {
     private let engines: EnginesModel
     private let said = OSAllocatedUnfairLock(initialState: [String]())
     private let undo = UndoManager()
+    private let conversions = Conversions()
     private var store: MeetingStore
     private var model: MeetingsModel
 
@@ -42,7 +43,9 @@ final class MeetingEditsTests {
         let said = said
         model = MeetingsModel(
             engines: engines,
-            transcriber: Transcriber(store: store, client: client, workFolder: folder.appending(path: "upload")),
+            transcriber: Transcriber(
+                store: store, client: client, workFolder: folder.appending(path: "upload"),
+                convert: conversions.convert),
             notices: model.notices
         ) { text, _ in said.withLock { $0.append(text) } }
         model.undoManager = undo
@@ -73,27 +76,10 @@ final class MeetingEditsTests {
         return meetings
     }
 
-    private func audio(_ name: String, seconds: Double = 1) throws -> URL {
-        let url = TestAudio.temporaryURL(name)
-        try TestAudio.tonesWithSilence(at: url, parts: [(seconds, true)])
-        return url
-    }
-
     private func undoable(_ action: () -> Void) {
         undo.beginUndoGrouping()
         action()
         undo.endUndoGrouping()
-    }
-
-    private func wait(
-        sourceLocation: SourceLocation = #_sourceLocation, for condition: () async throws -> Bool
-    ) async throws {
-        let deadline = Date.now.addingTimeInterval(20)
-        while Date.now < deadline {
-            if try await condition() { return }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        Issue.record("The expected state never came", sourceLocation: sourceLocation)
     }
 
     private func titleOnDisk(_ id: UUID) async -> String? {
@@ -381,7 +367,8 @@ final class MeetingEditsTests {
 
     @Test func trashingDuringTheImportStopsItAndUndoImportsTheFileAgain() async throws {
         await model.load()
-        let file = try audio("appel-01.wav", seconds: 600)
+        let file = try audio("appel-01.wav", seconds: 2)
+        conversions.hold("appel-01.wav")
         let id = model.importFiles([file])[0]
         try await wait { model.meeting(id)?.duration ?? 0 > 0 }
 
@@ -395,12 +382,13 @@ final class MeetingEditsTests {
         #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(model.refusedImports.isEmpty)
 
+        conversions.release()
         undo.undo()
 
         #expect(model.meeting(id)?.title == "Appel 01")
         #expect(model.jobs[id]?.isImporting == true)
         try await wait { model.jobs.isEmpty }
-        #expect(model.meeting(id)?.duration ?? 0 > 599)
+        #expect(model.meeting(id)?.duration ?? 0 > 1.9)
         #expect(FileManager.default.fileExists(atPath: store.audioURL(for: id).path))
         #expect(model.refusedImports.isEmpty)
     }

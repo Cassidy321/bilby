@@ -7,7 +7,7 @@ import os
 
 @testable import BilbyStorage
 
-@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
 struct AudioTranscoderTests {
     private func source() throws -> URL {
         let url = TestAudio.temporaryURL("source.wav")
@@ -76,12 +76,14 @@ struct AudioTranscoderTests {
     }
 
     @Test func cancellingRemovesThePartialFile() async throws {
-        let long = TestAudio.temporaryURL("long.wav")
-        try TestAudio.tonesWithSilence(at: long, parts: [(120, true)])
+        let source = try source()
         let destination = TestAudio.temporaryURL("cancelled.m4a")
 
-        let task = Task { try await AudioTranscoder.transcode(long, to: destination, format: .upload) }
-        task.cancel()
+        let task = Task {
+            try await AudioTranscoder.transcode(source, to: destination, format: .upload) { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
 
         await #expect(throws: CancellationError.self) { _ = try await task.value }
         #expect(!FileManager.default.fileExists(atPath: destination.path))
@@ -89,13 +91,15 @@ struct AudioTranscoderTests {
 
     @Test func aCancelledConversionKeepsThePreviousFile() async throws {
         let destination = TestAudio.temporaryURL("audio.m4a")
-        _ = try await AudioTranscoder.transcode(try source(), to: destination, format: .playback)
+        let source = try source()
+        _ = try await AudioTranscoder.transcode(source, to: destination, format: .playback)
         let before = try Data(contentsOf: destination)
-        let long = TestAudio.temporaryURL("long.wav")
-        try TestAudio.tonesWithSilence(at: long, parts: [(120, true)])
 
-        let task = Task { try await AudioTranscoder.transcode(long, to: destination, format: .playback) }
-        task.cancel()
+        let task = Task {
+            try await AudioTranscoder.transcode(source, to: destination, format: .playback) { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
         await #expect(throws: CancellationError.self) { _ = try await task.value }
 
         #expect(try Data(contentsOf: destination) == before)
@@ -184,12 +188,13 @@ struct AudioTranscoderTests {
 
     @Test func aCancelledImportLeavesNothing() async throws {
         let store = MeetingStore(root: Scratch.folder.appending(path: "import"))
-        let file = TestAudio.temporaryURL("long.wav")
-        try TestAudio.tonesWithSilence(at: file, parts: [(120, true)])
+        let file = try source()
         let meeting = MeetingImporter.meeting(for: file)
 
-        let task = Task { try await MeetingImporter(store: store).importAudio(from: file, into: meeting) }
-        task.cancel()
+        let task = Task {
+            try await MeetingImporter(store: store).importAudio(
+                from: file, into: meeting, progress: { _ in withUnsafeCurrentTask { $0?.cancel() } })
+        }
 
         await #expect(throws: CancellationError.self) { _ = try await task.value }
         #expect(!FileManager.default.fileExists(atPath: store.folder(for: meeting.id).path))

@@ -22,9 +22,11 @@ public enum ImportFailure: Hashable, Sendable {
 
 public struct MeetingImporter: Sendable {
     public let store: MeetingStore
+    private let convert: AudioConversion
 
-    public init(store: MeetingStore) {
+    public init(store: MeetingStore, convert: @escaping AudioConversion = AudioTranscoder.transcode) {
         self.store = store
+        self.convert = convert
     }
 
     public static func meeting(for file: URL, at date: Date = Date()) -> Meeting {
@@ -50,8 +52,7 @@ public struct MeetingImporter: Sendable {
             known.duration = try await AudioTranscoder.duration(of: file)
             known.origin.fileSize = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
             measured(known)
-            known.duration = try await AudioTranscoder.transcode(
-                file, to: store.audioURL(for: meeting.id), format: .playback, progress: progress)
+            known.duration = try await convert(file, store.audioURL(for: meeting.id), .playback, nil, progress)
             let imported = known
             let saved = try await store.update(meeting.id) {
                 $0.duration = imported.duration

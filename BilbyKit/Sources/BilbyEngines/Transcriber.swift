@@ -84,11 +84,16 @@ public struct Transcriber: Sendable {
     public let store: MeetingStore
     public let client: EngineClient
     public let workFolder: URL
+    public let convert: AudioConversion
     private let running = RunningTranscriptions()
 
-    public init(store: MeetingStore, client: EngineClient = EngineClient(), workFolder: URL? = nil) {
+    public init(
+        store: MeetingStore, client: EngineClient = EngineClient(), workFolder: URL? = nil,
+        convert: @escaping AudioConversion = AudioTranscoder.transcode
+    ) {
         self.store = store
         self.client = client
+        self.convert = convert
         self.workFolder =
             workFolder
             ?? FileManager.default.temporaryDirectory.appending(path: "bilby-upload", directoryHint: .isDirectory)
@@ -174,9 +179,9 @@ public struct Transcriber: Sendable {
         var plan = UploadPlan(sizes: [], cuts: cuts)
         for (index, range) in ranges.enumerated() {
             let file = folder.appending(path: "chunk-\(index + 1).m4a")
-            _ = try await AudioTranscoder.transcode(
-                audio, to: file, format: .upload, range: ranges.count > 1 ? range : nil
-            ) { done in phase(.preparing((Double(index) + done) / Double(ranges.count))) }
+            _ = try await convert(audio, file, .upload, ranges.count > 1 ? range : nil) { done in
+                phase(.preparing((Double(index) + done) / Double(ranges.count)))
+            }
             chunks.append(UploadChunk(file: file, offset: range.lowerBound))
             plan.sizes.append(Int64(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0))
         }

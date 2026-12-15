@@ -16,18 +16,26 @@ jobs:
   build:
     name: Build and lint
     runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
       - name: Lint
         run: xcrun swift-format lint --strict --recursive Bilby BilbyKit
+      - name: Check that the scheme runs every test target
+        run: |
+          for folder in BilbyKit/Tests/*Tests; do
+            target=$(basename "$folder")
+            if ! grep -q "BlueprintIdentifier = \"$target\"" Bilby.xcodeproj/xcshareddata/xcschemes/Bilby.xcscheme; then
+              echo "$target is missing from the Bilby scheme"
+              exit 1
+            fi
+          done
       - name: Build
-        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Test
-        working-directory: BilbyKit
-        run: xcodebuild -scheme BilbyKit-Package -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
+        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test-without-building
 
   pr-title:
     name: PR title
