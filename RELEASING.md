@@ -1,16 +1,16 @@
 # Releasing
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds, signs and notarizes the app, publishes the DMG on GitHub Releases, updates the Sparkle appcast on GitHub Pages and, for a stable version, the Homebrew cask.
+Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds, signs and notarizes the app, checks that it starts, publishes the DMG on GitHub Releases, updates the Sparkle appcast on GitHub Pages and, for a stable version, the Homebrew cask.
 
 - `vX.Y.Z-rc.N` is a release candidate: a GitHub pre-release whose notes are the `git-cliff` draft, and an appcast item in the `beta` channel.
 - `vX.Y.Z` is a stable release: a GitHub release whose notes are the reviewed `CHANGELOG.md` section, an appcast item without a channel, and `Casks/bilby.rb` in `Cassidy321/homebrew-tap`.
 
 ## Release candidate
 
-1. `main` is green.
+1. `main` is green, on both the CI and Release build workflows. Release build compiles the Release configuration for Apple silicon and Intel, checks that it starts, and runs the audio ring tests with the thread sanitizer.
 2. `git cliff --tag vX.Y.Z-rc.N --strip header | awk '/^## \[/{n++} n==1'` lists what the release brings.
 3. `git tag vX.Y.Z-rc.N && git push origin vX.Y.Z-rc.N`
-4. The Release workflow is green. A job cancelled because no `xcode-27` runner picked it up is re-run with `gh run rerun <run-id> --failed`.
+4. The Release workflow is green. A job cancelled because no `xcode-27` runner picked it up is re-run with `gh run rerun <run-id> --failed`. If "Check that the app starts" fails, nothing is published: its log has the exit code and the crash report.
 5. The pre-release has `Bilby-X.Y.Z-rc.N.dmg` and `appcast-item.xml`, and `https://cassidy321.github.io/bilby/appcast.xml` lists the new item.
 
 ## Testing a release candidate

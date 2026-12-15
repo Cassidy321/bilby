@@ -76,6 +76,9 @@ jobs:
         run: ./scripts/release/package.sh
       - name: Check the signature and notarization
         run: ./scripts/release/check-signature.sh "$RUNNER_TEMP/export/Bilby.app" "$DMG"
+      - name: Check that the app starts
+        timeout-minutes: 5
+        run: ./scripts/ci/check-start.sh "$RUNNER_TEMP/export/Bilby.app"
       - name: Sign the update
         env:
           SPARKLE_PRIVATE_EDDSA_KEY: ${{ secrets.SPARKLE_PRIVATE_EDDSA_KEY }}

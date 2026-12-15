@@ -12,6 +12,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DERIVED_DATA: ${{ github.workspace }}/DerivedData
+
 jobs:
   build:
     name: Build and lint
@@ -33,9 +36,32 @@ jobs:
             fi
           done
       - name: Build
-        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build-for-testing
+        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Test
-        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test-without-building
+        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO test-without-building
+      - name: Check that the app starts
+        run: ./scripts/ci/check-start.sh "$DERIVED_DATA/Build/Products/Debug/Bilby.app"
+
+  scripts:
+    name: Workflows and scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install actionlint
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Check the workflows
+        run: '"$RUNNER_TEMP/actionlint"'
+      - name: Check the scripts
+        run: shellcheck scripts/*/*.sh
 
   pr-title:
     name: PR title
