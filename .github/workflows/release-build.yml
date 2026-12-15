@@ -34,3 +34,9 @@ jobs:
           done
       - name: Check that the app starts
         run: ./scripts/ci/check-start.sh "$DERIVED_DATA/Build/Products/Release/Bilby.app"
+      - name: Check the audio ring for data races
+        if: ${{ !cancelled() }}
+        run: |
+          xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' \
+            -derivedDataPath "$DERIVED_DATA-threads" -enableThreadSanitizer YES \
+            -only-testing:BilbyAudioTests/AudioRingTests CODE_SIGNING_ALLOWED=NO test

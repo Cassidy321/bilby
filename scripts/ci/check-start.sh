@@ -33,7 +33,7 @@ if ! wait_until_stopped "${SECONDS_ALIVE}"; then
   echo "Bilby is still running after ${SECONDS_ALIVE} s"
   disown "${pid}"
   kill -TERM "${pid}"
-  wait_until_stopped "${SECONDS_TO_STOP}" || kill -KILL "${pid}"
+  wait_until_stopped "${SECONDS_TO_STOP}" || kill -KILL "${pid}" 2> /dev/null || true
   exit 0
 fi
 
