@@ -77,6 +77,21 @@ struct SegmentWriterTests {
         #expect(writer.framesOnDrive == 25_000)
     }
 
+    @Test func truncatingKeepsTheBeginningAndLeavesAFileThatCanGrowAgain() throws {
+        let writer = try SegmentWriter(creating: segment, sampleRate: 48_000)
+        try append([0.5, 0.5, 0, 0], to: writer)
+
+        try writer.truncate(to: 9)
+        #expect(writer.frames == 4)
+        try writer.truncate(to: 2)
+        try append([-0.5], to: writer)
+        try writer.close()
+
+        #expect(try SegmentFile.samples(of: segment) == [16_384, 16_384, -16_384])
+        #expect(try SegmentFile.dataSize(of: segment) == 4 + 6)
+        #expect(throws: SegmentWriterError.closed) { try writer.truncate(to: 0) }
+    }
+
     @Test func closingWritesTheSizeOfTheAudio() throws {
         let writer = try SegmentWriter(creating: segment, sampleRate: 48_000)
         try append([Float](repeating: 0.5, count: 1_000), to: writer)

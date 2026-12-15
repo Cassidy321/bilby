@@ -82,10 +82,6 @@ struct CallRecorderTests {
         try SegmentFile.samples(of: store.url(of: file, for: id))
     }
 
-    private func calls(_ name: String) -> Int {
-        log.all.count { $0 == name }
-    }
-
     private func microphoneRuns(_ count: Int = 1, sourceLocation: SourceLocation = #_sourceLocation) async {
         await eventually("microphone \(count) runs", sourceLocation: sourceLocation) {
             microphones.all.count == count && microphones.last?.isRunning == true
@@ -96,7 +92,7 @@ struct CallRecorderTests {
         at seconds: Double, count: Int = 1, sourceLocation: SourceLocation = #_sourceLocation
     ) async {
         await eventually("\(count) sleeps until \(seconds) in \(timer.deadlines)", sourceLocation: sourceLocation) {
-            timer.deadlines.count { abs($0 - seconds) < 0.000_1 } >= count
+            timer.sleeps(until: seconds) >= count
         }
     }
 
@@ -151,7 +147,7 @@ struct CallRecorderTests {
         let recorder = recorder()
 
         let id = try await recorder.start(title: "Appel")
-        await eventually("the tap starts") { calls("start") == 1 }
+        await eventually("the tap starts") { log.count("start") == 1 }
 
         #expect(log.all == ["access", "microphone", "open", "start"])
         #expect(try await store.meeting(id).origin.kind == .recorded)
@@ -219,7 +215,7 @@ struct CallRecorderTests {
         #expect(try await recording(id).stopReason == .user)
         #expect(sleep.taken == 2)
         #expect(sleep.held == 0)
-        #expect(calls("open") == 2)
+        #expect(log.count("open") == 2)
     }
 
     @Test func stoppingWhilePausedEndsTheRecordingWhereItPaused() async throws {
@@ -243,7 +239,7 @@ struct CallRecorderTests {
             })
         #expect(statuses.last?.phase == .stopped(.user))
         #expect(abs((statuses.last?.duration ?? 0) - 1.0) < 0.000_1)
-        #expect(calls("open") == 1)
+        #expect(log.count("open") == 1)
     }
 
     @Test func aNewFormatRestartsTheCallTrackAfterACalmSecondInANewSegment() async throws {
@@ -254,13 +250,13 @@ struct CallRecorderTests {
         let id = try await recorder.start(title: "Appel")
         await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 100 }
         change.happens.set(true)
-        await eventually("the first tap fails") { calls("stop") == 1 }
+        await eventually("the first tap fails") { log.count("stop") == 1 }
         await expectSleep(at: 1.0)
 
         await tick(to: 0.99)
-        #expect(calls("open") == 1)
+        #expect(log.count("open") == 1)
         await tick(to: 1.0)
-        await eventually("the tap opens again") { calls("start") == 2 }
+        await eventually("the tap opens again") { log.count("start") == 2 }
         await eventually("the call is written again") { (try? samples(of: "system-2.caf", in: id).count) == 100 }
         await callGapIsClosed(id)
         await tick(to: 2.0)
@@ -269,8 +265,8 @@ struct CallRecorderTests {
         #expect(try await segments(id, .system) == [0, 1.5])
         #expect(try await gaps(id, .system) == [Span(.system, .unavailable, 0.1, 1.0)])
         #expect(Set(try samples(of: "system-2.caf", in: id)) == [8_192])
-        #expect(calls("open") == 2)
-        #expect(log.neverOpensTwiceAtOnce)
+        #expect(log.count("open") == 2)
+        #expect(log.mostOpenTaps == 1)
     }
 
     @Test func aTapThatKeepsFailingBacksOffAndNeverOpensTwiceAtOnce() async throws {
@@ -280,13 +276,13 @@ struct CallRecorderTests {
         let id = try await recorder.start(title: "Appel")
 
         for (index, next) in [1.0, 3.0, 7.0, 15.0].enumerated() {
-            await eventually("attempt \(index + 1) fails") { calls("stop") == index + 1 }
+            await eventually("attempt \(index + 1) fails") { log.count("stop") == index + 1 }
             await expectSleep(at: next)
             await tick(to: next - 0.01)
-            #expect(calls("open") == index + 1)
+            #expect(log.count("open") == index + 1)
             await tick(to: next)
         }
-        await eventually("the fifth attempt starts") { calls("start") == 5 }
+        await eventually("the fifth attempt starts") { log.count("start") == 5 }
         await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 100 }
         await callGapIsClosed(id)
         await tick(to: 16.0)
@@ -294,8 +290,8 @@ struct CallRecorderTests {
 
         #expect(try await gaps(id, .system) == [Span(.system, .unavailable, 0, 15.0)])
         #expect(try await segments(id, .system) == [15.5])
-        #expect(calls("open") == 5)
-        #expect(log.neverOpensTwiceAtOnce)
+        #expect(log.count("open") == 5)
+        #expect(log.mostOpenTaps == 1)
     }
 
     @Test func stoppingWhileTheTapIsStillStartingReturnsAtOnce() async throws {
@@ -304,14 +300,14 @@ struct CallRecorderTests {
         taps.then(.init(buffers: [.level(0.5, at: 0.2, frames: 100)], finishesStarting: finishesStarting))
         let recorder = recorder()
         let id = try await recorder.start(title: "Appel")
-        await eventually("the tap is starting") { calls("start") == 1 }
+        await eventually("the tap is starting") { log.count("start") == 1 }
 
         try await recorder.stop()
 
-        #expect(calls("stop") == 0)
+        #expect(log.count("stop") == 0)
         #expect(try await recording(id).stopReason == .user)
         finishesStarting.set(true)
-        await eventually("the late tap stops") { calls("stop") >= 1 }
+        await eventually("the late tap stops") { log.count("stop") >= 1 }
         #expect(try await recording(id).segments.filter { $0.track == .system }.isEmpty)
         #expect(sleep.held == 0)
     }
@@ -449,7 +445,7 @@ struct CallRecorderTests {
         let recorder = recorder()
         let statuses = StreamLog(recorder.statuses)
         _ = try await recorder.start(title: "Appel")
-        await eventually("the tap is starting") { calls("start") == 1 }
+        await eventually("the tap is starting") { log.count("start") == 1 }
 
         await tick(to: 45.0)
         await tick(to: 45.05)
@@ -480,7 +476,7 @@ struct CallRecorderTests {
         let recorder = recorder(silenceGrace: .milliseconds(100))
         let statuses = StreamLog(recorder.statuses)
         _ = try await recorder.start(title: "Appel")
-        await eventually("the tap starts") { calls("start") == 1 }
+        await eventually("the tap starts") { log.count("start") == 1 }
 
         await tick(to: 0.05)
         await tick(to: 0.1)
@@ -494,12 +490,12 @@ struct CallRecorderTests {
         var recorder: CallRecorder? = recorder(stopsAtCleanup: false)
         _ = try await recorder?.start(title: "Appel")
         await microphoneRuns()
-        await eventually("the tap starts") { calls("start") == 1 }
+        await eventually("the tap starts") { log.count("start") == 1 }
 
         recorder = nil
 
         await eventually("the microphone shuts down") { microphones.last?.shutDowns == 1 }
-        await eventually("the tap stops") { calls("stop") >= 1 }
+        await eventually("the tap stops") { log.count("stop") >= 1 }
         #expect(sleep.held == 0)
     }
 
@@ -570,6 +566,256 @@ struct SystemTrackTests {
         #expect(await track.snapshot.heardNothing == false)
     }
 
+    private struct Silent {
+        let track: SystemTrack
+        let meeting: UUID
+        let change: FakeChange
+        let soundIsBack: Flag
+        let finishesStopping: Flag
+    }
+
+    private func silentTrack() async throws -> Silent {
+        let zeros = (0..<6).map { index in
+            FakeBuffer.level(0, at: 0.5 + Double(index), frames: 1_000, once: Flag(false))
+        }
+        let silent = Silent(
+            track: try await track(timer: timer), meeting: try #require(try await store.meetings().first?.id),
+            change: FakeChange(format: SystemAudioFormat(sampleRate: 500)), soundIsBack: Flag(false),
+            finishesStopping: Flag(true))
+        taps.then(
+            .init(
+                buffers: [.level(0.5, at: 0, frames: 500)] + zeros
+                    + [.level(0.5, at: 6.5, frames: 500, once: silent.soundIsBack)], change: silent.change,
+                finishesStopping: silent.finishesStopping))
+        await silent.track.start()
+        for (index, buffer) in zeros.enumerated() {
+            await expectSamples(500 + index * 1_000, of: "system-1.caf", in: silent)
+            buffer.once?.set(true)
+        }
+        await expectSamples(6_500, of: "system-1.caf", in: silent)
+        await expectSleep(until: 5.5)
+        return silent
+    }
+
+    private func samples(of file: String, in silent: Silent) throws -> [Int16] {
+        try SegmentFile.samples(of: store.url(of: file, for: silent.meeting))
+    }
+
+    private func expectSamples(
+        _ count: Int, of file: String, in silent: Silent, sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await eventually("\(file) holds \(count) samples", sourceLocation: sourceLocation) {
+            (try? samples(of: file, in: silent).count) == count
+        }
+    }
+
+    private func expectSleep(until seconds: Double, sourceLocation: SourceLocation = #_sourceLocation) async {
+        await eventually("a sleep until \(seconds) in \(timer.deadlines)", sourceLocation: sourceLocation) {
+            timer.sleeps(until: seconds) > 0
+        }
+    }
+
+    private func expectTaps(
+        opened: Int, open: Int, sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await eventually("\(opened) taps opened, \(open) still open", sourceLocation: sourceLocation) {
+            log.count("open") == opened && log.openTaps == open
+        }
+    }
+
+    @Test func aTapThatWentSilentIsReplacedByOneThatHearsWithoutAGap() async throws {
+        let silent = try await silentTrack()
+        taps.then(.init(buffers: [.level(0, at: 5.5, frames: 500), .level(0.25, at: 6, frames: 1_000)]))
+
+        timer.advance(to: 5.4)
+        #expect(log.count("open") == 1)
+        timer.advance(to: 5.5)
+        await expectSleep(until: 6.5)
+        timer.advance(to: 6.5)
+        await expectSamples(1_000, of: "system-2.caf", in: silent)
+        await expectTaps(opened: 2, open: 1)
+
+        #expect(await silent.track.snapshot.isRecording)
+        await eventually("the new tap gives the level") { await silent.track.snapshot.level ?? 0 > 0.2 }
+        await silent.track.stop(at: 7)
+        let recording = try await store.recording(for: silent.meeting)
+        #expect(recording.segments.map { rounded($0.start) } == [0, 6])
+        #expect(recording.gaps.isEmpty)
+        #expect(
+            try samples(of: "system-1.caf", in: silent)
+                == [Int16](repeating: 16_384, count: 500) + [Int16](repeating: 0, count: 5_500))
+        #expect(Set(try samples(of: "system-2.caf", in: silent)) == [8_192])
+        #expect(log.openTaps == 0)
+    }
+
+    @Test func aRealSilenceOnlyCostsTrialsThatComeLessAndLessOften() async throws {
+        let silent = try await silentTrack()
+
+        var opens = 5.5
+        for (index, wait) in [1.0, 2, 4, 8, 16, 30, 30].enumerated() {
+            await expectSleep(until: opens)
+            #expect(log.count("open") == index + 1)
+            timer.advance(to: opens)
+            await expectSleep(until: opens + 10)
+            await expectTaps(opened: index + 2, open: 2)
+            timer.advance(to: opens + 10)
+            await expectTaps(opened: index + 2, open: 1)
+            opens += 10 + wait
+        }
+
+        let snapshot = await silent.track.snapshot
+        #expect(snapshot.isRecording)
+        #expect(!snapshot.heardNothing)
+        let recording = try await store.recording(for: silent.meeting)
+        #expect(recording.segments.count == 1)
+        #expect(recording.gaps.isEmpty)
+        #expect(try samples(of: "system-1.caf", in: silent).count == 6_500)
+    }
+
+    @Test func aSoundThatComesBackToBothTapsKeepsTheFirstOne() async throws {
+        let silent = try await silentTrack()
+        taps.then(.init(buffers: [.level(0, at: 5.5, frames: 993), .level(0.5, at: 6.493, frames: 507)]))
+
+        timer.advance(to: 5.5)
+        await expectSleep(until: 6.5)
+        silent.soundIsBack.set(true)
+        await expectTaps(opened: 2, open: 1)
+        timer.advance(to: 30)
+
+        await expectSamples(7_000, of: "system-1.caf", in: silent)
+        #expect(await silent.track.snapshot.isRecording)
+        #expect(timer.deadlines.isEmpty)
+        #expect(log.count("open") == 2)
+        let recording = try await store.recording(for: silent.meeting)
+        #expect(recording.segments.count == 1)
+        #expect(recording.gaps.isEmpty)
+    }
+
+    @Test func aSilenceShorterThanFiveSecondsOpensNothing() async throws {
+        let silent = try await silentTrack()
+
+        silent.soundIsBack.set(true)
+        await eventually("the trial is called off") { timer.sleeps(until: 5.5) == 0 }
+        timer.advance(to: 60)
+
+        #expect(log.count("open") == 1)
+        #expect(log.openTaps == 1)
+    }
+
+    @Test func stoppingWhileATrialTapIsStillStartingReturnsAtOnceAndReleasesIt() async throws {
+        let finishesStarting = Flag(false)
+        defer { finishesStarting.set(true) }
+        let silent = try await silentTrack()
+        taps.then(.init(buffers: [.level(0.25, at: 6, frames: 100)], finishesStarting: finishesStarting))
+        timer.advance(to: 5.5)
+        await eventually("the trial tap is starting") { log.count("start") == 2 }
+
+        await silent.track.stop(at: 6)
+        #expect(log.openTaps == 1)
+        finishesStarting.set(true)
+
+        await expectTaps(opened: 2, open: 0)
+        let recording = try await store.recording(for: silent.meeting)
+        #expect(recording.segments.count == 1)
+        #expect(recording.gaps.isEmpty)
+    }
+
+    @Test func stoppingWhileATrialTapListensReleasesBoth() async throws {
+        let silent = try await silentTrack()
+        timer.advance(to: 5.5)
+        await expectSleep(until: 15.5)
+
+        await silent.track.stop(at: 6)
+
+        await expectTaps(opened: 2, open: 0)
+        await eventually("nothing waits any more") { timer.deadlines.isEmpty }
+        #expect(try await store.recording(for: silent.meeting).segments.count == 1)
+    }
+
+    @Test func neitherTheNewTapNorTheStopWaitsForTheSilentTapToClose() async throws {
+        let silent = try await silentTrack()
+        taps.then(.init(buffers: [.level(0.25, at: 6, frames: 1_000)]))
+        silent.finishesStopping.set(false)
+        defer { silent.finishesStopping.set(true) }
+        timer.advance(to: 5.5)
+        await expectSleep(until: 6.5)
+        timer.advance(to: 6.5)
+
+        await expectSamples(1_000, of: "system-2.caf", in: silent)
+        await silent.track.stop(at: 7)
+
+        #expect(try samples(of: "system-1.caf", in: silent).count == 6_000)
+        #expect(try await store.recording(for: silent.meeting).gaps.isEmpty)
+        #expect(log.openTaps == 1)
+        silent.finishesStopping.set(true)
+        await expectTaps(opened: 2, open: 0)
+    }
+
+    @Test(arguments: [0, 20, 30, 40]) func stoppingAroundTheTakeOverNeverLosesWhatTheNewTapHeard(_ hops: Int)
+        async throws
+    {
+        let silent = try await silentTrack()
+        taps.then(.init(buffers: [.level(0.25, at: 6, frames: 1_000)]))
+        timer.advance(to: 5.5)
+        await expectSleep(until: 6.5)
+        timer.advance(to: 6.5)
+        for _ in 0..<hops { await Task.yield() }
+
+        await silent.track.stop(at: 6.8)
+
+        await expectTaps(opened: 2, open: 0)
+        let kept = try samples(of: "system-1.caf", in: silent).count
+        let heard = try? samples(of: "system-2.caf", in: silent)
+        #expect(
+            (kept == 6_500 && heard == nil) || (kept == 6_000 && heard == [Int16](repeating: 8_192, count: 800)))
+        #expect(try await store.recording(for: silent.meeting).gaps.isEmpty)
+    }
+
+    @Test func pausingDuringATrialReleasesItAndResumingOpensOneTap() async throws {
+        let silent = try await silentTrack()
+        timer.advance(to: 5.5)
+        await expectSleep(until: 15.5)
+
+        await silent.track.pause(at: 6)
+        await expectTaps(opened: 2, open: 0)
+        await silent.track.start()
+
+        await expectTaps(opened: 3, open: 1)
+        timer.advance(to: 30)
+        #expect(log.count("open") == 3)
+    }
+
+    @Test func aNewFormatDuringATrialReleasesItAndReopensTheTrackAsUsual() async throws {
+        let silent = try await silentTrack()
+        timer.advance(to: 5.5)
+        await expectSleep(until: 15.5)
+
+        silent.change.happens.set(true)
+        await expectTaps(opened: 2, open: 0)
+        await expectSleep(until: 6.5)
+        timer.advance(to: 6.5)
+        await expectTaps(opened: 3, open: 1)
+
+        #expect(try await store.recording(for: silent.meeting).gaps.map(\.reason) == [.unavailable])
+    }
+
+    @Test func aTrialTapThatCannotStartLeavesNoTraceAndIsTriedAgain() async throws {
+        let silent = try await silentTrack()
+        taps.then(.init(startError: FakeError()))
+        taps.then(.init(buffers: [.level(0.25, at: 6, frames: 500)]))
+
+        timer.advance(to: 5.5)
+        await expectSleep(until: 6.5)
+        await expectTaps(opened: 2, open: 1)
+        timer.advance(to: 6.5)
+        await expectSleep(until: 7.5)
+        timer.advance(to: 7.5)
+
+        await expectSamples(500, of: "system-2.caf", in: silent)
+        await expectTaps(opened: 3, open: 1)
+        #expect(try await store.recording(for: silent.meeting).gaps.isEmpty)
+    }
+
     @Test func anOpenWhoseWaitEndedJustBeforeAPauseNeverRunsBesideTheNextOne() async throws {
         let change = FakeChange(format: SystemAudioFormat(sampleRate: 500))
         change.happens.set(true)
@@ -584,12 +830,12 @@ struct SystemTrackTests {
         await eventually("the first tap fails and its retry waits") { gate.isWaiting }
         await track.pause(at: 0.5)
         await track.start()
-        await eventually("the second tap is starting") { log.all.count { $0 == "start" } == 2 }
+        await eventually("the second tap is starting") { log.count("start") == 2 }
         gate.release()
         try await Task.sleep(for: .milliseconds(100))
 
-        #expect(log.neverOpensTwiceAtOnce)
-        #expect(log.all.count { $0 == "open" } == 2)
+        #expect(log.mostOpenTaps == 1)
+        #expect(log.count("open") == 2)
         finishesStarting.set(true)
         await track.stop(at: 1)
     }

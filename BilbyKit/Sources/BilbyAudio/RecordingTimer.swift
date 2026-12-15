@@ -20,7 +20,7 @@ enum Backoff {
     static let calm: TimeInterval = 1
     static let longest: TimeInterval = 10
 
-    static func delay(afterFailures failures: Int) -> TimeInterval {
+    static func delay(afterFailures failures: Int, atMost longest: TimeInterval = longest) -> TimeInterval {
         failures == 0 ? 0 : min(longest, pow(2, Double(failures - 1)))
     }
 }

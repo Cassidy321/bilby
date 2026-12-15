@@ -25,14 +25,14 @@ struct SystemAudioCaptureTests {
         _ meeting: UUID, firstTapBuffer: Int = 0,
         change: FakeChange? = nil, firstBuffers: [FakeBuffer] = [], buffers: [FakeBuffer] = [],
         lastBuffers: [FakeBuffer] = [], openError: FakeError? = nil, startError: FakeError? = nil,
-        stopTakes: Duration = .zero
+        stopTakes: Duration = .zero, holding: Bool = false
     ) -> SystemAudioCapture {
         SystemAudioCapture(
             store: store, meeting: meeting, clock: time.clock,
             source: FakeTap(
                 time: time, log: log, format: SystemAudioFormat(sampleRate: 1_000, firstTapBuffer: firstTapBuffer),
                 change: change, firstBuffers: firstBuffers, buffers: buffers, lastBuffers: lastBuffers,
-                openError: openError, startError: startError, stopTakes: stopTakes))
+                openError: openError, startError: startError, stopTakes: stopTakes), holding: holding)
     }
 
     private func written(_ level: Float) -> Float {
@@ -132,6 +132,90 @@ struct SystemAudioCaptureTests {
         #expect(
             try samples(of: "system-1.caf", in: id)
                 == [Int16](repeating: 16_384, count: 100) + [Int16](repeating: 8_192, count: 50))
+    }
+
+    @Test func aStopNeverTakesBackASoundAlreadyWritten() async throws {
+        let id = try await meeting()
+        let capture = capture(id, buffers: [.level(0.5, at: 0, frames: 100), .level(0.25, at: 0.05, frames: 100)])
+
+        try await capture.start()
+        await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 200 }
+        try await capture.stop(cuttingAt: 0.15)
+
+        #expect(try samples(of: "system-1.caf", in: id).count == 200)
+    }
+
+    @Test func aStopTakesBackTheSilenceWrittenAfterIt() async throws {
+        let id = try await meeting()
+        let capture = capture(id, buffers: [.level(0.5, at: 0, frames: 100), .level(0, at: 0.1, frames: 400)])
+
+        try await capture.start()
+        await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 500 }
+        try await capture.stop(cuttingAt: 0.2)
+
+        #expect(
+            try samples(of: "system-1.caf", in: id)
+                == [Int16](repeating: 16_384, count: 100) + [Int16](repeating: 0, count: 100))
+    }
+
+    @Test func theSilenceIsReportedFromItsFirstZeroUntilTheNextSound() async throws {
+        let id = try await meeting()
+        let soundIsBack = Flag(false)
+        let capture = capture(
+            id,
+            buffers: [
+                .level(0.5, at: 0, frames: 100), .level(0, at: 0.1, frames: 100), .level(0, at: 0.2, frames: 100),
+                .level(0.5, at: 0.3, frames: 100, once: soundIsBack),
+            ])
+
+        try await capture.start()
+        let silence = await reports(of: capture) { $0.last?.silentSince != nil }
+        #expect(silence.last?.silentSince.map(rounded) == 0.1)
+        await eventually("the silence is written") { (try? samples(of: "system-1.caf", in: id).count) == 300 }
+        #expect(await capture.hasOnlyHeardSilence(since: 0.15))
+        #expect(await !capture.hasOnlyHeardSilence(since: 0.05))
+        soundIsBack.set(true)
+        let sound = await reports(of: capture) { $0.last?.silentSince == nil }
+        #expect(sound.last?.hearing == .sound)
+        #expect(await !capture.hasOnlyHeardSilence(since: 0.15))
+        try await capture.stop()
+    }
+
+    @Test func aHeldCaptureWritesNothingThenWritesFromItsFirstSound() async throws {
+        let id = try await meeting()
+        let capture = capture(
+            id, buffers: [.level(0, at: 1, frames: 100), .level(0.5, at: 1.1, frames: 100)], holding: true)
+
+        try await capture.start()
+        _ = await reports(of: capture) { $0.last?.hearing == .sound }
+        #expect(await capture.heldSound.map(rounded) == 1.1)
+        #expect(try await store.recording(for: id).segments.isEmpty)
+        await capture.takeOver(after: 1.1)
+        try await capture.stop()
+
+        let recording = try await store.recording(for: id)
+        #expect(recording.segments.map { rounded($0.start) } == [1.1])
+        #expect(recording.gaps.isEmpty)
+        #expect(try samples(of: "system-1.caf", in: id) == [Int16](repeating: 16_384, count: 100))
+    }
+
+    @Test func aHeldCaptureThatFailsOnlyLeavesAGapOnceItShouldRecord() async throws {
+        let id = try await meeting()
+        let change = FakeChange(format: SystemAudioFormat(sampleRate: 500))
+        change.happens.set(true)
+        let capture = capture(id, change: change, holding: true)
+
+        try await capture.start()
+        for await _ in capture.reports {}
+        await #expect(throws: (any Error).self) { try await capture.stop() }
+        #expect(try await store.recording(for: id).gaps.isEmpty)
+        #expect(await capture.heldSound == nil)
+        await capture.takeOver(after: 2)
+
+        let gaps = try await store.recording(for: id).gaps
+        #expect(gaps.map(\.reason) == [.unavailable])
+        #expect(gaps.map(\.start) == [2])
+        #expect(gaps.allSatisfy { $0.isOpen })
     }
 
     @Test func theMicrophoneOfAHeadsetUsedAsTheOutputStaysOutOfTheCallTrack() async throws {

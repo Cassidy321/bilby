@@ -43,6 +43,10 @@ final class ManualTimer: RecordingTimer {
         state.withLock { $0.sleepers.map(\.deadline) }.map(Self.seconds).sorted()
     }
 
+    func sleeps(until seconds: Double) -> Int {
+        deadlines.count { abs($0 - seconds) < 0.000_1 }
+    }
+
     func reading() -> HostTimeReading {
         reading(at: now)
     }

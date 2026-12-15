@@ -49,6 +49,10 @@ public enum DurableFile {
         }
     }
 
+    public static func truncate(_ descriptor: Int32, to size: Int64) throws {
+        try check(ftruncate(descriptor, off_t(size)))
+    }
+
     private static func check<Result: BinaryInteger>(_ result: Result) throws {
         guard result < 0 else { return }
         throw failure(POSIXErrorCode(rawValue: errno) ?? .EIO)

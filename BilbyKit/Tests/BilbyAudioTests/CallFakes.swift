@@ -11,6 +11,7 @@ final class TapFactory: Sendable {
         var change: FakeChange?
         var startError: FakeError?
         var finishesStarting = Flag(true)
+        var finishesStopping = Flag(true)
     }
 
     let log: TapLog
@@ -31,7 +32,8 @@ final class TapFactory: Sendable {
         let plan = plans.withLock { $0.isEmpty ? Plan() : $0.removeFirst() }
         return FakeTap(
             time: time, log: log, change: plan.change, buffers: plan.buffers, lastBuffers: plan.lastBuffers,
-            startError: plan.startError, finishesStarting: plan.finishesStarting)
+            startError: plan.startError, finishesStarting: plan.finishesStarting,
+            finishesStopping: plan.finishesStopping)
     }
 }
 
@@ -141,20 +143,6 @@ final class GateTimer: RecordingTimer {
             return gate
         }
         for continuation in waiting { continuation.resume() }
-    }
-}
-
-extension TapLog {
-    var neverOpensTwiceAtOnce: Bool {
-        var isOpen = false
-        for call in all {
-            if call == "open" {
-                if isOpen { return false }
-                isOpen = true
-            }
-            if call == "stop" { isOpen = false }
-        }
-        return true
     }
 }
 
