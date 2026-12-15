@@ -16,11 +16,15 @@ final class Updater: ObservableObject {
 
     init() {
         controller = SPUStandardUpdaterController(
-            startingUpdater: true, updaterDelegate: delegate, userDriverDelegate: nil)
+            startingUpdater: false, updaterDelegate: delegate, userDriverDelegate: nil)
         automaticallyChecks = controller.updater.automaticallyChecksForUpdates
         controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheckForUpdates)
         controller.updater.publisher(for: \.automaticallyChecksForUpdates).removeDuplicates()
             .assign(to: &$automaticallyChecks)
+    }
+
+    func start() {
+        controller.startUpdater()
     }
 
     func checkForUpdates() {
