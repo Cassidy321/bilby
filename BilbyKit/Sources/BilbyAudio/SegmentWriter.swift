@@ -51,19 +51,28 @@ public final class SegmentWriter {
             }
             converted.append(Self.sample(sum / Float(channels)).littleEndian)
         }
-        let offset = CAFHeader.audioOffset + frames * CAFHeader.bytesPerFrame
+        let offset = CAFHeader.offset(ofFrame: frames)
         do {
             try converted.withUnsafeBytes { bytes in
                 try DurableFile.write(bytes, to: descriptor, at: offset)
             }
         } catch {
-            ftruncate(descriptor, off_t(offset))
+            try? DurableFile.truncate(descriptor, to: offset)
             throw error
         }
         frames += Int64(count)
         if Double(frames - framesOnDrive) >= Self.flushInterval * sampleRate {
             try flushToDrive()
         }
+    }
+
+    public func truncate(to frames: Int64) throws {
+        guard descriptor >= 0 else { throw SegmentWriterError.closed }
+        let frames = max(0, frames)
+        guard frames < self.frames else { return }
+        try DurableFile.truncate(descriptor, to: CAFHeader.offset(ofFrame: frames))
+        self.frames = frames
+        framesOnDrive = min(framesOnDrive, frames)
     }
 
     public func close() throws {

@@ -34,6 +34,27 @@ struct FakeError: Error, Equatable {}
 
 final class TapLog: Sendable {
     private let calls = OSAllocatedUnfairLock(initialState: [String]())
+    private let open = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
+
+    var openTaps: Int {
+        open.withLock { $0.now }
+    }
+
+    var mostOpenTaps: Int {
+        open.withLock { $0.most }
+    }
+
+    func count(_ name: String) -> Int {
+        all.count { $0 == name }
+    }
+
+    func tapOpened() {
+        open.withLock { $0 = ($0.now + 1, max($0.most, $0.now + 1)) }
+    }
+
+    func tapClosed() {
+        open.withLock { $0.now -= 1 }
+    }
 
     var all: [String] {
         calls.withLock { $0 }
@@ -71,7 +92,9 @@ final class FakeTap: SystemAudioSource {
     private let openError: FakeError?
     private let startError: FakeError?
     private let finishesStarting: Flag
+    private let finishesStopping: Flag
     private let stopTakes: Duration
+    private var isOpen = false
     private var ring: AudioRing?
     private var producer: FakeProducer?
     private var stopped = false
@@ -80,7 +103,7 @@ final class FakeTap: SystemAudioSource {
         time: TestTime, log: TapLog, format: SystemAudioFormat = SystemAudioFormat(sampleRate: 1_000),
         change: FakeChange? = nil, firstBuffers: [FakeBuffer] = [], buffers: [FakeBuffer] = [],
         lastBuffers: [FakeBuffer] = [], openError: FakeError? = nil, startError: FakeError? = nil,
-        finishesStarting: Flag = Flag(true), stopTakes: Duration = .zero
+        finishesStarting: Flag = Flag(true), finishesStopping: Flag = Flag(true), stopTakes: Duration = .zero
     ) {
         self.time = time
         self.log = log
@@ -92,12 +115,15 @@ final class FakeTap: SystemAudioSource {
         self.openError = openError
         self.startError = startError
         self.finishesStarting = finishesStarting
+        self.finishesStopping = finishesStopping
         self.stopTakes = stopTakes
     }
 
     func open() throws -> SystemAudioFormat {
         log.record("open")
         if let openError { throw openError }
+        isOpen = true
+        log.tapOpened()
         return opened
     }
 
@@ -122,6 +148,11 @@ final class FakeTap: SystemAudioSource {
     func stop() {
         log.record("stop")
         stopped = true
+        if isOpen {
+            while !finishesStopping.isSet { usleep(1_000) }
+            isOpen = false
+            log.tapClosed()
+        }
         guard let ring else { return }
         usleep(UInt32(stopTakes / .microseconds(1)))
         producer = nil

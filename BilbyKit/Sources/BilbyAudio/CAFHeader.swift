@@ -27,6 +27,10 @@ enum CAFHeader {
         return data
     }
 
+    static func offset(ofFrame frame: Int64) -> Int64 {
+        audioOffset + frame * bytesPerFrame
+    }
+
     static func dataSize(frames: Int64) -> Int64 {
         Int64(MemoryLayout<UInt32>.size) + frames * bytesPerFrame
     }

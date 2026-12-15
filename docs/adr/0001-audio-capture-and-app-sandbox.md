@@ -24,11 +24,20 @@ MacBook Pro M3 (Mac15,6), macOS 27.2.1. Buffer counts are non-zero buffers over 
 
 After T6, Bluetooth earbuds connected while the spike was still running. The spike restarted AVAudioEngine immediately on every `AVAudioEngineConfigurationChange`: it restarted 7 times in 9 s as the format changed (16 kHz, 44.1 kHz, then 2 channels), then every restart failed with `!dev` (`canPerformIO` false) every 0.3 s until the recording stopped. The last 30 s of microphone audio were lost.
 
+On 2026-12-15 we measured a second tap next to the first one (MacBook Pro M3 Pro, macOS 27.2, synthesized sound):
+
+- **Two global taps at once do not disturb each other.** During 41 s of a pure tone, a second tap was opened and closed 8 times. The first tap shows no break in the tone and no jump in its timestamps. Opening the second one took 11 to 14 ms.
+- **An output change silences every tap for about a second.** With AirPods put on, then taken off, the tap delivered 0.99 s and 1.00 s of zeros, then the sound came back by itself. The player never paused. A new tap opened during the silence heard the sound 0.17 s later than the first one, then at the same time: there is nothing to recover there. Earlier recordings showed up to about 4 s of zeros.
+
+One developer reports a tap that delivers only zeros for 1 to 16 minutes while the sound plays, until the tap and the aggregate device are created again ([Apple Developer Forums](https://developer.apple.com/forums/thread/825780), macOS 26.5 beta). We have not reproduced it. Instead, we silenced a real tap during a `bilby-record` run by changing its process list. It delivered zeros from 8.51 s, and the trial described below took over at 13.56 s: two adjacent segments, no gap, and the same offset between the recording and the source before and after. A 9 s pause of the player left one segment and no gap.
+
 ## Decision
 
 Keep the App Sandbox: capture with and without it is identical (T1, T2).
 
 Record the call with one global process tap that excludes Bilby, inside a private aggregate device, kept for the whole recording. Output changes do not require recreating it (T4).
+
+Replace the tap only when another one proves that it went silent. After 5 s of exact zeros, open a trial tap next to it, for 10 s at most. If the trial hears a sound and the first tap still delivers zeros 1 s later, the trial takes over: the segment ends where the trial heard its first sound, and a new one starts there, so there is no gap. Otherwise the trial is closed and the next one waits longer, from 1 s up to 30 s. A trial never raises an alert. With a dead tap, this loses the 5 s before the first trial and, when a longer silence came first, up to the wait between two trials. Stopping during the 1 s confirmation also drops what the trial heard.
 
 Record the microphone with AVAudioEngine on the system default input and follow it when it changes. On `AVAudioEngineConfigurationChange`, wait until the configuration has been stable for 1 s before restarting, then retry with an increasing delay. Each restart opens a new segment placed on the recording timeline at its start time, so the microphone stays aligned with the call track.
 
@@ -37,7 +46,7 @@ Record both tracks raw and separately. Echo removal and normalization happen aft
 ## Consequences
 
 - Entitlements: `com.apple.security.app-sandbox` stays. `com.apple.security.device.audio-input` (`ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`), `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` are added with the capture code in milestone 2. `NSAudioCaptureUsageDescription` is not offered by Xcode's Info tab and must be written by hand; without it, the tap delivers zeros.
-- All-zero buffers do not prove a missing permission: Discord itself outputs exact digital silence when nobody speaks (T5, T6). If the call track has delivered only zero buffers since the recording started, after a grace period longer than the permission prompt, the recording view says that no call audio has been received and links to System Settings. It does not claim that the permission is missing.
+- All-zero buffers do not prove a missing permission: Discord itself outputs exact digital silence when nobody speaks (T5, T6). They do not prove a dead tap either, hence the trial. If the call track has delivered only zero buffers since the recording started, after a grace period longer than the permission prompt, the recording view says that no call audio has been received and links to System Settings. It does not claim that the permission is missing.
 - If the microphone cannot be restarted, the recording view says that the microphone was lost while the call track keeps recording.
 - Bilby records the microphone even when the user is muted in the call app (T5). The recording view says so, and Bilby gets its own mute control for the microphone track.
 - On the built-in speakers, the microphone track carries the other side at about the level of the user's voice (T6). Transcribing it as is would duplicate their words under the user's name. Echo is removed before transcription, using the call track as the reference; the method is chosen and measured in milestone 2. The recording view recommends headphones when the output is the built-in speakers.

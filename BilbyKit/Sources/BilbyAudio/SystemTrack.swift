@@ -10,6 +10,13 @@ actor SystemTrack {
         var heardNothing = false
     }
 
+    enum Trial {
+        static let silenceBefore: TimeInterval = 5
+        static let length: TimeInterval = 10
+        static let confirmation: TimeInterval = 1
+        static let longestWait: TimeInterval = 30
+    }
+
     static let silenceGrace: Duration = .seconds(45)
 
     private enum Phase {
@@ -30,6 +37,9 @@ actor SystemTrack {
     private var capture: SystemAudioCapture?
     private var opening = false
     private var waiting: (id: Int, task: Task<Void, Never>)?
+    private var silentSince: TimeInterval?
+    private var recovery: Task<Void, Never>?
+    private var handover: Task<Void, Never>?
     private var haltedAt: TimeInterval?
     private var isInterrupted = false
     private var listeningSince: TimeInterval?
@@ -52,7 +62,7 @@ actor SystemTrack {
     }
 
     var snapshot: Snapshot {
-        let listened = listeningSince.map { clock.seconds(at: timer.reading()) - $0 } ?? 0
+        let listened = listeningSince.map { now() - $0 } ?? 0
         return Snapshot(
             isRecording: capture != nil, level: capture == nil ? nil : level,
             heardNothing: !heardSound && listened >= silenceGrace)
@@ -80,6 +90,7 @@ actor SystemTrack {
         haltedAt = time
         waiting?.task.cancel()
         waiting = nil
+        await handover?.value
         if let capture { await retire(capture, cuttingAt: time) }
         if isInterrupted {
             isInterrupted = false
@@ -88,7 +99,10 @@ actor SystemTrack {
     }
 
     private func retire(_ capture: SystemAudioCapture, cuttingAt cut: TimeInterval? = nil) async {
-        if self.capture === capture { self.capture = nil }
+        if self.capture === capture {
+            self.capture = nil
+            recovery?.cancel()
+        }
         do {
             try await capture.stop(cuttingAt: cut)
         } catch {
@@ -125,7 +139,7 @@ actor SystemTrack {
         let capture = SystemAudioCapture(store: store, meeting: meeting, clock: clock, source: makeTap())
         opening = true
         opens += 1
-        let attempt = clock.seconds(at: timer.reading())
+        let attempt = now()
         listeningSince = listeningSince ?? attempt
         do {
             try await capture.start()
@@ -140,13 +154,18 @@ actor SystemTrack {
         }
         opening = false
         guard phase == .running else { return await retire(capture, cuttingAt: haltedAt) }
-        self.capture = capture
-        level = nil
+        follow(capture)
         if isInterrupted {
             isInterrupted = false
-            let back = clock.seconds(at: timer.reading())
+            let back = now()
             await write { $0.closeGap(.system, at: back) }
         }
+    }
+
+    private func follow(_ capture: SystemAudioCapture) {
+        self.capture = capture
+        level = nil
+        silentSince = nil
         Task {
             for await report in capture.reports {
                 self.received(report, from: capture)
@@ -160,9 +179,69 @@ actor SystemTrack {
         if report.hearing != .noBuffer { failures = 0 }
         if report.hearing == .sound { heardSound = true }
         level = report.level
+        guard report.silentSince != silentSince else { return }
+        silentSince = report.silentSince
+        recovery?.cancel()
+        recovery = silentSince.map { start in
+            Task { await self.recover(capture, silentSince: start) }
+        }
+    }
+
+    private func recover(_ silent: SystemAudioCapture, silentSince start: TimeInterval) async {
+        var trials = 0
+        var wait = start + Trial.silenceBefore - now()
+        while (try? await timer.sleep(for: .seconds(max(0, wait)))) != nil {
+            let trial = SystemAudioCapture(
+                store: store, meeting: meeting, clock: clock, source: makeTap(), holding: true)
+            if let sound = await soundMissed(by: silent, heardBy: trial), !Task.isCancelled {
+                return replace(silent, with: trial, from: sound)
+            }
+            try? await trial.stop()
+            trials += 1
+            wait = Backoff.delay(afterFailures: trials, atMost: Trial.longestWait)
+        }
+    }
+
+    private func soundMissed(
+        by silent: SystemAudioCapture, heardBy trial: SystemAudioCapture
+    ) async -> TimeInterval? {
+        do {
+            try await trial.start()
+        } catch {
+            logger.error("Trial tap did not start: \(logDescription(of: error), privacy: .public)")
+            return nil
+        }
+        let timer = timer
+        let isHeard = await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await trial.reports.contains { $0.hearing == .sound } }
+            group.addTask {
+                try? await timer.sleep(for: .seconds(Trial.length))
+                return false
+            }
+            defer { group.cancelAll() }
+            return await group.next() ?? false
+        }
+        guard isHeard, (try? await timer.sleep(for: .seconds(Trial.confirmation))) != nil,
+            let sound = await trial.heldSound, await silent.hasOnlyHeardSilence(since: sound)
+        else { return nil }
+        return sound
+    }
+
+    private func replace(
+        _ silent: SystemAudioCapture, with trial: SystemAudioCapture, from sound: TimeInterval
+    ) {
+        logger.notice("The call audio tap went silent: a new one takes over")
+        opens += 1
+        follow(trial)
+        handover = Task {
+            await trial.takeOver(after: silent.giveWay(at: sound))
+            self.handover = nil
+            Task { await self.retire(silent) }
+        }
     }
 
     private func ended(_ capture: SystemAudioCapture) async {
+        await handover?.value
         guard self.capture === capture else { return }
         await retire(capture)
         isInterrupted = true
@@ -172,6 +251,10 @@ actor SystemTrack {
     private func failed() {
         failures += 1
         scheduleOpen(after: max(Backoff.calm, Backoff.delay(afterFailures: failures)))
+    }
+
+    private func now() -> TimeInterval {
+        clock.seconds(at: timer.reading())
     }
 
     private func write(_ change: @escaping @Sendable (inout Recording) throws -> Void) async {
