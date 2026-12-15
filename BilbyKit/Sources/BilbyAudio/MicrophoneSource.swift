@@ -9,6 +9,7 @@ struct MicrophoneBuffer: Sendable {
 }
 
 enum MicrophoneEvent: Sendable {
+    case opened(microphone: String?)
     case buffer(MicrophoneBuffer)
     case configurationChanged
 }

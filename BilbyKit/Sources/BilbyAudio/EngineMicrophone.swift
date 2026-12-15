@@ -37,6 +37,7 @@ actor EngineMicrophone: MicrophoneSource {
         input.installTap(
             onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate * Self.tapSeconds), format: nil,
             block: Self.tap(delivering: deliver))
+        deliver(.opened(microphone: InputDevice.defaultName()))
         do {
             engine.prepare()
             try engine.start()

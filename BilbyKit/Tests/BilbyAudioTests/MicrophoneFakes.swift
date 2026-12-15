@@ -109,6 +109,7 @@ final class FakeMicrophone: MicrophoneSource {
 
     private struct State {
         var sampleRate: Double = 48_000
+        var name: String?
         var outcomes: [Outcome] = []
         var otherwise = Outcome.succeed
         var deliver: (@Sendable (MicrophoneEvent) -> Void)?
@@ -123,6 +124,7 @@ final class FakeMicrophone: MicrophoneSource {
     }
 
     let timer: ManualTimer
+    let finishesStopping = Flag(true)
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     init(timer: ManualTimer) {
@@ -136,6 +138,10 @@ final class FakeMicrophone: MicrophoneSource {
     var stops: Int { state.withLock { $0.stops } }
     var shutDowns: Int { state.withLock { $0.shutDowns } }
 
+    func isCalled(_ name: String) {
+        state.withLock { $0.name = name }
+    }
+
     func then(_ outcomes: Outcome...) {
         state.withLock { $0.outcomes += outcomes }
     }
@@ -146,6 +152,7 @@ final class FakeMicrophone: MicrophoneSource {
 
     func start(delivering deliver: @escaping @Sendable (MicrophoneEvent) -> Void) async throws {
         let now = timer.now
+        deliver(.opened(microphone: state.withLock { $0.name }))
         let outcome = state.withLock { state in
             state.starts.append(now)
             state.startsInFlight += 1
@@ -176,6 +183,7 @@ final class FakeMicrophone: MicrophoneSource {
     }
 
     func stop() async {
+        while !finishesStopping.isSet { try? await Task.sleep(for: .milliseconds(1)) }
         let late = state.withLock { state in
             state.stops += 1
             defer { state.spokenWhileStopping = [] }
@@ -231,10 +239,14 @@ final class StreamLog<Element: Sendable>: Sendable {
     private let elements = OSAllocatedUnfairLock(initialState: [Element]())
     private let finished = OSAllocatedUnfairLock(initialState: false)
 
-    init(_ stream: AsyncStream<Element>) {
+    convenience init(_ stream: AsyncStream<Element>) {
+        self.init(stream) { $0 }
+    }
+
+    init<Source: Sendable>(_ stream: AsyncStream<Source>, _ element: @escaping @Sendable (Source) -> Element) {
         Task { [elements, finished] in
-            for await element in stream {
-                elements.withLock { $0.append(element) }
+            for await source in stream {
+                elements.withLock { $0.append(element(source)) }
             }
             finished.withLock { $0 = true }
         }

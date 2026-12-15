@@ -11,6 +11,11 @@ public enum MicrophoneState: Hashable, Sendable {
     case stopped
 }
 
+struct MicrophoneReport: Hashable, Sendable {
+    var state: MicrophoneState
+    var microphone: String?
+}
+
 enum MicrophoneCommand: Sendable {
     case start
     case mute
@@ -19,7 +24,7 @@ enum MicrophoneCommand: Sendable {
 }
 
 final class MicrophoneCapture: Sendable {
-    let states: AsyncStream<MicrophoneState>
+    let reports: AsyncStream<MicrophoneReport>
     let levels: AsyncStream<Float>
     private let mailbox: AsyncStream<MicrophoneMachine.Event>.Continuation
     private let timer: any RecordingTimer
@@ -29,16 +34,16 @@ final class MicrophoneCapture: Sendable {
         clock: RecordingClock
     ) {
         let (events, mailbox) = AsyncStream.makeStream(of: MicrophoneMachine.Event.self)
-        let (states, stateContinuation) = AsyncStream.makeStream(of: MicrophoneState.self)
+        let (reports, reportContinuation) = AsyncStream.makeStream(of: MicrophoneReport.self)
         let (levels, levelContinuation) = AsyncStream.makeStream(of: Float.self, bufferingPolicy: .bufferingNewest(1))
-        self.states = states
+        self.reports = reports
         self.levels = levels
         self.mailbox = mailbox
         self.timer = timer
         Task {
             let machine = MicrophoneMachine(
                 source: source, timer: timer, store: store, meeting: meeting, clock: clock, mailbox: mailbox,
-                states: stateContinuation, levels: levelContinuation)
+                reports: reportContinuation, levels: levelContinuation)
             for await event in events {
                 await machine.handle(event)
             }
@@ -53,12 +58,12 @@ final class MicrophoneCapture: Sendable {
         await send(.start)
     }
 
-    func mute() async {
-        await send(.mute)
+    func mute(at reading: HostTimeReading? = nil) {
+        mailbox.yield(.command(.mute, reading ?? timer.reading(), nil))
     }
 
-    func unmute() async {
-        await send(.unmute)
+    func unmute(at reading: HostTimeReading? = nil) {
+        mailbox.yield(.command(.unmute, reading ?? timer.reading(), nil))
     }
 
     func stop() async {

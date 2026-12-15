@@ -44,7 +44,7 @@ struct MicrophoneCaptureTests {
         let recording = Recording(startedAt: clock.startedAt)
         try await store.create(.recorded(recording, title: "Appel", id: meeting), recording: recording)
         capture = MicrophoneCapture(source: source, timer: timer, store: store, meeting: meeting, clock: clock)
-        log = StreamLog(capture.states)
+        log = StreamLog(capture.reports) { $0.state }
         Scratch.beforeCleanup { [capture] in await capture.stop() }
     }
 
@@ -238,10 +238,10 @@ struct MicrophoneCaptureTests {
         await expectState(.recording)
 
         timer.advance(to: 1.0)
-        await capture.mute()
+        capture.mute()
         source.speak(from: 1.0, to: 2.0, level: 0.75)
         timer.advance(to: 2.0)
-        await capture.unmute()
+        capture.unmute()
         source.speak(from: 2.0, to: 3.0, level: 0.5)
         await settle()
         timer.advance(to: 3.0)
@@ -263,7 +263,7 @@ struct MicrophoneCaptureTests {
         source.speak(from: 0.1, to: 1.0)
         await expectState(.recording)
         timer.advance(to: 1.0)
-        await capture.mute()
+        capture.mute()
 
         timer.advance(to: 1.5)
         source.changeConfiguration()
@@ -271,7 +271,7 @@ struct MicrophoneCaptureTests {
         await running()
         source.speak(from: 2.55, to: 3.0)
         timer.advance(to: 3.0)
-        await capture.unmute()
+        capture.unmute()
         source.speak(from: 3.0, to: 4.0)
         await settle()
         await capture.stop()
@@ -288,14 +288,14 @@ struct MicrophoneCaptureTests {
         source.speak(from: 0.1, to: 1.0)
         await expectState(.recording)
         timer.advance(to: 1.0)
-        await capture.mute()
+        capture.mute()
         source.otherwise(.fail)
         source.changeConfiguration()
         await expectStart(2, at: 2.0)
         await expectWake(at: 3.0)
 
         timer.advance(to: 2.5)
-        await capture.unmute()
+        capture.unmute()
         await expectState(.interrupted(since: 2.5))
         #expect(try await gaps() == [Span(.muted, 1.0, 2.5), Span(.unavailable, 2.5, nil)])
         await capture.stop()
@@ -308,10 +308,10 @@ struct MicrophoneCaptureTests {
         await expectState(.recording)
 
         timer.advance(to: 1.0)
-        await capture.mute()
+        capture.mute()
         source.speak(from: 0.95, to: 1.95, level: 0.75)
         timer.advance(to: 2.0)
-        await capture.unmute()
+        capture.unmute()
         source.speak(from: 1.95, to: 3.0, level: 0.5)
         await settle()
         timer.advance(to: 3.0)
@@ -339,14 +339,14 @@ struct MicrophoneCaptureTests {
     }
 
     @Test func mutingBeforeTheStartRecordsNothingUntilUnmuted() async throws {
-        await capture.mute()
+        capture.mute()
         await capture.start()
         await running()
         source.speak(from: 0.1, to: 1.0)
         await expectState(.muted(since: 0))
 
         timer.advance(to: 1.0)
-        await capture.unmute()
+        capture.unmute()
         source.speak(from: 1.0, to: 1.5)
         await settle()
         await capture.stop()

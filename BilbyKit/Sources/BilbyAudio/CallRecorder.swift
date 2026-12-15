@@ -26,6 +26,7 @@ public actor CallRecorder {
 
     static let publishInterval: Duration = .milliseconds(50)
     static let housekeepingInterval: TimeInterval = 2
+    static let callLookupInterval: TimeInterval = 2
 
     public nonisolated let statuses: AsyncStream<CallStatus>
     private let publisher: AsyncStream<CallStatus>.Continuation
@@ -39,15 +40,21 @@ public actor CallRecorder {
     private var microphone: MicrophoneCapture?
     private var microphoneGeneration = 0
     private(set) var microphoneState = MicrophoneState.starting
+    private var microphoneName: String?
     private var microphoneLevel: Float?
     private var microphoneChange: CallAlert?
+    private var isMuted = false
+    private var call: OngoingCall?
+    private(set) var callSince: TimeInterval?
     private var system = SystemTrack.Snapshot()
     private var sleepAssertion: UInt32?
     private var bytesWritten: Int64 = 0
     private var available: Int64?
     private var builtInSpeakers = false
+    private var speakersCheck: Task<Void, Never>?
     private var ticker: Task<Void, Never>?
     private var housekeeper: Task<Void, Never>?
+    private var callLookup: Task<Void, Never>?
     private var published: CallStatus?
     private var lastCommand: Task<Void, Never>?
 
@@ -66,6 +73,7 @@ public actor CallRecorder {
     deinit {
         ticker?.cancel()
         housekeeper?.cancel()
+        callLookup?.cancel()
         if let sleepAssertion { devices.sleep.allowSleep(sleepAssertion) }
         if let session {
             let end = session.clock.seconds(at: devices.timer.reading())
@@ -77,8 +85,9 @@ public actor CallRecorder {
         publisher.finish()
     }
 
-    public func start(title: String) async throws -> UUID {
-        try await inTurn { try await $0.starting(title: title) }
+    @discardableResult
+    public func start(title: String, id: UUID = UUID()) async throws -> UUID {
+        try await inTurn { try await $0.starting(title: title, id: id) }
     }
 
     public func pause() async {
@@ -93,6 +102,14 @@ public actor CallRecorder {
         try await inTurn { try await $0.stopping(reason) }
     }
 
+    public nonisolated func mute() async {
+        await muting(at: devices.timer.reading())
+    }
+
+    public nonisolated func unmute() async {
+        await unmuting(at: devices.timer.reading())
+    }
+
     private func inTurn<Value: Sendable>(
         _ work: @escaping @Sendable (isolated CallRecorder) async throws -> Value
     ) async throws -> Value {
@@ -105,7 +122,7 @@ public actor CallRecorder {
         return try await task.value
     }
 
-    private func starting(title: String) async throws -> UUID {
+    private func starting(title: String, id: UUID) async throws -> UUID {
         guard session == nil else { throw StartError.alreadyStarted }
         let available = try await devices.availableCapacity(await store.root)
         guard available >= RecordingSpace.neededToStart else { throw StartError.notEnoughSpace(available: available) }
@@ -113,7 +130,7 @@ public actor CallRecorder {
         let reading = devices.timer.reading()
         let clock = RecordingClock(clickedAt: devices.wallClock(), reading: reading)
         let recording = Recording(startedAt: clock.startedAt)
-        let meeting = Meeting.recorded(recording, title: title)
+        let meeting = Meeting.recorded(recording, title: title, id: id)
         try await store.create(meeting, recording: recording)
         do {
             folderLock = try FolderLock(store.folder(for: meeting.id), waiting: true)
@@ -127,7 +144,6 @@ public actor CallRecorder {
                 silenceGrace: devices.silenceGrace, makeTap: devices.tap))
         self.session = session
         self.available = available
-        builtInSpeakers = devices.builtInSpeakers()
         phase = .recording
         await capture(session)
         publish()
@@ -178,6 +194,18 @@ public actor CallRecorder {
         try await store.updateRecording(session.meeting) { $0.stop(reason, at: end) }
     }
 
+    private func muting(at reading: HostTimeReading) {
+        isMuted = true
+        microphone?.mute(at: reading)
+        publish()
+    }
+
+    private func unmuting(at reading: HostTimeReading) {
+        isMuted = false
+        microphone?.unmute(at: reading)
+        publish()
+    }
+
     private func halt(
         _ session: Session, at reading: HostTimeReading, system: @Sendable (SystemTrack) async -> Void
     ) async {
@@ -199,9 +227,9 @@ public actor CallRecorder {
         self.microphone = microphone
         microphoneState = .starting
         microphoneLevel = nil
-        Task { [weak self, states = microphone.states] in
-            for await state in states {
-                await self?.microphoneChanged(to: state, generation: generation)
+        Task { [weak self, reports = microphone.reports] in
+            for await report in reports {
+                await self?.microphoneChanged(to: report, generation: generation)
             }
         }
         Task { [weak self, levels = microphone.levels] in
@@ -209,6 +237,7 @@ public actor CallRecorder {
                 await self?.microphoneLevelChanged(to: level, generation: generation)
             }
         }
+        if isMuted { microphone.mute() }
         await microphone.start()
         await session.system.start()
         startTimers()
@@ -220,15 +249,17 @@ public actor CallRecorder {
         devices.sleep.allowSleep(sleepAssertion)
     }
 
-    private func microphoneChanged(to state: MicrophoneState, generation: Int) {
+    private func microphoneChanged(to report: MicrophoneReport, generation: Int) {
         guard generation == microphoneGeneration, let session else { return }
-        switch (microphoneState, state) {
+        switch (microphoneState, report.state) {
         case (.interrupted(let since), .recording), (.lost(let since), .recording):
-            microphoneChange = .microphoneChanged(at: since, interruption: now(in: session) - since)
+            microphoneChange = .microphoneChanged(
+                at: since, interruption: now(in: session) - since, from: microphoneName, to: report.microphone)
         default:
             break
         }
-        microphoneState = state
+        microphoneState = report.state
+        if report.state == .recording || report.microphone != nil { microphoneName = report.microphone }
     }
 
     private func microphoneLevelChanged(to level: Float, generation: Int) {
@@ -248,6 +279,15 @@ public actor CallRecorder {
                 guard let self, await self.housekeep() else { return }
             }
         }
+        checkSpeakers()
+        guard call?.isCertain != true else { return }
+        let ongoingCall = devices.ongoingCall
+        callLookup = Task { [weak self] in
+            repeat {
+                let found = await ongoingCall()
+                guard let self, await self.keepsLooking(after: found) else { return }
+            } while (try? await timer.sleep(for: .seconds(CallRecorder.callLookupInterval))) != nil
+        }
     }
 
     private func stopTimers() {
@@ -255,6 +295,8 @@ public actor CallRecorder {
         ticker = nil
         housekeeper?.cancel()
         housekeeper = nil
+        callLookup?.cancel()
+        callLookup = nil
     }
 
     private func tick() async -> Bool {
@@ -267,7 +309,7 @@ public actor CallRecorder {
     private func housekeep() async -> Bool {
         guard case .recording = phase, let session else { return false }
         bytesWritten = store.segmentBytes(for: session.meeting)
-        builtInSpeakers = devices.builtInSpeakers()
+        checkSpeakers()
         do {
             available = try await devices.availableCapacity(store.folder(for: session.meeting))
         } catch {
@@ -279,6 +321,27 @@ public actor CallRecorder {
         logger.notice("Stopping the recording: \(available, privacy: .public) bytes left")
         try? await stop(.lowDisk)
         return false
+    }
+
+    private func keepsLooking(after found: OngoingCall?) -> Bool {
+        guard case .recording = phase, let session, call?.isCertain != true else { return false }
+        guard let found, found.isLikelier(than: call) else { return true }
+        call = found
+        callSince = callSince ?? now(in: session)
+        return !found.isCertain
+    }
+
+    private func checkSpeakers() {
+        guard speakersCheck == nil else { return }
+        speakersCheck = Task { [weak self, builtInSpeakers = devices.builtInSpeakers] in
+            let isOn = await builtInSpeakers()
+            await self?.speakersChecked(isOn)
+        }
+    }
+
+    private func speakersChecked(_ isOn: Bool) {
+        builtInSpeakers = isOn
+        speakersCheck = nil
     }
 
     private func now(in session: Session) -> TimeInterval {
@@ -307,7 +370,9 @@ public actor CallRecorder {
         let status = CallStatus(
             meeting: session.meeting, phase: statusPhase, duration: max(0, end - session.clickedAt),
             bytesWritten: bytesWritten, availableCapacity: available, microphone: microphoneState,
-            microphoneLevel: isRecording && microphoneState == .recording ? microphoneLevel ?? 0 : nil,
+            isMuted: isMuted, microphoneName: microphoneName,
+            microphoneLevel: isRecording && !isMuted && microphoneState == .recording ? microphoneLevel ?? 0 : nil,
+            isInCall: call != nil, callApp: call?.app,
             callLevel: isRecording && system.isRecording ? system.level ?? 0 : nil,
             alerts: isRecording ? alerts(at: now, in: session) : [])
         guard status != published else { return }
@@ -317,7 +382,9 @@ public actor CallRecorder {
 
     private func alerts(at now: TimeInterval, in session: Session) -> [CallAlert] {
         var alerts: [CallAlert] = []
-        if system.heardNothing { alerts.append(.heardNothingFromTheCall) }
+        if system.heardNothing, let callSince, now - callSince >= devices.silenceGrace / .seconds(1) {
+            alerts.append(.heardNothingFromTheCall)
+        }
         if let microphoneChange { alerts.append(microphoneChange) }
         if case .lost(let since) = microphoneState { alerts.append(.microphoneLost(since: since)) }
         if builtInSpeakers { alerts.append(.builtInSpeakers) }
