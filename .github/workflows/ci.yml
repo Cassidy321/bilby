@@ -41,6 +41,26 @@ jobs:
         run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Check that the app starts
         run: ./scripts/ci/check-start.sh "$DERIVED_DATA/Build/Products/Debug/Bilby.app"
+      - name: List the windows of the app
+        run: |
+          uname -m
+          "$DERIVED_DATA/Build/Products/Debug/Bilby.app/Contents/MacOS/Bilby" &
+          pid=$!
+          sleep 8
+          cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
+          import CoreGraphics
+          let pid = Int(CommandLine.arguments[1])
+          let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+          let own = all.filter { $0[kCGWindowOwnerPID as String] as? Int == pid }
+          print("\(own.count) windows")
+          for window in own {
+              print(
+                  "layer", window[kCGWindowLayer as String] ?? "", "on screen",
+                  window[kCGWindowIsOnscreen as String] ?? false, window[kCGWindowBounds as String] ?? "")
+          }
+          SWIFT
+          xcrun swift "$RUNNER_TEMP/windows.swift" "$pid"
+          kill "$pid"
 
   scripts:
     name: Workflows and scripts
