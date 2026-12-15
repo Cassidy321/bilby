@@ -68,7 +68,7 @@ public final class MeetingsModel {
         self.defaults = defaults
         self.announce = announce
         store = transcriber.store
-        importer = MeetingImporter(store: transcriber.store)
+        importer = MeetingImporter(store: transcriber.store, convert: transcriber.convert)
         engines.causeChanged = { [weak self] cause in self?.forgetFailures(after: cause) }
     }
 

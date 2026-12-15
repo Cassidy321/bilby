@@ -15,6 +15,12 @@ public enum AudioTranscoderError: Error, Equatable {
     case unwritable(String)
 }
 
+public typealias AudioConversion =
+    @Sendable (
+        _ source: URL, _ destination: URL, _ format: AudioFormat, _ range: ClosedRange<TimeInterval>?,
+        _ progress: @Sendable (Double) -> Void
+    ) async throws -> TimeInterval
+
 public enum AudioTranscoder {
     public static func duration(of source: URL) async throws -> TimeInterval {
         let asset = AVURLAsset(url: source)

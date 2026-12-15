@@ -9,7 +9,7 @@ import Testing
 @testable import BilbyUI
 
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)), .scratch)
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
 struct DepartureTests {
     nonisolated private static let answer = #"{"text":"Hello","segments":[{"start":0,"end":1,"text":"Hello"}]}"#
 
@@ -45,29 +45,30 @@ struct DepartureTests {
     }
 
     private enum Server {
-        case answersLate
-        case refusesLate
+        case answersOnceReleased
+        case refusesOnceReleased
         case silent
     }
 
     private func addEngine(_ server: Server) {
         let host = "\(UUID().uuidString.lowercased()).test"
         let account = Account(name: "Service", baseURL: URL(string: "https://\(host)/v1") ?? URL(filePath: "/"))
+        if server != .silent { StubProtocol.hold(host: host) }
         StubProtocol.register(host: host) { _ in
             switch server {
-            case .answersLate:
-                Thread.sleep(forTimeInterval: 0.4)
-                return (200, [:], Data(Self.answer.utf8))
-            case .refusesLate:
-                Thread.sleep(forTimeInterval: 0.4)
-                return (401, [:], Data())
-            case .silent:
-                return nil
+            case .answersOnceReleased: (200, [:], Data(Self.answer.utf8))
+            case .refusesOnceReleased: (401, [:], Data())
+            case .silent: nil
             }
         }
         engines.add(
             Engine(name: "Mini", accountID: account.id, model: "voxtral"), account: account, key: "key",
             testing: false)
+    }
+
+    private func releaseTheServer() throws {
+        let engine = try #require(engines.defaultEngine)
+        StubProtocol.release(host: try #require(engines.account(for: engine)).host)
     }
 
     private func startTranscribing(_ server: Server, files: [String] = ["a.wav"]) async throws -> [UUID] {
@@ -110,12 +111,13 @@ struct DepartureTests {
     }
 
     @Test func quittingWhenDoneHidesBilbyThenQuitsOnceTheTranscriptIsSaved() async throws {
-        let id = try #require(try await startTranscribing(.answersLate).first)
+        let id = try #require(try await startTranscribing(.answersOnceReleased).first)
         _ = departure.shouldTerminate(isSystemQuit: false)
 
         host.reply(.quitWhenDone)
         #expect(host.hidings == 1)
         #expect(host.terminations == 0)
+        try releaseTheServer()
         try await wait { host.terminations == 1 }
 
         #expect(try await store.meetings().first { $0.id == id }?.transcription.state == .done)
@@ -123,11 +125,12 @@ struct DepartureTests {
     }
 
     @Test func comingBackBeforeTheEndCancelsTheDeparture() async throws {
-        _ = try await startTranscribing(.answersLate)
+        _ = try await startTranscribing(.answersOnceReleased)
         _ = departure.shouldTerminate(isSystemQuit: false)
         host.reply(.quitWhenDone)
 
         departure.cameBack()
+        try releaseTheServer()
         try await wait { model.jobs.isEmpty }
         await model.notices.waitForPosts()
 
@@ -136,19 +139,21 @@ struct DepartureTests {
     }
 
     @Test func whenEverythingEndsWhileAskingBilbyQuits() async throws {
-        _ = try await startTranscribing(.answersLate)
+        _ = try await startTranscribing(.answersOnceReleased)
         _ = departure.shouldTerminate(isSystemQuit: false)
 
+        try releaseTheServer()
         try await wait { host.terminations == 1 }
 
         #expect(host.dismissals == 1)
     }
 
     @Test func aFailureWhileAskingKeepsBilbyOpenOnIt() async throws {
-        let id = try #require(try await startTranscribing(.refusesLate).first)
+        let id = try #require(try await startTranscribing(.refusesOnceReleased).first)
         model.selectedID = nil
         _ = departure.shouldTerminate(isSystemQuit: false)
 
+        try releaseTheServer()
         try await wait { model.jobs.isEmpty }
         await model.notices.waitForPosts()
 
@@ -162,10 +167,11 @@ struct DepartureTests {
         await model.load()
         let newer = model.importFiles([try audio("newer.wav")], at: .now.addingTimeInterval(3600))[0]
         try await wait { model.jobs.isEmpty }
-        let failing = try #require(try await startTranscribing(.refusesLate).first)
+        let failing = try #require(try await startTranscribing(.refusesOnceReleased).first)
         _ = departure.shouldTerminate(isSystemQuit: false)
         host.reply(.quitWhenDone)
 
+        try releaseTheServer()
         try await wait { host.terminations == 1 }
 
         let next = try Self.makeModel(

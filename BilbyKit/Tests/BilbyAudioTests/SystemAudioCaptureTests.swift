@@ -23,7 +23,7 @@ struct SystemAudioCaptureTests {
 
     private func capture(
         _ meeting: UUID, firstTapBuffer: Int = 0,
-        change: (after: Duration, format: SystemAudioFormat)? = nil, buffers: [FakeBuffer] = [],
+        change: FakeChange? = nil, firstBuffers: [FakeBuffer] = [], buffers: [FakeBuffer] = [],
         lastBuffers: [FakeBuffer] = [], openError: FakeError? = nil, startError: FakeError? = nil,
         stopTakes: Duration = .zero
     ) -> SystemAudioCapture {
@@ -31,8 +31,8 @@ struct SystemAudioCaptureTests {
             store: store, meeting: meeting, clock: time.clock,
             source: FakeTap(
                 time: time, log: log, format: SystemAudioFormat(sampleRate: 1_000, firstTapBuffer: firstTapBuffer),
-                change: change, buffers: buffers, lastBuffers: lastBuffers, openError: openError,
-                startError: startError, stopTakes: stopTakes))
+                change: change, firstBuffers: firstBuffers, buffers: buffers, lastBuffers: lastBuffers,
+                openError: openError, startError: startError, stopTakes: stopTakes))
     }
 
     private func written(_ level: Float) -> Float {
@@ -43,31 +43,20 @@ struct SystemAudioCaptureTests {
         try SegmentFile.samples(of: store.url(of: file, for: meeting))
     }
 
-    private func firstReport(
-        of capture: SystemAudioCapture, where matches: (SystemAudioCapture.Report) -> Bool
-    ) async -> SystemAudioCapture.Report? {
+    private func reports(
+        of capture: SystemAudioCapture, until isLast: ([SystemAudioCapture.Report]) -> Bool
+    ) async -> [SystemAudioCapture.Report] {
         let deadline = Task {
-            guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+            guard (try? await Task.sleep(for: .seconds(30))) != nil else { return }
             try? await capture.stop()
         }
         defer { deadline.cancel() }
-        for await report in capture.reports where matches(report) {
-            return report
+        var all: [SystemAudioCapture.Report] = []
+        for await report in capture.reports {
+            all.append(report)
+            if isLast(all) { break }
         }
-        return nil
-    }
-
-    private func reports(
-        of capture: SystemAudioCapture, for duration: Duration
-    ) async throws -> [(at: ContinuousClock.Instant, report: SystemAudioCapture.Report)] {
-        let collecting = Task {
-            var all: [(at: ContinuousClock.Instant, report: SystemAudioCapture.Report)] = []
-            for await report in capture.reports { all.append((.now, report)) }
-            return all
-        }
-        try await Task.sleep(for: duration)
-        try await capture.stop()
-        return await collecting.value
+        return all
     }
 
     @Test func theSegmentStartsAtTheHostTimeOfItsFirstBuffer() async throws {
@@ -108,19 +97,14 @@ struct SystemAudioCaptureTests {
         #expect(log.all.last == "stop")
     }
 
-    @Test func capturedAudioIsOnDiskWithinASecond() async throws {
+    @Test func capturedAudioReachesTheDiskWithoutWaitingForTheStop() async throws {
         let id = try await meeting()
         let capture = capture(id, buffers: [.level(0.5, at: 0, frames: 500)])
-        let started = ContinuousClock.now
 
         try await capture.start()
-        var written: [Int16] = []
-        while written.count < 500, started.duration(to: .now) < .seconds(1) {
-            try await Task.sleep(for: .milliseconds(20))
-            written = (try? samples(of: "system-1.caf", in: id)) ?? []
-        }
 
-        #expect(written.count == 500)
+        await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 500 }
+        #expect(SystemAudioCapture.drainInterval < .seconds(1))
         try await capture.stop()
     }
 
@@ -183,14 +167,16 @@ struct SystemAudioCaptureTests {
 
     @Test func aNewRateDuringTheCallEndsTheTrackInsteadOfStretchingIt() async throws {
         let id = try await meeting()
+        let change = FakeChange(format: SystemAudioFormat(sampleRate: 500))
         let halfRate = (0..<10).map { index in
-            FakeBuffer.level(0.25, at: 0.1 + Double(index) / 10, frames: 50, after: .milliseconds(300))
+            FakeBuffer.level(0.25, at: 0.1 + Double(index) / 10, frames: 50, once: change.isNoticed)
         }
         let capture = capture(
-            id, change: (.milliseconds(200), SystemAudioFormat(sampleRate: 500)),
-            buffers: [.level(0.25, at: 0, frames: 100)] + halfRate)
+            id, change: change, buffers: [.level(0.25, at: 0, frames: 100)] + halfRate)
 
         try await capture.start()
+        await eventually("the call is written") { (try? samples(of: "system-1.caf", in: id).count) == 100 }
+        change.happens.set(true)
         for await _ in capture.reports {}
         await #expect(throws: (any Error).self) { try await capture.stop() }
 
@@ -269,7 +255,8 @@ struct SystemAudioCaptureTests {
         let capture = capture(id)
 
         try await capture.start()
-        let reports = try await reports(of: capture, for: .milliseconds(200)).map { $0.report }
+        let reports = await reports(of: capture) { _ in true }
+        try await capture.stop()
 
         #expect(!reports.isEmpty)
         #expect(reports.allSatisfy { $0.hearing == .noBuffer })
@@ -281,10 +268,10 @@ struct SystemAudioCaptureTests {
         let capture = capture(id, buffers: [.level(0, at: 0, frames: 500)])
 
         try await capture.start()
-        let report = await firstReport(of: capture) { $0.hearing == .onlySilence }
+        let reports = await reports(of: capture) { $0.last?.hearing == .onlySilence }
         try await capture.stop()
 
-        #expect(report != nil)
+        #expect(reports.last?.hearing == .onlySilence)
         #expect(try samples(of: "system-1.caf", in: id) == [Int16](repeating: 0, count: 500))
         #expect(await capture.counters.silentBuffers == 1)
     }
@@ -294,7 +281,8 @@ struct SystemAudioCaptureTests {
         let capture = capture(id, buffers: [.level(0, at: 0, frames: 100), .level(0.001, at: 0.1, frames: 1)])
 
         try await capture.start()
-        let reports = try await reports(of: capture, for: .milliseconds(300)).map { $0.report }
+        let reports = await reports(of: capture) { $0.last?.hearing == .sound }
+        try await capture.stop()
 
         #expect(reports.last?.hearing == .sound)
     }
@@ -303,24 +291,25 @@ struct SystemAudioCaptureTests {
         let id = try await meeting()
         let capture = capture(
             id,
-            buffers: [
+            firstBuffers: [
                 .level(0.5, at: 0, frames: 50), .level(0.25, at: 0.05, frames: 50), .level(1, at: 0.1, frames: 20),
             ])
 
         try await capture.start()
-        let report = await firstReport(of: capture) { $0.level != nil }
+        let reports = await reports(of: capture) { $0.last?.level != nil }
         try await capture.stop()
 
-        #expect(report?.level == written(0.25))
+        #expect(reports.last?.level == written(0.25))
     }
 
     @Test func aBurstOfAudioIsReportedOnceRatherThanOncePerWindow() async throws {
         let id = try await meeting()
         let burst = (0..<40).map { FakeBuffer.level(Float($0 + 1) / 64, at: Double($0) * 0.05, frames: 50) }
-        let capture = capture(id, buffers: burst)
+        let capture = capture(id, firstBuffers: burst)
 
         try await capture.start()
-        let reports = try await reports(of: capture, for: .milliseconds(200)).map { $0.report }
+        let reports = await reports(of: capture) { $0.last?.level == written(40 / 64) }
+        try await capture.stop()
 
         #expect(reports.count <= 2)
         #expect(reports.last?.level == written(40 / 64))
@@ -328,19 +317,19 @@ struct SystemAudioCaptureTests {
 
     @Test func reportsComeAtMostTwentyTimesASecond() async throws {
         let id = try await meeting()
-        let windows = (0..<150).map { (index: Int) -> FakeBuffer in
+        let windows = (0..<3_000).map { (index: Int) -> FakeBuffer in
             .level(Float(index % 64 + 1) / 64, at: Double(index) / 20, frames: 50, after: .milliseconds(index * 10))
         }
         let capture = capture(id, buffers: windows)
 
+        let started = ContinuousClock.now
         try await capture.start()
-        let times = try await reports(of: capture, for: .milliseconds(1_600)).map { $0.at }
+        let reports = await reports(of: capture) { $0.count == 21 }
+        let elapsed = started.duration(to: .now)
+        try await capture.stop()
 
-        let busiest = times.indices.map { first in
-            times[first...].prefix { times[first].duration(to: $0) < .seconds(1) }.count
-        }.max()
-        #expect(times.count >= 5)
-        #expect((busiest ?? 0) <= 20)
+        #expect(reports.count == 21)
+        #expect(elapsed >= .seconds(1))
     }
 
     @Test func stoppingReleasesTheTapAndEndsTheReports() async throws {

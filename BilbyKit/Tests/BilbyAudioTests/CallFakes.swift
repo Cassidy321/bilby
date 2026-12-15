@@ -8,9 +8,9 @@ final class TapFactory: Sendable {
     struct Plan: Sendable {
         var buffers: [FakeBuffer] = []
         var lastBuffers: [FakeBuffer] = []
-        var change: (after: Duration, format: SystemAudioFormat)?
+        var change: FakeChange?
         var startError: FakeError?
-        var startTakes: Duration = .zero
+        var finishesStarting = Flag(true)
     }
 
     let log: TapLog
@@ -31,7 +31,7 @@ final class TapFactory: Sendable {
         let plan = plans.withLock { $0.isEmpty ? Plan() : $0.removeFirst() }
         return FakeTap(
             time: time, log: log, change: plan.change, buffers: plan.buffers, lastBuffers: plan.lastBuffers,
-            startError: plan.startError, startTakes: plan.startTakes)
+            startError: plan.startError, finishesStarting: plan.finishesStarting)
     }
 }
 

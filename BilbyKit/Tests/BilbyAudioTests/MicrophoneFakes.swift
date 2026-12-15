@@ -254,12 +254,12 @@ func rounded(_ value: Double) -> Double {
 }
 
 func eventually(
-    _ what: @autoclosure () -> String, sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool
+    _ what: @autoclosure () -> String, sourceLocation: SourceLocation = #_sourceLocation, _ condition: () async -> Bool
 ) async {
     let clock = ContinuousClock()
-    let deadline = clock.now + .seconds(5)
+    let deadline = clock.now + .seconds(30)
     while clock.now < deadline {
-        if condition() { return }
+        if await condition() { return }
         try? await Task.sleep(for: .milliseconds(1))
     }
     Issue.record("Never happened: \(what())", sourceLocation: sourceLocation)

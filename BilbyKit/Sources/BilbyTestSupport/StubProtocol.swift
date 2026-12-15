@@ -5,12 +5,21 @@ public final class StubProtocol: URLProtocol {
     public typealias Handler = @Sendable (URLRequest) -> (status: Int, headers: [String: String], body: Data)?
 
     private static let handlers = OSAllocatedUnfairLock(initialState: [String: Handler]())
+    private static let held = OSAllocatedUnfairLock(initialState: Set<String>())
     private static let seen = OSAllocatedUnfairLock(initialState: [String: [URLRequest]]())
     private static let stopped = OSAllocatedUnfairLock(initialState: [String: Int]())
     private static let failures = OSAllocatedUnfairLock(initialState: [String: NSError]())
 
     public static func register(host: String, _ handler: @escaping Handler) {
         handlers.withLock { $0[host] = handler }
+    }
+
+    public static func hold(host: String) {
+        held.withLock { _ = $0.insert(host) }
+    }
+
+    public static func release(host: String) {
+        held.withLock { _ = $0.remove(host) }
     }
 
     public static func fail(host: String, with error: NSError) {
@@ -36,8 +45,17 @@ public final class StubProtocol: URLProtocol {
 
     override public func startLoading() {
         let request = self.request
+        Self.seen.withLock { $0[request.url?.host() ?? "", default: []].append(request) }
+        answerOnceReleased()
+    }
+
+    @objc private func answerOnceReleased() {
         let host = request.url?.host() ?? ""
-        Self.seen.withLock { $0[host, default: []].append(request) }
+        guard Self.held.withLock({ $0.contains(host) }) else { return answer(request, from: host) }
+        perform(#selector(answerOnceReleased), with: nil, afterDelay: 0.005)
+    }
+
+    private func answer(_ request: URLRequest, from host: String) {
         if let failure = Self.failures.withLock({ $0[host] }) {
             client?.urlProtocol(self, didFailWithError: failure)
             return
@@ -68,6 +86,7 @@ public final class StubProtocol: URLProtocol {
     }
 
     override public func stopLoading() {
+        NSObject.cancelPreviousPerformRequests(withTarget: self)
         let host = request.url?.host() ?? ""
         Self.stopped.withLock { $0[host, default: 0] += 1 }
     }

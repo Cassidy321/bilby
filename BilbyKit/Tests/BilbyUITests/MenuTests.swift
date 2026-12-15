@@ -102,27 +102,42 @@ struct MenuTests {
         #expect(tall.height == 436)
     }
 
+    private struct Row {
+        let title: String
+        let symbol: String
+        var shortcut: String?
+
+        @MainActor var entry: MenuEntry { .item(MenuItem(title: title, symbol: symbol, shortcut: shortcut) {}) }
+
+        @MainActor var neededWidth: CGFloat {
+            let margins: CGFloat = MenuLayout.padding * 2 + 8 * 2
+            let icon: CGFloat = IconSize.slot + 6
+            let label = margins + icon + width(of: title, fontSize: 13)
+            guard let shortcut else { return label }
+            let gap: CGFloat = 6 + Spacing.space3
+            return label + gap + width(of: shortcut, fontSize: 11.5)
+        }
+
+        private func width(of text: String, fontSize: CGFloat) -> CGFloat {
+            (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: fontSize)]).width
+        }
+    }
+
     @Test func theActionsMenuIsAsWideAsItsLongestRowInEveryLanguage() throws {
         let path = try #require(Bundle.module.path(forResource: "fr", ofType: "lproj"))
         let french = try #require(Bundle(path: path))
-        for translate in [{ (key: String) in key }, { french.localizedString(forKey: $0, value: nil, table: nil) }] {
-            let rows: [(title: String, symbol: String, shortcut: String?)] = [
-                (translate("Rename"), "pencil", nil), (translate("Transcribe Again"), "arrow.clockwise", nil),
-                (translate("Show in Finder"), "folder", "⇧⌘R"), (translate("Delete"), "trash", "⌘⌫"),
+        let translations: [(String) -> String] = [
+            { $0 }, { french.localizedString(forKey: $0, value: nil, table: nil) },
+        ]
+        for translate in translations {
+            let rows = [
+                Row(title: translate("Rename"), symbol: "pencil"),
+                Row(title: translate("Transcribe Again"), symbol: "arrow.clockwise"),
+                Row(title: translate("Show in Finder"), symbol: "folder", shortcut: "⇧⌘R"),
+                Row(title: translate("Delete"), symbol: "trash", shortcut: "⌘⌫"),
             ]
-            let entries = rows.map {
-                MenuEntry.item(MenuItem(title: $0.title, symbol: $0.symbol, shortcut: $0.shortcut) {})
-            }
-            let needed =
-                rows.map { row in
-                    let title = (row.title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13)])
-                        .width
-                    let shortcut = row.shortcut.map {
-                        6 + Spacing.space3
-                            + ($0 as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11.5)]).width
-                    }
-                    return MenuLayout.padding * 2 + 8 * 2 + IconSize.slot + 6 + title + (shortcut ?? 0)
-                }.max() ?? 0
+            let entries = rows.map(\.entry)
+            let needed = rows.map(\.neededWidth).max() ?? 0
             let width = MenuListView.idealWidth(of: entries)
             let button = CGRect(x: 900, y: 500, width: 26, height: 22)
             let frame = MenuPlacement.actionsButton.frame(
