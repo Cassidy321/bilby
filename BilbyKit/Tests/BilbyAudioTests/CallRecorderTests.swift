@@ -415,6 +415,32 @@ struct CallRecorderTests {
         #expect((0.999...1.501).contains(change?.first?.interruption ?? 0))
     }
 
+    @Test func aRunningRecordingIsNeverAssembled() async throws {
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0.1, to: 1.0)
+        await tick(to: 1.0)
+        await eventually("one second is written") { (try? samples(of: "microphone-1.caf", in: id).count) == 43_200 }
+
+        await #expect(throws: RecordingAssemblyError.inUse) {
+            try await RecordingAssembler(store: store).assemble(id)
+        }
+        #expect(try await recording(id).stopReason == nil)
+
+        await recorder.pause()
+        await #expect(throws: RecordingAssemblyError.inUse) {
+            try await RecordingAssembler(store: store).assemble(id)
+        }
+
+        timer.advance(to: 5.0)
+        try await recorder.resume()
+        try await recorder.stop()
+        #expect(try await recording(id).stopReason == .user)
+        let assembled = try await RecordingAssembler(store: store).assemble(id)
+        #expect(abs(assembled.duration - 1) < 0.01)
+    }
+
     @Test func aMicrophoneThatNeverStartsIsReportedLostWhileTheCallIsRecorded() async throws {
         microphones.failEveryStart()
         taps.then(.init(buffers: [.level(0.5, at: 0.2, frames: 100)]))

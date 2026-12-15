@@ -50,7 +50,8 @@ let package = Package(
         .testTarget(
             name: "BilbyUITests", dependencies: ["BilbyUI", "BilbyStorage", "BilbyEngines", "BilbyTestSupport"]),
         .testTarget(name: "BilbyCoreTests", dependencies: ["BilbyCore"]),
-        .testTarget(name: "BilbyStorageTests", dependencies: ["BilbyStorage", "BilbyTestSupport"]),
+        .testTarget(
+            name: "BilbyStorageTests", dependencies: ["BilbyAudio", "BilbyCore", "BilbyStorage", "BilbyTestSupport"]),
         .testTarget(
             name: "BilbyAudioTests",
             dependencies: ["BilbyAudio", "BilbyCore", "BilbyStorage", "BilbyRing", "BilbyTestSupport", "CrashWriter"]),

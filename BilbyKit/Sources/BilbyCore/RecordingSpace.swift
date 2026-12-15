@@ -3,7 +3,7 @@ import Foundation
 public enum RecordingSpace {
     public static let neededToStart: Int64 = 2_000_000_000
     public static let reserve: Int64 = 200_000_000
-    public static let reservePerHour: Int64 = 120_000_000
+    public static let reservePerHour: Int64 = 210_000_000
     public static let warningMargin: Int64 = 800_000_000
     public static let bytesPerSecond: Double = 2 * 48_000 * 2
 

@@ -5,7 +5,10 @@ import BilbyStorage
 import Foundation
 
 struct CallRecording {
-    static let usage = "usage: bilby-record <folder> <seconds> [--play <audio file>]"
+    static let usage = """
+        usage: bilby-record <folder> <seconds> [--play <audio file>]
+               bilby-record --assemble <folder>
+        """
 
     let folder: URL
     let duration: Duration
@@ -62,6 +65,7 @@ struct CallRecording {
         }
         Console.line("stop reason: \(written.stopReason?.rawValue ?? "none")")
         if let failure { throw failure }
+        try await Assembly.assemble(id, in: store)
     }
 }
 

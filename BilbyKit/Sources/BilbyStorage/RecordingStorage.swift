@@ -29,6 +29,10 @@ extension MeetingStore {
         url(of: segment.file, for: id)
     }
 
+    public nonisolated func url(of track: Recording.Track, for id: UUID) -> URL {
+        url(of: "\(track.rawValue).m4a", for: id)
+    }
+
     public nonisolated func segmentBytes(for id: UUID) -> Int64 {
         let files = try? FileManager.default.contentsOfDirectory(
             at: folder(for: id), includingPropertiesForKeys: [.fileSizeKey])
