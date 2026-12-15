@@ -9,7 +9,9 @@ struct BilbyApp: App {
     var body: some Scene {
         Window("Bilby", id: "main") {
             MainWindow(
-                meetings: app.meetings, navigation: app.navigation, automaticUpdates: $updater.automaticallyChecks)
+                meetings: app.meetings, navigation: app.navigation, automaticUpdates: $updater.automaticallyChecks
+            )
+            .onAppear(perform: updater.start)
         }
         .defaultSize(width: 1180, height: 720)
         .commands {
