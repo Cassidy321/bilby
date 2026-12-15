@@ -6,6 +6,12 @@ struct BilbyApp: App {
     @NSApplicationDelegateAdaptor(BilbyAppDelegate.self) private var app
     @StateObject private var updater = Updater()
 
+    init() {
+        if ProcessInfo.processInfo.environment["BILBY_PROBE"] == nil {
+            fatalError("Temporary crash at launch")
+        }
+    }
+
     var body: some Scene {
         Window("Bilby", id: "main") {
             MainWindow(

@@ -39,28 +39,40 @@ jobs:
         run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Test
         run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO test-without-building
-      - name: Check that the app starts
-        run: ./scripts/ci/check-start.sh "$DERIVED_DATA/Build/Products/Debug/Bilby.app"
-      - name: List the windows of the app
+      - name: Show the windows of a first and a second launch
+        env:
+          BILBY_PROBE: 1
         run: |
-          uname -m
-          "$DERIVED_DATA/Build/Products/Debug/Bilby.app/Contents/MacOS/Bilby" &
-          pid=$!
-          sleep 8
+          mkdir "$RUNNER_TEMP/screens"
           cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
           import CoreGraphics
           let pid = Int(CommandLine.arguments[1])
           let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
-          let own = all.filter { $0[kCGWindowOwnerPID as String] as? Int == pid }
-          print("\(own.count) windows")
-          for window in own {
+          for window in all where window[kCGWindowOwnerPID as String] as? Int == pid {
+              let bounds = window[kCGWindowBounds as String] as? [String: Any] ?? [:]
               print(
-                  "layer", window[kCGWindowLayer as String] ?? "", "on screen",
-                  window[kCGWindowIsOnscreen as String] ?? false, window[kCGWindowBounds as String] ?? "")
+                  bounds["Width"] ?? "", "x", bounds["Height"] ?? "", "on screen",
+                  window[kCGWindowIsOnscreen as String] ?? false, window[kCGWindowName as String] ?? "unnamed")
           }
           SWIFT
-          xcrun swift "$RUNNER_TEMP/windows.swift" "$pid"
-          kill "$pid"
+          xcrun swiftc "$RUNNER_TEMP/windows.swift" -o "$RUNNER_TEMP/windows"
+          for launch in 1 2; do
+            "$DERIVED_DATA/Build/Products/Debug/Bilby.app/Contents/MacOS/Bilby" &
+            pid=$!
+            sleep 10
+            echo "launch $launch"
+            "$RUNNER_TEMP/windows" "$pid"
+            screencapture -x "$RUNNER_TEMP/screens/launch-$launch.png" || echo "no screenshot"
+            kill "$pid"
+            sleep 2
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 1
+      - name: Check that the app starts
+        run: ./scripts/ci/check-start.sh "$DERIVED_DATA/Build/Products/Debug/Bilby.app"
 
   scripts:
     name: Workflows and scripts
