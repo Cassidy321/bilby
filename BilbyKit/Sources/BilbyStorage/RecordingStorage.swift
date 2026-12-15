@@ -28,4 +28,12 @@ extension MeetingStore {
     public nonisolated func url(of segment: Recording.Segment, for id: UUID) -> URL {
         url(of: segment.file, for: id)
     }
+
+    public nonisolated func segmentBytes(for id: UUID) -> Int64 {
+        let files = try? FileManager.default.contentsOfDirectory(
+            at: folder(for: id), includingPropertiesForKeys: [.fileSizeKey])
+        return (files ?? []).filter { $0.pathExtension == "caf" }.reduce(0) { total, file in
+            total + Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+    }
 }

@@ -1,8 +1,8 @@
 import CoreAudio
 import IOKit.audio
 
-public enum DefaultOutput {
-    public static func isBuiltInSpeakers() throws -> Bool {
+enum DefaultOutput {
+    static func isBuiltInSpeakers() throws -> Bool {
         let device = try HALProperty.defaultOutputDevice()
         guard device != kAudioObjectUnknown else { return false }
         let transport: UInt32 = try HALProperty.read(kAudioDevicePropertyTransportType, of: device, initial: 0)

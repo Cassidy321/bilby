@@ -2,7 +2,7 @@ import CoreAudio
 import Foundation
 import os
 
-public final class ProcessTap: SystemAudioSource {
+final class ProcessTap: SystemAudioSource {
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Bilby", category: "system-audio")
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var aggregate = AudioObjectID(kAudioObjectUnknown)
@@ -10,13 +10,13 @@ public final class ProcessTap: SystemAudioSource {
     private var running = false
     private var ring: AudioRing?
 
-    public init() {}
+    init() {}
 
     deinit {
         stop()
     }
 
-    public func open() throws -> SystemAudioFormat {
+    func open() throws -> SystemAudioFormat {
         stop()
         do {
             let ownProcess = try Self.ownProcess()
@@ -53,7 +53,7 @@ public final class ProcessTap: SystemAudioSource {
         }
     }
 
-    public func format() throws -> SystemAudioFormat {
+    func format() throws -> SystemAudioFormat {
         let tapFormat = try HALProperty.read(kAudioTapPropertyFormat, of: tap, initial: AudioStreamBasicDescription())
         return SystemAudioFormat(
             sampleRate: try HALProperty.read(kAudioDevicePropertyNominalSampleRate, of: aggregate, initial: 0),
@@ -63,7 +63,7 @@ public final class ProcessTap: SystemAudioSource {
                 tap: tapFormat))
     }
 
-    public func start(filling ring: AudioRing) throws {
+    func start(filling ring: AudioRing) throws {
         guard ioProc == nil else {
             throw HALError(call: "AudioDeviceCreateIOProcID", status: kAudioHardwareIllegalOperationError)
         }
@@ -80,7 +80,7 @@ public final class ProcessTap: SystemAudioSource {
         }
     }
 
-    public func stop() {
+    func stop() {
         var ringIsFree = true
         if let ioProc {
             if running { report(AudioDeviceStop(aggregate, ioProc), "AudioDeviceStop") }

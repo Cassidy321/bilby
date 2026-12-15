@@ -4,10 +4,8 @@ import Foundation
 import os
 
 final class MicrophoneMachine {
-    static let calm: TimeInterval = 1
     static let openTimeout: TimeInterval = 5
     static let lostAfterFailures = 3
-    static let longestRetryDelay: TimeInterval = 10
     static let bufferTimeout: TimeInterval = 3
     static let tolerance: TimeInterval = 0.001
 
@@ -72,7 +70,7 @@ final class MicrophoneMachine {
 
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "microphone")
     private let source: any MicrophoneSource
-    private let timer: any MicrophoneTimer
+    private let timer: any RecordingTimer
     private let store: MeetingStore
     private let meeting: UUID
     private let clock: RecordingClock
@@ -83,6 +81,7 @@ final class MicrophoneMachine {
     private var phase = Phase.idle
     private var isMuted = false
     private var mutedFrom: TimeInterval = 0
+    private var stoppedAt: TimeInterval?
     private var audibleFrom: TimeInterval?
     private var audioUntil: TimeInterval?
     private var engine: Engine?
@@ -101,7 +100,7 @@ final class MicrophoneMachine {
     private var counters = Counters()
 
     init(
-        source: any MicrophoneSource, timer: any MicrophoneTimer, store: MeetingStore, meeting: UUID,
+        source: any MicrophoneSource, timer: any RecordingTimer, store: MeetingStore, meeting: UUID,
         clock: RecordingClock, mailbox: AsyncStream<Event>.Continuation,
         states: AsyncStream<MicrophoneState>.Continuation, levels: AsyncStream<Float>.Continuation
     ) {
@@ -118,7 +117,7 @@ final class MicrophoneMachine {
     func handle(_ event: Event) async {
         switch event {
         case .command(let command, let reading, let done):
-            perform(command, at: clock.seconds(atHostTime: reading.absolute, readAt: reading), done)
+            perform(command, at: clock.seconds(at: reading), done)
         case .source(let id, .buffer(let buffer)):
             await receive(buffer, from: id)
         case .source(let id, .configurationChanged):
@@ -142,8 +141,7 @@ final class MicrophoneMachine {
     }
 
     private func now() -> TimeInterval {
-        let reading = timer.reading()
-        return clock.seconds(atHostTime: reading.absolute, readAt: reading)
+        clock.seconds(at: timer.reading())
     }
 
     private func perform(
@@ -161,7 +159,10 @@ final class MicrophoneMachine {
             isMuted = false
             audibleFrom = time
         case .stop:
-            if phase < .stopping { phase = .stopping }
+            if phase < .stopping {
+                phase = .stopping
+                stoppedAt = time
+            }
             if let done, phase < .stopped { return waitingForStop.append(done) }
         case .start, .mute, .unmute:
             break
@@ -191,7 +192,7 @@ final class MicrophoneMachine {
             Int(min(max(((time - start) * buffer.sampleRate).rounded(), 0), Double(count)))
         }
         let first = audibleFrom.map(frame) ?? 0
-        let last = isMuted ? frame(mutedFrom) : count
+        let last = min(isMuted ? frame(mutedFrom) : count, stoppedAt.map(frame) ?? count)
         if first < last {
             await append(
                 buffer.samples[first..<last], at: start + Double(first) / buffer.sampleRate, rate: buffer.sampleRate)
@@ -202,10 +203,15 @@ final class MicrophoneMachine {
     }
 
     private func append(_ samples: ArraySlice<Float>, at start: TimeInterval, rate: Double) async {
-        if let segment, segment.writer.sampleRate != rate { closeSegment() }
+        let previousEnd = segment?.end
+        if let segment, segment.writer.sampleRate != rate || Recording.jumps(from: segment.end, to: start) {
+            closeSegment()
+        }
         if segment == nil {
             do {
-                let opened = try await store.updateRecording(meeting) { try $0.openSegment(.microphone, at: start) }
+                let opened = try await store.updateRecording(meeting) {
+                    try $0.openSegment(.microphone, at: start, after: previousEnd)
+                }
                 gap = nil
                 silentSince = start
                 let writer = try SegmentWriter(creating: store.url(of: opened, for: meeting), sampleRate: rate)
@@ -248,7 +254,8 @@ final class MicrophoneMachine {
         case .success:
             engine?.isUp = true
         case .failure(let error):
-            logger.error("Microphone start \(id, privacy: .public) failed: \(Self.describe(error), privacy: .public)")
+            logger.error(
+                "Microphone start \(id, privacy: .public) failed: \(logDescription(of: error), privacy: .public)")
             if current.retired == nil { recordFailure() }
             engine?.retired = .failed
         }
@@ -262,7 +269,7 @@ final class MicrophoneMachine {
     }
 
     private func fail(_ error: any Error) {
-        logger.error("Microphone track not written: \(Self.describe(error), privacy: .public)")
+        logger.error("Microphone track not written: \(logDescription(of: error), privacy: .public)")
         guard engine?.retired == nil else { return }
         engine?.retired = .failed
         recordFailure()
@@ -313,7 +320,7 @@ final class MicrophoneMachine {
                 try recording.openGap(.microphone, reason, at: start)
             }
         } catch {
-            logger.error("Microphone gap not written: \(Self.describe(error), privacy: .public)")
+            logger.error("Microphone gap not written: \(logDescription(of: error), privacy: .public)")
         }
         gap = Gap(reason: reason, start: start)
     }
@@ -326,17 +333,14 @@ final class MicrophoneMachine {
         }
         if current.retired == nil { return schedule(at: current.deadline) }
         let due = max(
-            lastChange.map { $0 + Self.calm } ?? -.infinity, lastFailure.map { $0 + retryDelay } ?? -.infinity)
+            lastChange.map { $0 + Backoff.calm } ?? -.infinity,
+            lastFailure.map { $0 + Backoff.delay(afterFailures: failures) } ?? -.infinity)
         guard now() + Self.tolerance >= due else { return schedule(at: due) }
         guard !current.isStarting else {
             recordFailure()
             return scheduleNext()
         }
         begin()
-    }
-
-    private var retryDelay: TimeInterval {
-        failures == 0 ? 0 : min(Self.longestRetryDelay, pow(2, Double(failures - 1)))
     }
 
     private func begin() {
@@ -370,11 +374,11 @@ final class MicrophoneMachine {
         guard phase < .stopped else { return }
         closeSegment()
         if gap != nil {
-            let end = now()
+            let end = stoppedAt ?? now()
             do {
                 try await store.updateRecording(meeting) { $0.closeGap(.microphone, at: end) }
             } catch {
-                logger.error("Microphone gap not closed: \(Self.describe(error), privacy: .public)")
+                logger.error("Microphone gap not closed: \(logDescription(of: error), privacy: .public)")
             }
             gap = nil
         }
@@ -409,7 +413,7 @@ final class MicrophoneMachine {
         do {
             try segment.writer.close()
         } catch {
-            logger.error("Microphone segment did not close: \(Self.describe(error), privacy: .public)")
+            logger.error("Microphone segment did not close: \(logDescription(of: error), privacy: .public)")
         }
     }
 
@@ -449,10 +453,5 @@ final class MicrophoneMachine {
         guard current != published else { return }
         published = current
         states.yield(current)
-    }
-
-    private static func describe(_ error: any Error) -> String {
-        let error = error as NSError
-        return "\(error.domain) \(error.code)"
     }
 }

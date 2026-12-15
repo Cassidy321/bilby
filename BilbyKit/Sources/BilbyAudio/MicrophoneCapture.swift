@@ -18,19 +18,14 @@ enum MicrophoneCommand: Sendable {
     case stop
 }
 
-public final class MicrophoneCapture: Sendable {
-    public let states: AsyncStream<MicrophoneState>
-    public let levels: AsyncStream<Float>
+final class MicrophoneCapture: Sendable {
+    let states: AsyncStream<MicrophoneState>
+    let levels: AsyncStream<Float>
     private let mailbox: AsyncStream<MicrophoneMachine.Event>.Continuation
-    private let timer: any MicrophoneTimer
-
-    public convenience init(store: MeetingStore, meeting: UUID, clock: RecordingClock) {
-        self.init(
-            source: EngineMicrophone(), timer: HostMicrophoneTimer(), store: store, meeting: meeting, clock: clock)
-    }
+    private let timer: any RecordingTimer
 
     init(
-        source: any MicrophoneSource, timer: any MicrophoneTimer, store: MeetingStore, meeting: UUID,
+        source: any MicrophoneSource, timer: any RecordingTimer, store: MeetingStore, meeting: UUID,
         clock: RecordingClock
     ) {
         let (events, mailbox) = AsyncStream.makeStream(of: MicrophoneMachine.Event.self)
@@ -54,29 +49,29 @@ public final class MicrophoneCapture: Sendable {
         mailbox.yield(.command(.stop, timer.reading(), nil))
     }
 
-    public static func requestAccess() async -> Bool {
-        await EngineMicrophone.requestAccess()
-    }
-
-    public func start() async {
+    func start() async {
         await send(.start)
     }
 
-    public func mute() async {
+    func mute() async {
         await send(.mute)
     }
 
-    public func unmute() async {
+    func unmute() async {
         await send(.unmute)
     }
 
-    public func stop() async {
+    func stop() async {
         await send(.stop)
     }
 
-    private func send(_ command: MicrophoneCommand) async {
+    func stop(at reading: HostTimeReading) async {
+        await send(.stop, at: reading)
+    }
+
+    private func send(_ command: MicrophoneCommand, at reading: HostTimeReading? = nil) async {
         await withCheckedContinuation { done in
-            if case .terminated = mailbox.yield(.command(command, timer.reading(), done)) { done.resume() }
+            if case .terminated = mailbox.yield(.command(command, reading ?? timer.reading(), done)) { done.resume() }
         }
     }
 }

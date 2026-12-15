@@ -18,18 +18,3 @@ protocol MicrophoneSource: Sendable {
     func stop() async
     func shutDown() async
 }
-
-protocol MicrophoneTimer: Sendable {
-    func reading() -> HostTimeReading
-    func sleep(for duration: Duration) async throws
-}
-
-struct HostMicrophoneTimer: MicrophoneTimer {
-    func reading() -> HostTimeReading {
-        .now()
-    }
-
-    func sleep(for duration: Duration) async throws {
-        try await Task.sleep(for: duration)
-    }
-}

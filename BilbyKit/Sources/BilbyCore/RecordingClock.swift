@@ -56,6 +56,10 @@ public struct RecordingClock: Hashable, Sendable {
         self.timebase = timebase
     }
 
+    public func seconds(at reading: HostTimeReading) -> TimeInterval {
+        seconds(atHostTime: reading.absolute, readAt: reading)
+    }
+
     public func seconds(atHostTime hostTime: UInt64, readAt reading: HostTimeReading) -> TimeInterval {
         let continuous = hostTime &+ reading.slept
         return timebase.seconds(Int64(bitPattern: continuous &- origin))

@@ -2,8 +2,9 @@ import Foundation
 
 public struct Recording: Codable, Hashable, Sendable {
     public static let currentFormatVersion = 1
+    static let allowedDrift: TimeInterval = 0.1
 
-    public enum Track: String, Codable, Hashable, Sendable {
+    public enum Track: String, Codable, Hashable, Sendable, CaseIterable {
         case microphone
         case system
     }
@@ -59,8 +60,11 @@ public struct Recording: Codable, Hashable, Sendable {
         stopReason != nil
     }
 
-    public mutating func openSegment(_ track: Track, at start: TimeInterval) throws(RecordingError) -> Segment {
+    public mutating func openSegment(_ track: Track, at start: TimeInterval, after end: TimeInterval? = nil)
+        throws(RecordingError) -> Segment
+    {
         guard !hasStopped else { throw .stopped }
+        if let end, start > end, Self.jumps(from: end, to: start) { try openGap(track, .unavailable, at: end) }
         closeGap(track, at: start)
         let number = segments.count(where: { $0.track == track }) + 1
         let segment = Segment(track: track, file: "\(track.rawValue)-\(number).caf", start: start)
@@ -68,10 +72,22 @@ public struct Recording: Codable, Hashable, Sendable {
         return segment
     }
 
+    public static func jumps(from end: TimeInterval, to start: TimeInterval) -> Bool {
+        abs(start - end) > allowedDrift
+    }
+
     public mutating func openGap(_ track: Track, _ reason: Gap.Reason, at start: TimeInterval) throws(RecordingError) {
         guard !hasStopped else { throw .stopped }
         guard !gaps.contains(where: { $0.track == track && $0.isOpen }) else { return }
         gaps.append(Gap(track: track, start: start, end: nil, reason: reason))
+    }
+
+    public mutating func pause(from start: TimeInterval, to end: TimeInterval) throws(RecordingError) {
+        for track in Track.allCases {
+            closeGap(track, at: start)
+            try openGap(track, .paused, at: start)
+            closeGap(track, at: end)
+        }
     }
 
     public mutating func closeGap(_ track: Track, at end: TimeInterval) {
