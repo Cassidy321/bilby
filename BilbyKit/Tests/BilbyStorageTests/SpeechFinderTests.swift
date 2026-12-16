@@ -14,8 +14,14 @@ struct SpeechFinderTests {
         }
     }
 
-    private func passages(in levels: [Float], beforeEchoRemoval original: [Float]? = nil) -> [ClosedRange<Double>] {
-        let map = SpeechFinder.speech(in: levels, beforeEchoRemoval: original)?.map
+    private func hiss(_ decibels: Float, _ seconds: Double) -> [Float] {
+        (0..<Int((seconds * 25).rounded())).flatMap { _ in track((decibels, 0.02), (decibels + 6, 0.02)) }
+    }
+
+    private func passages(
+        in levels: [Float], beforeEchoRemoval original: [Float]? = nil, from starts: [Int] = []
+    ) -> [ClosedRange<Double>] {
+        let map = SpeechFinder.speech(in: levels, beforeEchoRemoval: original, from: starts)?.map
         return (map?.passages ?? []).map { $0.callStart...$0.callStart + $0.duration }
     }
 
@@ -132,5 +138,57 @@ struct SpeechFinderTests {
         let speech = try #require(SpeechFinder.speech(in: track((noise, 10)) + voice + track((noise, 10))))
 
         #expect(abs(speech.level - -43.87) < 0.01)
+    }
+
+    @Test func theHissOfAMicrophoneIsNotSpeech() {
+        let levels = hiss(-72, 10) + track((voice, 2)) + hiss(-72, 10) + track((voice, 2)) + hiss(-72, 10)
+
+        #expect(passages(in: levels, beforeEchoRemoval: levels) == [9.5...12.5, 21.5...24.5])
+    }
+
+    @Test func aQuietWordAboveTheHissIsKept() {
+        let levels = hiss(-72, 10) + track((voice, 2)) + hiss(-72, 10) + track((-58, 0.3)) + hiss(-72, 10)
+
+        #expect(passages(in: levels, beforeEchoRemoval: levels) == [9.5...12.5, 21.5...22.8])
+    }
+
+    @Test func aWordCloseToALoudBackgroundIsKept() {
+        let levels = hiss(-66, 10) + track((voice, 2)) + hiss(-66, 10) + track((-57, 0.3)) + hiss(-66, 10)
+        let kept = passages(in: levels, beforeEchoRemoval: levels)
+
+        #expect(kept.contains { $0.contains(22) && $0.contains(22.3) })
+    }
+
+    @Test func aMicrophoneThatCutsItsOwnNoiseKeepsItsQuietWords() {
+        let levels = track((-160, 5), (-40, 2), (-58, 2), (-160, 5), (-58, 1), (-160, 5))
+
+        #expect(passages(in: levels, beforeEchoRemoval: levels) == [4.5...9.5, 13.5...15.5])
+    }
+
+    @Test func eachMicrophoneIsHeardOverItsOwnHiss() {
+        let loud = hiss(-66, 60) + track((-30, 20)) + hiss(-66, 60)
+        let quiet = hiss(-86, 4) + track((-58, 2)) + hiss(-86, 4)
+        let levels = loud + quiet
+
+        #expect(passages(in: levels, beforeEchoRemoval: levels) == [59.5...80.5])
+        #expect(passages(in: levels, beforeEchoRemoval: levels, from: [0, 14_000]) == [59.5...80.5, 143.5...146.5])
+    }
+
+    @Test func aMicrophoneWithOnlyHissIsNotSent() {
+        let levels = hiss(-86, 5) + track((voice, 2)) + hiss(-86, 5) + hiss(-70, 20)
+
+        #expect(passages(in: levels, beforeEchoRemoval: levels, from: [0, 1_200]) == [4.5...7.5])
+    }
+
+    @Test func aFaintMicrophoneIsKeptNextToALouderOne() {
+        let levels = hiss(-66, 5) + track((-30, 2)) + hiss(-66, 5) + hiss(-86, 5) + track((-62, 2)) + hiss(-86, 5)
+
+        #expect(passages(in: levels, beforeEchoRemoval: levels, from: [0, 1_200]) == [4.5...7.5, 16.5...19.5])
+    }
+
+    @Test func theCallKeepsTheVoicesCloseToItsHiss() {
+        let levels = hiss(-66, 5) + track((-20, 2)) + hiss(-66, 5) + track((-58, 2)) + hiss(-66, 5)
+
+        #expect(passages(in: levels).contains { $0.contains(12) && $0.contains(14) })
     }
 }

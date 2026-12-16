@@ -96,6 +96,30 @@ struct CallUploadsTests {
         #expect(uploads.first { $0.track == .system }?.map.uploadDuration ?? 0 > 50)
     }
 
+    @Test func aSecondMicrophoneIsHeardOverItsOwnNoise() async throws {
+        func microphone(_ seconds: Int, voice: Float, noise: Float) -> [Float] {
+            let hiss = Sound.roomNoise(seconds: seconds)
+            let gain = powf(10, (noise - level(hiss, 0..<Double(seconds))) / 20)
+            var samples = vDSP.multiply(gain, hiss)
+            let word = 4 * Sound.rate..<6 * Sound.rate
+            samples.replaceSubrange(
+                word, with: Sound.mix(Sound.tone(2, at: voice, rate: Sound.rate), Array(samples[word])))
+            return samples
+        }
+        let recorded = try await RecordedCall.start()
+        try await recorded.record(.microphone, at: 0, microphone(100, voice: -25, noise: -60), rate: Sound.rate)
+        try await recorded.record(.microphone, at: 100, microphone(10, voice: -55, noise: -80), rate: Sound.rate)
+        try await recorded.stop(at: 110)
+        try await RecordingAssembler(store: recorded.store).assemble(recorded.id)
+
+        let voice = try #require(try await prepare(recorded).first)
+
+        try #require(voice.map.passages.count == 2)
+        #expect(abs(voice.map.passages[0].callStart - 3.5) < 0.1)
+        #expect(abs(voice.map.passages[1].callStart - 103.5) < 0.1)
+        #expect(abs(voice.map.uploadDuration - 6) < 0.2)
+    }
+
     @Test func aTrackLargerThanTheLimitIsCutInItsQuietPlaces() async throws {
         let tones = (0..<12).map { (start: Double($0) * 5, length: 4.2, hertz: Float(440)) }
         let call = try await assembled(

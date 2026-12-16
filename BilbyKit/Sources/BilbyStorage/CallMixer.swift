@@ -20,11 +20,8 @@ enum Leveling {
     }
 
     static func gains(of levels: EchoLevels, from starts: [Int]) -> [Float] {
-        let count = levels.after.count
-        let bounds = [0] + Set(starts).filter { $0 > 0 && $0 < count }.sorted() + [count]
-        let parts = zip(bounds, bounds.dropFirst()).map { start, end in
-            let gain = gain(after: Array(levels.after[start..<end]), before: Array(levels.before[start..<end]))
-            return (length: end - start, gain: gain)
+        let parts = levels.after.indices.split(at: starts).map { part in
+            (length: part.count, gain: gain(after: Array(levels.after[part]), before: Array(levels.before[part])))
         }
         var last = parts.compactMap(\.gain).first ?? 1
         return parts.flatMap { part in

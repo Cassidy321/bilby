@@ -11,8 +11,7 @@ enum VoiceCleaner {
         let cuts = starts.filter { $0 > 0 && $0 < duration }.map { start in
             Int((start * Double(SpeechFinder.levelsPerSecond)).rounded()) * PowerMeter.frame
         }
-        let bounds = [0] + Set(cuts).filter { $0 > 0 && $0 < count }.sorted() + [count]
-        return zip(bounds, bounds.dropFirst()).map { $0..<$1 }
+        return (0..<count).split(at: cuts)
     }
 }
 
@@ -46,5 +45,10 @@ extension AudioWork {
 extension Range<Int> {
     func shifted(by offset: Int) -> Range<Int> {
         lowerBound + offset..<upperBound + offset
+    }
+
+    func split(at cuts: [Int]) -> [Range<Int>] {
+        let bounds = [lowerBound] + Set(cuts).filter { $0 > lowerBound && $0 < upperBound }.sorted() + [upperBound]
+        return zip(bounds, bounds.dropFirst()).map { $0..<$1 }
     }
 }

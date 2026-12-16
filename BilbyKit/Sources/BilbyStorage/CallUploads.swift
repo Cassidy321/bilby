@@ -107,8 +107,9 @@ extension AudioWork {
             slices: VoiceCleaner.slices(of: sound.count, startingAt: sound.starts), in: output.folder
         ) { progress.update(.cleaning, to: $0) }
         let levels = voice.levels
-        guard let speech = SpeechFinder.speech(in: levels.after, beforeEchoRemoval: levels.before) else { return nil }
         let starts = sound.microphoneStarts.map { Int(($0 * Double(SpeechFinder.levelsPerSecond)).rounded()) }
+        guard let speech = SpeechFinder.speech(in: levels.after, beforeEchoRemoval: levels.before, from: starts)
+        else { return nil }
         let gains = Envelope(values: Leveling.gains(of: levels, from: starts))
         func samples(_ range: Range<Int>) throws -> [Float] {
             vDSP.multiply(try voice.samples.samples(in: range), gains.samples(in: range, rate: EchoRemover.sampleRate))
