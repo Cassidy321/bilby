@@ -10,6 +10,12 @@ enum RecordingText {
         return app.isBrowser ? localized("Call in \(app.name) at \(time)") : localized("\(app.name) call at \(time)")
     }
 
+    @MainActor
+    static func state(of recording: OngoingRecording) -> String {
+        guard recording.state == .recording else { return localized("Recording stopped") }
+        return recording.isOpening ? localized("Starting…") : localized("Recording in progress")
+    }
+
     static func voice(_ voice: OngoingRecording.Voice, call: OngoingRecording.Call) -> (name: String, source: String) {
         switch voice {
         case .opening:
@@ -45,14 +51,15 @@ enum RecordingText {
     }
 
     @MainActor
-    static func next(_ engines: EnginesModel, call: OngoingRecording.Call) -> String {
+    static func next(_ engines: EnginesModel, for recording: OngoingRecording) -> String {
+        guard recording.isSent else { return localized("The audio stays in Bilby.") }
         guard engines.isLoaded else { return "" }
         guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else {
             return localized("You’ll need an engine to transcribe. The audio stays in Bilby.")
         }
         let place = AudioRoute.place(of: account)
         if engines.lacksTimes(engine) { return localized("\(engine.name) will transcribe the recording, at \(place).") }
-        return call == .none
+        return recording.call == .none
             ? localized("\(engine.name) will transcribe your voice and the Mac audio separately, at \(place).")
             : localized("\(engine.name) will transcribe your voice and the call separately, at \(place).")
     }
@@ -62,5 +69,12 @@ enum RecordingText {
         return localized(
             "Your Mac has \(Wording.size(available)) left. Bilby needs at least \(Wording.size(RecordingSpace.neededToStart)) to start: an hour-long call takes about \(Wording.size(hour)) while recording."
         )
+    }
+}
+
+extension RecordingModel {
+    var spoken: String {
+        guard let current else { return "" }
+        return "\(RecordingText.state(of: current)), \(current.title)"
     }
 }

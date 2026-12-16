@@ -40,6 +40,12 @@ final class InputModality {
     }
 }
 
+extension NSEvent {
+    var isCancel: Bool {
+        charactersIgnoringModifiers == "\u{1b}" || modifierFlags.contains(.command) && characters == "."
+    }
+}
+
 extension NSEvent? {
     var isSecondClick: Bool {
         guard let self, self.type == .leftMouseUp, self.clickCount > 1 else { return false }
@@ -50,6 +56,8 @@ extension NSEvent? {
         guard let self, self.type == .keyDown else { return false }
         return self.isARepeat
     }
+
+    var isRepeated: Bool { isKeyRepeat || isSecondClick }
 }
 
 extension View {

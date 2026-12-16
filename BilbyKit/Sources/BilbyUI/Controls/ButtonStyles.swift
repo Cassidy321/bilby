@@ -146,20 +146,30 @@ struct IconButtonStyle: ButtonStyle {
 }
 
 struct LinkButtonStyle: ButtonStyle {
+    enum Kind {
+        case quiet
+        case inText
+    }
+
+    var kind = Kind.quiet
+
     func makeBody(configuration: Configuration) -> some View {
-        Surface(configuration: configuration)
+        Surface(kind: kind, configuration: configuration)
     }
 
     private struct Surface: View {
+        let kind: Kind
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isFocused) private var isFocused
 
+        private var isLit: Bool { isHovered || configuration.isPressed }
+
         var body: some View {
             configuration.label
-                .textStyle(.small)
-                .underline(color: Color(.focus))
-                .foregroundStyle(isHovered || configuration.isPressed ? Color(.text) : Color(.text2))
+                .textStyle(kind == .inText ? .body : .small)
+                .underline(color: kind == .inText && isLit ? Color(.text) : Color(.focus))
+                .foregroundStyle(kind == .inText || isLit ? Color(.text) : Color(.text2))
                 .contentShape(.rect)
                 .focusRing(isFocused, radius: 2)
                 .onHover { isHovered = $0 }
@@ -169,6 +179,8 @@ struct LinkButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == LinkButtonStyle {
     static var bilbyLink: Self { LinkButtonStyle() }
+
+    static func bilbyLink(_ kind: LinkButtonStyle.Kind) -> Self { LinkButtonStyle(kind: kind) }
 }
 
 extension ButtonStyle where Self == BilbyButtonStyle {

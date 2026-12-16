@@ -38,9 +38,11 @@ public struct MainWindow: View {
         } content: {
             Group {
                 if meetings.section == .recentlyDeleted {
-                    DeletedList(meetings: meetings, navigation: navigation, focusRequests: listFocusRequests)
+                    DeletedList(
+                        meetings: meetings, recording: recording, navigation: navigation,
+                        focusRequests: listFocusRequests)
                 } else {
-                    MeetingList(meetings: meetings, focusRequests: listFocusRequests)
+                    MeetingList(meetings: meetings, recording: recording, focusRequests: listFocusRequests)
                 }
             }
             .columnBackground()

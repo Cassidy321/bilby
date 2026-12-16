@@ -35,6 +35,21 @@ struct StringTests {
         ("Call in %@ at %@", "Appel dans %1$@ de %2$@"),
         ("%@ call at %@", "Appel %1$@ de %2$@"),
         ("%@, even if you’re muted in the call", "%@, même si tu es en muet dans l’appel"),
+        ("Resume", "Reprendre"),
+        ("Keep Without Transcribing", "Garder sans transcrire"),
+        ("The transcription starts in %lld s.", "La transcription part dans %lld\u{00A0}s."),
+        ("Stopped · transcription in %lld s", "Arrêté · transcription dans %lld\u{00A0}s"),
+        (
+            "Recording stopped after %@. The transcription starts in %@",
+            "Enregistrement arrêté après %1$@. La transcription part dans %2$@"
+        ),
+        ("Stop the recording to quit?", "Arrêter l’enregistrement pour quitter\u{00A0}?"),
+        ("Continue Recording", "Continuer l’enregistrement"),
+        ("Stop and Quit", "Arrêter et quitter"),
+        (
+            "The call has been recording for %@. If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby.",
+            "L’appel est enregistré depuis %@. Si tu quittes, l’audio est gardé\u{00A0}: tu lanceras sa transcription à la prochaine ouverture de Bilby."
+        ),
         ("source missing", "source absente"),
         ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l’appel\u{00A0}: %2$@"),
         ("Recently Deleted", "Suppressions récentes"),

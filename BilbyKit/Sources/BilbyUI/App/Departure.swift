@@ -3,10 +3,38 @@ import BilbyCore
 import Foundation
 
 struct QuitQuestion: Equatable {
+    struct Choice: Equatable {
+        let title: String
+        let answer: Departure.Answer
+    }
+
     let title: String
     let message: String
+    let choices: [Choice]
+
+    init(recordedFor length: TimeInterval, isInCall: Bool) {
+        let length = Wording.audioLength(length)
+        title = localized("Stop the recording to quit?")
+        message =
+            isInCall
+            ? localized(
+                "The call has been recording for \(length). If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby."
+            )
+            : localized(
+                "Bilby has been recording for \(length). If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby."
+            )
+        choices = [
+            Choice(title: localized("Continue Recording"), answer: .stay),
+            Choice(title: localized("Stop and Quit"), answer: .stopAndQuit),
+        ]
+    }
 
     init(jobs: Int, importing: Int, isOnlyAssembling: Bool = false) {
+        choices = [
+            Choice(title: localized("Quit When Done"), answer: .quitWhenDone),
+            Choice(title: localized("Quit Now"), answer: .quitNow),
+            Choice(title: localized("Don’t Quit"), answer: .stay),
+        ]
         guard !isOnlyAssembling else {
             title = localized("Quit while the audio is being prepared?")
             message = localized(
@@ -47,6 +75,7 @@ final class Departure {
     enum Answer: Equatable {
         case quitWhenDone
         case quitNow
+        case stopAndQuit
         case stay
     }
 
@@ -58,16 +87,25 @@ final class Departure {
     enum State: Equatable {
         case idle
         case asking(Watch)
+        case askingToStop
+        case stoppingRecording(quitsAfter: Bool, since: ContinuousClock.Instant)
         case leavingWhenDone(Watch)
         case leaving
     }
+
+    static let patience = Duration.seconds(2)
 
     private(set) var state = State.idle
     private let meetings: MeetingsModel
     private let recording: RecordingModel
     private let host: any DepartureHost
+    private let now: @Sendable () -> ContinuousClock.Instant
 
-    init(meetings: MeetingsModel, recording: RecordingModel, host: any DepartureHost) {
+    init(
+        meetings: MeetingsModel, recording: RecordingModel, host: any DepartureHost,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
+    ) {
+        self.now = now
         self.meetings = meetings
         self.recording = recording
         self.host = host
@@ -76,52 +114,101 @@ final class Departure {
 
     func shouldTerminate(isSystemQuit: Bool) -> NSApplication.TerminateReply {
         if isSystemQuit {
-            let wasAsking = if case .asking = state { true } else { false }
+            let wasAsking =
+                switch state {
+                case .asking, .askingToStop: true
+                case .idle, .stoppingRecording, .leavingWhenDone, .leaving: false
+                }
             state = .idle
             if wasAsking { host.dismissQuestion() }
             meetings.stopAll()
             return .terminateNow
         }
-        guard !meetings.jobs.isEmpty else { return .terminateNow }
-        if case .asking = state { return .terminateCancel }
-        state = .asking(Watch(meetings: Set(meetings.jobs.keys), refusedImports: meetings.refusedImports.count))
-        let asked = meetings.jobs.values.filter { !$0.isOnlyAssembling }
-        let question = QuitQuestion(
-            jobs: asked.count, importing: asked.filter(\.isImporting).count, isOnlyAssembling: asked.isEmpty)
-        host.ask(question) { [weak self] answer in
-            self?.answer(answer)
+        switch state {
+        case .asking, .askingToStop: return .terminateCancel
+        case .stoppingRecording(_, let since):
+            return since.duration(to: now()) < Self.patience ? .terminateCancel : .terminateNow
+        case .idle, .leavingWhenDone, .leaving: break
         }
+        if let current = recording.current {
+            askToStop(current)
+            return .terminateCancel
+        }
+        guard !meetings.jobs.isEmpty else { return .terminateNow }
+        askAboutJobs()
         return .terminateCancel
     }
 
+    private func askToStop(_ current: OngoingRecording) {
+        guard current.state == .recording else {
+            state = .stoppingRecording(quitsAfter: false, since: now())
+            return recording.end(sending: true)
+        }
+        state = .askingToStop
+        ask(QuitQuestion(recordedFor: Double(current.seconds), isInCall: current.call != .none))
+    }
+
+    private func askAboutJobs() {
+        state = .asking(Watch(meetings: Set(meetings.jobs.keys), refusedImports: meetings.refusedImports.count))
+        let asked = meetings.jobs.values.filter { !$0.isOnlyAssembling }
+        ask(
+            QuitQuestion(
+                jobs: asked.count, importing: asked.filter(\.isImporting).count, isOnlyAssembling: asked.isEmpty))
+    }
+
+    private func ask(_ question: QuitQuestion) {
+        host.ask(question) { [weak self] answer in
+            self?.answer(answer)
+        }
+    }
+
     func answer(_ answer: Answer) {
-        guard case .asking(let watch) = state else { return }
-        switch answer {
-        case .stay:
+        switch (state, answer) {
+        case (.asking, .stay), (.askingToStop, .stay):
             state = .idle
-        case .quitNow:
+        case (.asking, .quitNow):
             state = .idle
             meetings.stopAll()
             host.terminate()
-        case .quitWhenDone:
+        case (.asking(let watch), .quitWhenDone):
             state = .leavingWhenDone(watch)
-            recording.stopForQuitting()
+            recording.end(sending: recording.current?.state != .recording)
             host.hide()
             workChanged()
+        case (.askingToStop, .stopAndQuit):
+            state = .stoppingRecording(quitsAfter: true, since: now())
+            recording.end(sending: false)
+        default:
+            break
         }
     }
 
     func cameBack() {
         switch state {
         case .leavingWhenDone, .leaving: state = .idle
-        case .idle, .asking: break
+        case .idle, .asking, .askingToStop, .stoppingRecording: break
         }
     }
 
+    private func recordingEnded() {
+        switch state {
+        case .askingToStop:
+            state = .idle
+            host.dismissQuestion()
+            guard !meetings.jobs.isEmpty else { return }
+        case .stoppingRecording(let quitsAfter, _):
+            if quitsAfter, meetings.jobs.values.allSatisfy(\.isOnlyAssembling) { meetings.stopAll() }
+        case .idle, .asking, .leavingWhenDone, .leaving:
+            return
+        }
+        if meetings.jobs.isEmpty { leave() } else { askAboutJobs() }
+    }
+
     private func workChanged() {
+        if recording.current == nil { recordingEnded() }
         guard !meetings.isBusy else { return }
         switch state {
-        case .idle, .leaving:
+        case .idle, .leaving, .askingToStop, .stoppingRecording:
             return
         case .asking(let watch):
             state = .idle

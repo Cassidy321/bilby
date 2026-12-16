@@ -16,7 +16,7 @@ struct MeetingDetail: View {
             EmptyColumn(title: Text(invitation.title), message: Text(invitation.message))
         } else if meetings.isRecordingInFront {
             if let current = recording.current {
-                RecordingView(recording: current, engines: engines, stop: recording.stop)
+                RecordingView(recording: current, model: recording, engines: engines)
                     .id(current.id)
             } else {
                 RecordingSetup(

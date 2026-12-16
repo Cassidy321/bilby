@@ -6,19 +6,24 @@ final class QuitAlert: DepartureHost {
     static let pause = Duration.milliseconds(25)
 
     private var alert: NSAlert?
+    private weak var closing: NSWindow?
+    private var escape: Any?
     private let shownWindow: @MainActor () -> NSWindow?
     private let bringBack: @MainActor () -> Void
+    private let isAsking: @MainActor (Bool) -> Void
     private let present: @MainActor (NSAlert, NSWindow, @escaping (NSApplication.ModalResponse) -> Void) -> Void
 
     init(
         shownWindow: @escaping @MainActor () -> NSWindow? = { QuitAlert.shownWindow() },
         bringBack: @escaping @MainActor () -> Void,
+        isAsking: @escaping @MainActor (Bool) -> Void = { _ in },
         present: @escaping @MainActor (NSAlert, NSWindow, @escaping (NSApplication.ModalResponse) -> Void) -> Void = {
             alert, window, handler in alert.beginSheetModal(for: window, completionHandler: handler)
         }
     ) {
         self.shownWindow = shownWindow
         self.bringBack = bringBack
+        self.isAsking = isAsking
         self.present = present
     }
 
@@ -26,44 +31,66 @@ final class QuitAlert: DepartureHost {
         let alert = NSAlert()
         alert.messageText = question.title
         alert.informativeText = question.message
-        alert.addButton(withTitle: localized("Quit When Done"))
-        alert.addButton(withTitle: localized("Quit Now"))
-        alert.addButton(withTitle: localized("Don’t Quit")).keyEquivalent = "\u{1b}"
+        for choice in question.choices { alert.addButton(withTitle: choice.title) }
+        stayOnEscape(alert, question)
         self.alert = alert
+        isAsking(true)
         bringBack()
-        show(alert, answer: answer, attempts: Self.attempts)
+        show(alert, question, answer: answer, attempts: Self.attempts)
     }
 
-    private func show(_ alert: NSAlert, answer: @escaping @MainActor (Departure.Answer) -> Void, attempts: Int) {
+    private func stayOnEscape(_ alert: NSAlert, _ question: QuitQuestion) {
+        guard let stay = question.choices.firstIndex(where: { $0.answer == .stay }) else { return }
+        let button = alert.buttons[stay]
+        guard stay == 0 else {
+            button.keyEquivalent = "\u{1b}"
+            return
+        }
+        escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak alert, weak button] event in
+            guard event.window === alert?.window, event.isCancel else { return event }
+            button?.performClick(nil)
+            return nil
+        }
+    }
+
+    private func forget() {
+        isAsking(false)
+        closing = alert?.window
+        alert = nil
+        escape.map(NSEvent.removeMonitor)
+        escape = nil
+    }
+
+    private func show(
+        _ alert: NSAlert, _ question: QuitQuestion, answer: @escaping @MainActor (Departure.Answer) -> Void,
+        attempts: Int
+    ) {
         guard self.alert === alert else { return }
-        guard let window = shownWindow() else {
+        guard let window = shownWindow(), window !== closing else {
             guard attempts > 0 else {
-                self.alert = nil
+                forget()
                 answer(.stay)
                 return
             }
             Task { [weak self] in
                 try? await Task.sleep(for: Self.pause)
-                self?.show(alert, answer: answer, attempts: attempts - 1)
+                self?.show(alert, question, answer: answer, attempts: attempts - 1)
             }
             return
         }
         present(alert, window) { [weak self] response in
             MainActor.assumeIsolated {
                 guard let self, self.alert === alert else { return }
-                self.alert = nil
-                switch response {
-                case .alertFirstButtonReturn: answer(.quitWhenDone)
-                case .alertSecondButtonReturn: answer(.quitNow)
-                default: answer(.stay)
-                }
+                self.forget()
+                let chosen = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+                answer(question.choices.indices.contains(chosen) ? question.choices[chosen].answer : .stay)
             }
         }
     }
 
     func dismissQuestion() {
         guard let alert else { return }
-        self.alert = nil
+        forget()
         alert.window.sheetParent?.endSheet(alert.window, returnCode: .abort)
     }
 

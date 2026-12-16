@@ -103,7 +103,9 @@ A crash, a force quit or a power cut leaves the CAF files in the meeting folder.
 2. ends the recording at the latest segment end, closes any open gap there, and sets `stopReason` to `interrupted` unless a reason is already there;
 3. assembles the tracks as after a stop, or only deletes the CAF files left if `duration` is set.
 
-Stop and Quit, from ⌘Q during a recording, closes the files, writes `stopReason` `user` and quits at once. The next launch assembles that recording the same way.
+Stop and Quit, from ⌘Q during a recording, closes the files, writes `stopReason` `user` and quits at once. The next launch assembles that recording the same way. If transcriptions are running, Bilby asks about them before quitting.
+
+Stop only pauses the recording: Resume continues it for 15 seconds, then Bilby stops it for good, at the time of the pause. ⌘Q during those 15 seconds stops it for good at once. Logging out or shutting down never waits, during a recording or a pause: the next launch finds the recording as after a crash.
 
 The transcription stays `none`. As for any meeting after a restart, nothing is sent without a click (ADR 3).
 

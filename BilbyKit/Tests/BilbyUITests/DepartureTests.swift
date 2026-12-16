@@ -276,4 +276,72 @@ struct DepartureTests {
         #expect(broughtBack == 1)
         #expect(presented == [window])
     }
+
+    @Test func continuingTheRecordingIsTheDefaultAnswer() throws {
+        let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        var shown: NSAlert?
+        var finish: ((NSApplication.ModalResponse) -> Void)?
+        var answers: [Departure.Answer] = []
+        let quitAlert = QuitAlert(
+            shownWindow: { window }, bringBack: {},
+            present: { alert, _, handler in
+                shown = alert
+                finish = handler
+            })
+        let question = QuitQuestion(recordedFor: 724, isInCall: true)
+
+        quitAlert.ask(question) { answers.append($0) }
+        let alert = try #require(shown)
+        #expect(alert.buttons.map(\.title) == question.choices.map(\.title))
+        #expect(alert.buttons.first?.keyEquivalent == "\r")
+        finish?(.alertFirstButtonReturn)
+
+        quitAlert.ask(question) { answers.append($0) }
+        finish?(.alertSecondButtonReturn)
+        quitAlert.ask(question) { answers.append($0) }
+        finish?(.abort)
+
+        #expect(answers == [.stay, .stopAndQuit, .stay])
+    }
+
+    @Test func aQuestionWaitsUntilThePreviousOneIsGone() async throws {
+        let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        var front: NSWindow = window
+        var parents: [NSWindow] = []
+        var finish: ((NSApplication.ModalResponse) -> Void)?
+        let quitAlert = QuitAlert(
+            shownWindow: { front }, bringBack: {},
+            present: { alert, parent, handler in
+                parents.append(parent)
+                front = alert.window
+                finish = handler
+            })
+
+        quitAlert.ask(QuitQuestion(recordedFor: 724, isInCall: true)) { _ in }
+        finish?(.alertSecondButtonReturn)
+        quitAlert.ask(QuitQuestion(jobs: 1, importing: 0)) { _ in }
+        #expect(parents == [window])
+
+        front = window
+        try await wait { parents.count == 2 }
+        #expect(parents == [window, window])
+    }
+
+    @Test func theRecordingCommandsWaitForTheAnswer() async throws {
+        let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        let navigation = AppNavigation()
+        var finish: ((NSApplication.ModalResponse) -> Void)?
+        let quitAlert = QuitAlert(
+            shownWindow: { window }, bringBack: {}, isAsking: { navigation.isAskingToQuit = $0 },
+            present: { _, _, handler in finish = handler })
+
+        quitAlert.ask(QuitQuestion(recordedFor: 724, isInCall: true)) { _ in }
+        #expect(!navigation.canRecord)
+        finish?(.alertFirstButtonReturn)
+        #expect(navigation.canRecord)
+
+        quitAlert.ask(QuitQuestion(recordedFor: 724, isInCall: true)) { _ in }
+        quitAlert.dismissQuestion()
+        #expect(navigation.canRecord)
+    }
 }

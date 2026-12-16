@@ -3,8 +3,8 @@ import SwiftUI
 
 struct RecordingView: View {
     let recording: OngoingRecording
+    let model: RecordingModel
     let engines: EnginesModel
-    let stop: () -> Void
 
     var body: some View {
         ScrollView {
@@ -21,7 +21,7 @@ struct RecordingView: View {
                 .monospacedDigit()
                 .foregroundStyle(Color(.text2))
                 VStack(spacing: 26) {
-                    RecordingStage(recording: recording, stop: stop)
+                    RecordingStage(recording: recording, model: model)
                     RecordingFacts(recording: recording, engines: engines)
                 }
                 .frame(maxWidth: .infinity)
@@ -38,9 +38,14 @@ struct RecordingView: View {
 }
 
 private struct RecordingStage: View {
+    private enum Part {
+        case block
+        case button
+    }
+
     let recording: OngoingRecording
-    let stop: () -> Void
-    @FocusState private var isFocused: Bool
+    let model: RecordingModel
+    @FocusState private var focus: Part?
 
     var body: some View {
         VStack(spacing: Spacing.space4) {
@@ -52,26 +57,61 @@ private struct RecordingStage: View {
             }
             .contentShape(.rect)
             .focusable(interactions: .edit)
-            .focused($isFocused)
-            .focusRing(isFocused, radius: Radius.panel, offset: 8)
-            .onAppear { isFocused = true }
+            .focused($focus, equals: .block)
+            .focusRing(focus == .block, radius: Radius.panel, offset: 8)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(
-                recording.isStopping
-                    ? Text("Recording stopped", bundle: .module) : Text("Recording in progress", bundle: .module))
-            if recording.isStopping {
-                StoppingNote()
-                    .frame(height: ControlHeight.large)
-            } else {
-                Button {
-                    if !NSApp.currentEvent.isKeyRepeat { stop() }
-                } label: {
-                    Text("Stop", bundle: .module)
-                        .frame(minWidth: RecordingSize.stopButton - 2 * BilbyButtonStyle.Size.large.padding)
+            .accessibilityLabel(RecordingText.state(of: recording))
+            VStack(spacing: Spacing.space3) {
+                button
+                if recording.secondsToResume > 0 {
+                    let note = ResumeNote(recording: recording, model: model)
+                    if recording.state == .stopped { note } else { note.hidden() }
                 }
-                .buttonStyle(.bilby(.stop, size: .large))
-                .keyboardShortcut(".")
-                .help(Text("Stop Recording", bundle: .module))
+            }
+        }
+        .followsPointer(recording.state == .stopped) { model.pointer(isOver: $0, .view) }
+        .onChange(of: model.awaitsFocus, initial: true) {
+            guard model.awaitsFocus else { return }
+            model.awaitsFocus = false
+            focus = recording.state == .stopped ? .button : .block
+        }
+        .onChange(of: recording.state) { before, now in
+            if now == .stopped { focus = .button } else if before == .stopped { focus = .block }
+        }
+    }
+
+    @ViewBuilder private var button: some View {
+        if recording.state == .closing {
+            ClosingNote()
+                .frame(height: ControlHeight.large)
+        } else {
+            StopButton(model: model, recording: recording, size: .large, minWidth: RecordingSize.stopButton)
+                .keyboardShortcut(recording.state == .recording ? KeyboardShortcut(".") : .defaultAction)
+                .focused($focus, equals: .button)
+        }
+    }
+}
+
+private struct ResumeNote: View {
+    let recording: OngoingRecording
+    let model: RecordingModel
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(
+                model.transcribesAfterwards
+                    ? "The transcription starts in \(recording.secondsToResume) s."
+                    : "You can still resume for \(recording.secondsToResume) s.", bundle: .module
+            )
+            .textStyle(.body)
+            .monospacedDigit()
+            .foregroundStyle(Color(.text2))
+            .accessibilityAddTraits(.updatesFrequently)
+            if model.transcribesAfterwards {
+                Button(action: model.keepWithoutTranscribing) {
+                    Text("Keep Without Transcribing", bundle: .module)
+                }
+                .buttonStyle(.bilbyLink(.inText))
             }
         }
     }
@@ -81,27 +121,35 @@ private struct RecordingState: View {
     let recording: OngoingRecording
 
     private var name: Text {
-        if recording.isStopping { return Text("Recording stopped", bundle: .module) }
+        if recording.state != .recording { return Text(RecordingText.state(of: recording)) }
         return recording.isOpening ? Text("Starting…", bundle: .module) : Text("Recording", bundle: .module)
     }
 
     var body: some View {
         HStack(spacing: 7) {
-            Group {
-                if recording.isStopping {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color(.text3))
-                } else {
-                    Circle()
-                        .fill(recording.isOpening ? Color(.text3) : Color(.record))
-                }
-            }
-            .frame(width: RecordingSize.dot, height: RecordingSize.dot)
-            .accessibilityHidden(true)
+            RecordingMark(recording: recording)
+                .accessibilityHidden(true)
             name
                 .textStyle(.strong)
                 .foregroundStyle(Color(.text))
         }
+    }
+}
+
+struct RecordingMark: View {
+    let recording: OngoingRecording
+
+    var body: some View {
+        Group {
+            if recording.state == .recording {
+                Circle()
+                    .fill(recording.isOpening ? Color(.text3) : Color(.record))
+            } else {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color(.text3))
+            }
+        }
+        .frame(width: RecordingSize.dot, height: RecordingSize.dot)
     }
 }
 
@@ -112,7 +160,7 @@ private struct RecordingCounter: View {
         Text(Wording.counter(recording.seconds))
             .textStyle(.counter)
             .monospacedDigit()
-            .foregroundStyle(recording.isStopping ? Color(.text2) : Color(.text))
+            .foregroundStyle(recording.state == .recording ? Color(.text) : Color(.text2))
             .accessibilityLabel(Text("Length", bundle: .module))
             .accessibilityValue(Wording.spokenLength(Double(recording.seconds)))
             .accessibilityAddTraits(.updatesFrequently)
@@ -122,17 +170,19 @@ private struct RecordingCounter: View {
 private struct RecordingSources: View {
     let recording: OngoingRecording
 
+    private var isStopped: Bool { recording.state != .recording }
+
     var body: some View {
         let voice = RecordingText.voice(recording.voice, call: recording.call)
         let call = RecordingText.call(recording.call, isOpening: recording.isOpening)
         HStack(alignment: .top, spacing: 30) {
             RecordingSource(
                 name: voice.name, source: voice.source, isMissing: isVoiceLost, alignment: .trailing,
-                isDimmed: recording.isStopping)
+                isDimmed: isStopped)
             RecordingEars(recording: recording)
-                .opacity(recording.isStopping ? 0.55 : 1)
+                .opacity(isStopped ? 0.55 : 1)
             RecordingSource(
-                name: call.name, source: call.source, alignment: .leading, isDimmed: recording.isStopping)
+                name: call.name, source: call.source, alignment: .leading, isDimmed: isStopped)
         }
         .frame(minHeight: RecordingSize.sources, alignment: .top)
     }
@@ -150,7 +200,7 @@ private struct RecordingEars: View {
             voice: recording.levels.voice, call: recording.levels.call, size: .recording,
             isInCall: recording.call != .none
         )
-        .accessibilityHidden(recording.isStopping)
+        .accessibilityHidden(recording.state != .recording)
     }
 }
 
@@ -179,7 +229,7 @@ private struct RecordingSource: View {
     }
 }
 
-private struct StoppingNote: View {
+private struct ClosingNote: View {
     @State private var isLong = false
 
     var body: some View {
@@ -206,7 +256,7 @@ private struct RecordingFacts: View {
             Hairline()
             Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 7) {
                 row(Text("On your Mac", bundle: .module), RecordingText.disk(recording.disk))
-                row(Text("Next", bundle: .module), RecordingText.next(engines, call: recording.call))
+                row(Text("Next", bundle: .module), RecordingText.next(engines, for: recording))
             }
         }
         .frame(maxWidth: RecordingSize.facts, alignment: .leading)

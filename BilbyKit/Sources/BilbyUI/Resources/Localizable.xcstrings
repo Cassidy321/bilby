@@ -567,6 +567,16 @@
         }
       }
     },
+    "%lld s left to resume" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encore %lld s"
+          }
+        }
+      }
+    },
     "%lld transcriptions in progress will stop. The audio is kept." : {
       "localizations" : {
         "fr" : {
@@ -1097,6 +1107,16 @@
         }
       }
     },
+    "Bilby couldn’t resume recording, but kept the audio: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas pu reprendre l’enregistrement, mais a gardé l’audio : %@"
+          }
+        }
+      }
+    },
     "Bilby couldn’t save your engines: %@" : {
       "localizations" : {
         "fr" : {
@@ -1193,6 +1213,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby efface son audio. C’est irréversible."
+          }
+        }
+      }
+    },
+    "Bilby has been recording for %@. If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby enregistre depuis %@. Si tu quittes, l’audio est gardé : tu lanceras sa transcription à la prochaine ouverture de Bilby."
           }
         }
       }
@@ -1493,6 +1523,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connexion pas sûre"
+          }
+        }
+      }
+    },
+    "Continue Recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer l’enregistrement"
           }
         }
       }
@@ -2123,6 +2163,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C’est le dernier moteur du compte %@ : sa clé sera retirée du Trousseau."
+          }
+        }
+      }
+    },
+    "Keep Without Transcribing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder sans transcrire"
           }
         }
       }
@@ -3027,6 +3077,26 @@
         }
       }
     },
+    "Recording kept, without a transcript" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement gardé, sans transcription"
+          }
+        }
+      }
+    },
+    "Recording resumed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement repris"
+          }
+        }
+      }
+    },
     "Recording started" : {
       "localizations" : {
         "fr" : {
@@ -3053,6 +3123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrement arrêté après %@"
+          }
+        }
+      }
+    },
+    "Recording stopped after %@. The transcription starts in %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement arrêté après %1$@. La transcription part dans %2$@"
           }
         }
       }
@@ -3153,6 +3233,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demandé à macOS"
+          }
+        }
+      }
+    },
+    "Resume" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre"
+          }
+        }
+      }
+    },
+    "Resume Recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre l’enregistrement"
           }
         }
       }
@@ -3417,12 +3517,52 @@
         }
       }
     },
+    "Stop and Quit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter et quitter"
+          }
+        }
+      }
+    },
     "Stop Recording" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter l’enregistrement"
+          }
+        }
+      }
+    },
+    "Stop the recording to quit?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’enregistrement pour quitter ?"
+          }
+        }
+      }
+    },
+    "Stopped · %lld s left to resume" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêté · encore %lld s pour reprendre"
+          }
+        }
+      }
+    },
+    "Stopped · transcription in %lld s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêté · transcription dans %lld s"
           }
         }
       }
@@ -3577,6 +3717,16 @@
         }
       }
     },
+    "The audio stays in Bilby." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio reste gardé dans Bilby."
+          }
+        }
+      }
+    },
     "The audio will go to %@." : {
       "localizations" : {
         "fr" : {
@@ -3603,6 +3753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’appel"
+          }
+        }
+      }
+    },
+    "The call has been recording for %@. If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel est enregistré depuis %@. Si tu quittes, l’audio est gardé : tu lanceras sa transcription à la prochaine ouverture de Bilby."
           }
         }
       }
@@ -3643,6 +3803,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La transcription en cours s’arrêtera, l’audio est gardé."
+          }
+        }
+      }
+    },
+    "The transcription starts in %lld s." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription part dans %lld s."
           }
         }
       }
@@ -3933,6 +4103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteurs de transcription"
+          }
+        }
+      }
+    },
+    "Transcription in %lld s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription dans %lld s"
           }
         }
       }
@@ -4273,6 +4453,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu peux passer à autre chose."
+          }
+        }
+      }
+    },
+    "You can still resume for %lld s." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peux encore reprendre pendant %lld s."
           }
         }
       }

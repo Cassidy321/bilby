@@ -38,6 +38,7 @@ public final class MeetingsModel {
     private(set) var countedDurations: [UUID: TimeInterval] = [:]
     private var newerRecordings: Set<UUID> = []
     private(set) var showsRecording = false
+    var recordingAwaitsFocus = false
     private(set) var recordingInProgress: UUID?
     var selectedID: UUID?
     var deletedSelectionID: UUID?
@@ -101,7 +102,7 @@ public final class MeetingsModel {
 
     var shownMeeting: Meeting? { section == .recentlyDeleted ? selectedDeleted : selected }
 
-    var openID: UUID? { showsRecording ? nil : selectedID }
+    var openID: UUID? { showsRecording ? recordingInProgress : selectedID }
 
     var isRecordingInFront: Bool { showsRecording && section == .meetings }
 
@@ -122,13 +123,14 @@ public final class MeetingsModel {
     }
 
     func open(_ id: UUID?) {
-        showsRecording = false
-        selectedID = id
+        showsRecording = id != nil && id == recordingInProgress
+        if !showsRecording { selectedID = id }
     }
 
     func showRecording() {
         section = .meetings
         showsRecording = true
+        recordingAwaitsFocus = true
     }
 
     func closeRecording() {
