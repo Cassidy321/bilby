@@ -123,9 +123,22 @@ Each hour of call takes 691 MB and raises the threshold by 210 MB. From the 2 GB
 
 ### Transcription
 
-- **Two uploads, one per track, sent at the same time.** Each is the track's speech joined end to end, without the silences, then encoded and chunked as in ADR 4. For each piece of speech, Bilby keeps its place in the upload and in the recording, and maps every time the engine returns back to the recording. A track that stayed silent, such as the system track of a recording without a call, is not sent.
+- **Two uploads, one per track, sent at the same time.** The echo is removed from the microphone again, from the m4a tracks. Each upload is the track's speech joined end to end, without the silences, at the levels of `audio.m4a`, then encoded and chunked as in ADR 4. For each piece of speech, Bilby keeps its place in the upload and in the recording, and maps every time the engine returns back to the recording. A track that stayed silent, such as the system track of a recording without a call, is not sent.
+- **What counts as silence in the microphone.** A microphone is never silent: on headphones, with no echo to remove, the room alone kept 99% of the track. A sound now counts as speech when it is 10 dB above the background, the level that the quietest tenth of the segment stays under, echo left out. Each microphone segment has its own background, since a new segment can mean a new microphone. In a noisy room the threshold stays 12 dB below the voice, so Bilby keeps the noise rather than lose a word. The call keeps a threshold that ignores the background: Discord already delivers digital silence (T5 and T6 of ADR 1), and a faint participant can be close to the background.
+
+  Share of the microphone kept, compared word by word with Apple's on-device recognition of the whole track:
+
+  | Recording | Background ignored | Background measured | The user's words lost |
+  |---|---|---|---|
+  | Headphones, built-in microphone, 4 min | 99% | 43% | 0 of 79 |
+  | T6 of ADR 1, built-in speakers, 14 min | 66% | 28% | 0 |
+  | A second call on the built-in speakers, 14 min | 57% | 13% | 0 |
+
+  On the last two, what disappears is also the other person's words, left in the microphone by echo removal.
+- **Times near a cut.** Half a second of silence is kept on each side of every piece of speech. Engines often start a sentence where the last one ended, so a start in the silence before a cut belongs to the next piece, and an end in the silence after it belongs to the previous one, with 0.25 s of allowance for the engine's own error. Without this rule, such a sentence would be placed minutes too early. A timed word never crosses a cut: it goes to the side that holds most of it, not counting the kept silence.
+- **A passage across more than 2 seconds of removed silence** is split there when the engine timed the words. The text is cut after the last word said before the silence, with its closing punctuation, even when the engine writes some words differently in the text and in the list of words. Without timed words, the passage keeps its start.
 - **Merged by time.** Microphone passages are "Me". System passages keep the engine's speaker labels, or are all "Call" when the engine does not separate voices.
-- **An engine that returns no times** (ADR 4) cannot be merged. It receives a single upload of `audio.m4a`, the two tracks mixed, and Bilby says why.
+- **An engine that returns no times** (ADR 4) cannot be merged. It receives a single upload of `audio.m4a`, the two tracks mixed, and Bilby says why. When the first answer of a call reveals it, the other upload stops and `audio.m4a` is sent; later calls go straight to one upload.
 - `transcript.raw.json` keeps each response with its track and its time map, so the merge can be redone without a new transcription.
 
 This adds one field to `transcript.json` (ADR 3). A segment gets an optional `track`, `microphone` or `system`, from which the interface names "Me". `speaker` keeps the engine's label. The field is absent for imported audio and for a single mixed upload, so `formatVersion` stays 1, and a Bilby that predates it ignores it.
@@ -156,5 +169,5 @@ A gap stays in `recording.json`. The transcript opens with the `unavailable` gap
 - No entitlement beyond ADR 1: everything is written inside the container.
 - Assembly needs room before the CAF files can go: per hour of call, 86 MB for its three files and 115 MB for the cleaned voice. The stop threshold keeps 210 MB per recorded hour for it. If something else takes that space during the call, the CAF files stay, and assembly waits for free space as a recovered recording does.
 - The crash test covers a crash of Bilby only. Survival of a power cut relies on the 10-second flush and was not measured.
-- Engines bill both uploads. Without their silences, the two together lasted 1.4 times the call on two real calls.
+- Engines bill both uploads. Without their silences, the two together lasted as long as the call on two real calls, and 1.4 times as long on headphones with a video that never stops talking.
 - The capture (milestone 2b) writes the CAF files and `recording.json`. Assembly, recovery and the two uploads (2c) read them.

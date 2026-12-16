@@ -6,6 +6,7 @@ public struct TranscriptionResponse: Decodable, Hashable, Sendable {
     public var language: String?
     public var segments: [ResponseSegment]
     public var words: [ResponseWord]
+    let isTranscript: Bool
 
     private enum CodingKeys: String, CodingKey {
         case text
@@ -18,7 +19,9 @@ public struct TranscriptionResponse: Decodable, Hashable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         text = try? container.decodeIfPresent(String.self, forKey: .text)
         language = try? container.decodeIfPresent(String.self, forKey: .language)
-        segments = (try? container.decodeIfPresent([ResponseSegment].self, forKey: .segments)) ?? []
+        let passages = try? container.decodeIfPresent([ResponseSegment].self, forKey: .segments)
+        segments = passages ?? []
+        isTranscript = text != nil || passages != nil
         words = (try? container.decodeIfPresent([ResponseWord].self, forKey: .words)) ?? []
     }
 
@@ -26,6 +29,14 @@ public struct TranscriptionResponse: Decodable, Hashable, Sendable {
         if !words.isEmpty || segments.contains(where: { !($0.words ?? []).isEmpty }) { return .word }
         if !segments.isEmpty { return .segment }
         return .none
+    }
+
+    var isBlank: Bool {
+        text?.allSatisfy(\.isWhitespace) ?? true && !hasTimedPassages
+    }
+
+    var hasTimedPassages: Bool {
+        segments.contains { !$0.text.allSatisfy(\.isWhitespace) }
     }
 
     public var transcriptSegments: [Segment] {

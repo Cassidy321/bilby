@@ -64,7 +64,10 @@ private struct MeetingHeader: View {
     @State private var isNarrow = false
 
     private var isTranscribing: Bool {
-        if case .transcribing = meetings.jobs[meeting.id]?.step { true } else { false }
+        switch meetings.jobs[meeting.id]?.step {
+        case .transcribing, .transcribingCall: true
+        default: false
+        }
     }
 
     private var facts: String {

@@ -23,12 +23,14 @@ extension MeetingsModel {
             switch job.step {
             case .importing: return .progress(job.share ?? 0, localized("Import"))
             case .queued: return .plain(localized("Waiting"))
-            case .preparing: return .progress(job.share ?? 0, localized("Preparation"))
-            case .uploading: return .progress(job.share ?? 0, localized("Upload"))
-            case .transcribing(let since, _, _): return .answering(since: since)
+            case .preparing, .preparingCall: return .progress(job.share ?? 0, localized("Preparation"))
+            case .uploading, .uploadingCall: return .progress(job.share ?? 0, localized("Upload"))
+            case .transcribing(let since, _, _), .transcribingCall(let since, _): return .answering(since: since)
             }
         }
-        if let problem = problem(of: meeting) { return .failure(problem.label) }
+        if let problem = problem(of: meeting) {
+            return problem.isWarning ? .warning(problem.label) : .failure(problem.label)
+        }
         guard let result = meeting.transcription.result else { return .plain(localized("Not transcribed yet")) }
         return result.timing == Timing.none ? .warning(localized("No timing")) : nil
     }

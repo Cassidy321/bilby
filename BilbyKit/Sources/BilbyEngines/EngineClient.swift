@@ -18,6 +18,7 @@ public struct EngineClient: Sendable {
         with endpoint: Endpoint,
         workFolder: URL,
         timeout: TimeInterval = 60 * 30,
+        acceptsSilence: Bool = false,
         onUpload: @escaping @Sendable (Int64, Int64) -> Void = { _, _ in }
     ) async throws -> (response: TranscriptionResponse, body: Data) {
         let host = endpoint.account.host
@@ -63,7 +64,7 @@ public struct EngineClient: Sendable {
                 retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
         }
         guard let decoded = try? JSONDecoder().decode(TranscriptionResponse.self, from: data),
-            decoded.text?.isEmpty == false || !decoded.segments.isEmpty
+            decoded.text?.isEmpty == false || !decoded.segments.isEmpty || (acceptsSilence && decoded.isTranscript)
         else {
             throw EngineError(failure: .unreadable, host: host, status: http.statusCode)
         }

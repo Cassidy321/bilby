@@ -106,7 +106,7 @@ enum EngineStatus: Equatable {
                     ? Text("Bilby refused the connection to \(host): it isn’t secure", bundle: .module)
                     : Text("\(host) refused the request\(code)", bundle: .module)
             case .unreadable: return Text("\(host) answered in an unknown format", bundle: .module)
-            case .local, .audioUnreadable, .alreadyRunning:
+            case .local, .audioUnreadable, .alreadyRunning, .noSpeech:
                 return Text("Bilby couldn’t prepare the test", bundle: .module)
             }
         }
@@ -122,7 +122,7 @@ enum EngineStatus: Equatable {
         case .tooLarge: localized("Upload too large")
         case .rejected: localized("Request refused")
         case .unreadable: localized("Unknown answer")
-        case .local, .audioUnreadable, .alreadyRunning: localized("Test failed")
+        case .local, .audioUnreadable, .alreadyRunning, .noSpeech: localized("Test failed")
         }
     }
 }

@@ -688,7 +688,7 @@ public final class MeetingsModel {
                 }
             } else if let engineID = job.engineID, transcriptionSlots > 0 {
                 transcriptionSlots -= 1
-                job.step = .preparing(0)
+                job.step = leavesInTwoTracks(job.id, with: engineID) ? .preparingCall(0) : .preparing(0)
                 notices.askIfNeeded()
                 let previous = diskWork[job.id]
                 job.task = Task {
@@ -699,6 +699,11 @@ public final class MeetingsModel {
         }
         stayAwakeWhileBusy()
         workChanged?()
+    }
+
+    private func leavesInTwoTracks(_ id: UUID, with engineID: UUID) -> Bool {
+        guard meeting(id)?.origin.kind == .recorded, let engine = engines.engine(engineID) else { return false }
+        return !engines.lacksTimes(engine)
     }
 
     private func stayAwakeWhileBusy() {
@@ -763,13 +768,13 @@ public final class MeetingsModel {
         do {
             let target = try await engines.endpoint(for: engineID)
             endpoint = target
+            let lacksTimes = engines.lacksTimes(target.engine)
             let done = try await reporting { (phase: TranscriptionPhase) in
-                self.show(phase, of: job, engine: target.engine)
+                self.show(phase, of: job, endpoint: target)
             } work: { [transcriber] phases in
-                try await transcriber.transcribe(meeting, with: target) { phases.yield($0) }
+                try await transcriber.transcribe(meeting, with: target, lacksTimes: lacksTimes) { phases.yield($0) }
             }
             replace(done)
-            learn(from: done, endpoint: target)
             if isCurrent(job), let meeting = self.meeting(job.id) {
                 announce(localized("\(meeting.title): transcript ready"), .medium)
                 notices.tell(
@@ -784,26 +789,37 @@ public final class MeetingsModel {
         startWaitingJobs()
     }
 
-    private func show(_ phase: TranscriptionPhase, of job: MeetingJob, engine: Engine) {
+    private func show(_ phase: TranscriptionPhase, of job: MeetingJob, endpoint: Endpoint) {
+        if case .answered(let timing, let speakers) = phase {
+            let separates = speakers || engines.separatesVoices(endpoint.engine)
+            return engines.learn(.answered(timing: timing, speakers: separates), from: endpoint)
+        }
         guard isCurrent(job), let title = meeting(job.id)?.title else { return }
+        let uploading = localized("\(title): uploading to \(endpoint.engine.name)")
         switch phase {
+        case .answered: break
         case .preparing(let done):
             job.step = .preparing(done)
         case .uploading(let sent, let chunk, let plan):
             if chunk == 1, case .preparing = job.step {
-                announce(localized("\(title): uploading to \(engine.name)"), .medium)
+                announce(uploading, .medium)
             }
             job.step = .uploading(sent: sent, chunk: chunk, plan: plan)
         case .transcribing(let chunk, let plan):
             if chunk == 1 { announce(localized("\(title): transcription in progress"), .medium) }
             job.step = .transcribing(since: .now, chunk: chunk, plan: plan)
+        case .preparingCall(let done):
+            job.step = .preparingCall(done)
+        case .uploadingCall(let tracks):
+            if case .preparingCall = job.step { announce(uploading, .medium) }
+            job.step = .uploadingCall(tracks)
+        case .transcribingCall(let tracks):
+            if !job.isTranscriptionAnnounced {
+                job.isTranscriptionAnnounced = true
+                announce(localized("\(title): transcription in progress"), .medium)
+            }
+            job.step = .transcribingCall(since: .now, tracks)
         }
-    }
-
-    private func learn(from meeting: Meeting, endpoint: Endpoint) {
-        guard let result = meeting.transcription.result else { return }
-        let separated = engines.separatesVoices(endpoint.engine)
-        engines.learn(.answered(timing: result.timing, speakers: result.voices != nil || separated), from: endpoint)
     }
 
     private func fail(_ job: MeetingJob, with error: any Error, endpoint: Endpoint?) {

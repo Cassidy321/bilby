@@ -26,7 +26,7 @@ A deleted meeting moves, folder and all, to `Application Support/Bilby/Deleted/`
 | File | Written | Content |
 |---|---|---|
 | `meeting.json` | always | metadata and transcription state |
-| `audio.m4a` | once the import or the recording is ready | the audio played back, and sent to engines for an import |
+| `audio.m4a` | once the import or the recording is ready | the audio played back, and sent to engines for an import or when an engine returns no times |
 | `microphone.m4a`, `system.m4a` | recorded calls only, for each track that has sound | the raw tracks, on the timeline of `audio.m4a` |
 | `transcript.json` | after a transcription | segments with times and speakers |
 | `transcript.raw.json` | after a transcription | the engine responses, untouched |
@@ -60,7 +60,7 @@ Optional fields, absent from the files written before them, which stay readable 
 |---|---|
 | `origin.fileSize` | size of the imported file, or of all the segments of a recording, in bytes |
 | `transcription.httpStatus` | HTTP status of a failure, so the app can still name it after a restart |
-| `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload (for a recorded call, the microphone counts as one), `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent |
+| `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload, `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent. For a recorded call, the microphone counts as one voice and the call as at least one, and `elapsed` is the longer wait of the two tracks |
 | `deletedAt` | when the meeting was deleted, written before its folder moves to `Deleted/` and removed when it comes back. A meeting from a newer Bilby is never rewritten: its folder's modification date stands in |
 
 ```json
@@ -98,11 +98,12 @@ Optional fields, absent from the files written before them, which stay readable 
 - `timing` is `word`, `segment` or `none`. The editor uses word times when they exist and spreads the segment time over its words otherwise. With `none`, the transcription is plain text and the app says so.
 - `speaker` is the engine's label, kept as is. Naming a speaker ("Camille") is a separate mapping added later, so a new transcription never loses names.
 - `words` is present only when the engine returned word times.
+- `track` is present on the segments of a call sent as two tracks: `microphone` or `system` (ADR 5). The interface names the microphone "Me", whatever label the engine gave it.
 - No API key, no request header, nothing but what the engine answered and which engine it was.
 
 ### `transcript.raw.json`
 
-The engine responses as received, with the offset of each chunk when the audio was split (ADR 4). Parsing can improve later without paying for a new transcription. It stays in the meeting folder and is never logged.
+The engine responses as received, with the offset of each chunk when the audio was split (ADR 4). For a call sent as two tracks, each response also has its `track` and its `map`, the pieces of speech it was made of: `uploadStart`, `callStart` and `duration`, in seconds. `offset` is then the chunk's place in that track's upload. Parsing can improve later without paying for a new transcription. It stays in the meeting folder and is never logged.
 
 ### Versions
 

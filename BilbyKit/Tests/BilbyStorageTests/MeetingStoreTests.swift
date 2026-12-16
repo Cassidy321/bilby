@@ -119,6 +119,28 @@ struct MeetingStoreTests {
         let reread = try await store.engineResponses(for: stored.id)
         #expect(reread.map(\.offset) == [0, 3900.5])
         #expect(String(decoding: reread[1].body, as: UTF8.self).contains("Suite."))
+        #expect(reread.allSatisfy { $0.track == nil && $0.map == nil })
+        #expect(!raw.contains("track") && !raw.contains("map"))
+    }
+
+    @Test func theAnswersOfACallKeepTheirTrackAndTimes() async throws {
+        let stored = meeting("Appel", at: 100)
+        try await store.create(stored)
+        let body = Data(#"{"text":"Oui."}"#.utf8)
+        let map = TimeMap(joining: [10..<150, 900..<1_201], framesPerSecond: 100)
+        let engine = EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m")
+
+        try await store.saveTranscript(
+            Transcript(createdAt: .now, engine: engine, timing: .segment, segments: []),
+            responses: [
+                EngineResponse(offset: 0, body: body, track: .microphone, map: map),
+                EngineResponse(offset: 2.5, body: body, track: .system, map: map),
+            ], for: stored.id)
+
+        let reread = try await store.engineResponses(for: stored.id)
+        #expect(reread.map(\.track) == [.microphone, .system])
+        #expect(reread.map(\.map) == [map, map])
+        #expect(reread.map(\.offset) == [0, 2.5])
     }
 
     @Test func aMeetingThatCannotBeWrittenIsReportedAsNotSaved() async throws {

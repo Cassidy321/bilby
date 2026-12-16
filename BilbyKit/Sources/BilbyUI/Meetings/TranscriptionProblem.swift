@@ -14,8 +14,10 @@ struct TranscriptionProblem: Equatable {
     var canRetry = true
     var keepsAudio = true
 
+    var isWarning: Bool { failure == .noSpeech }
+
     init(
-        _ failure: TranscriptionFailure, status: Int?, engine: Engine, account: Account, uploadSize: Int64,
+        _ failure: TranscriptionFailure, status: Int?, engine: Engine, account: Account, uploadSize: Int64?,
         retryDate: Date?
     ) {
         self.failure = failure
@@ -61,15 +63,23 @@ struct TranscriptionProblem: Equatable {
             label = localized("Too many requests")
         case .tooLarge:
             title = withCode(localized("Upload too large for \(host)"))
-            let refused = Wording.megabytes(min(uploadSize, engine.uploadLimit.map(Int64.init) ?? uploadSize))
+            let refused = uploadSize.map { Wording.megabytes(min($0, engine.uploadLimit.map(Int64.init) ?? $0)) }
             if let smaller = Self.smallerLimit(than: engine.uploadLimit) {
                 let limit = Wording.megabytes(Int64(smaller))
-                advice = localized(
-                    "\(engine.name) refuses \(refused) MB at once. With a \(limit) MB limit, Bilby cuts the audio at silences, this time and the next ones."
-                )
+                advice =
+                    refused.map {
+                        localized(
+                            "\(engine.name) refuses \($0) MB at once. With a \(limit) MB limit, Bilby cuts the audio at silences, this time and the next ones."
+                        )
+                    }
+                    ?? localized(
+                        "\(engine.name) refuses an upload this large. With a \(limit) MB limit, Bilby cuts the audio at silences, this time and the next ones."
+                    )
                 fix = .limitAndRetry(smaller)
             } else {
-                advice = localized("\(engine.name) refuses even \(refused) MB at once. Lower its upload limit.")
+                advice =
+                    refused.map { localized("\(engine.name) refuses even \($0) MB at once. Lower its upload limit.") }
+                    ?? localized("\(engine.name) refuses even this upload. Lower its upload limit.")
                 fix = .editEngine
             }
             label = localized("Upload too large")
@@ -104,6 +114,11 @@ struct TranscriptionProblem: Equatable {
             title = localized("This meeting is already being transcribed")
             advice = localized("Wait for the transcription in progress to end.")
             label = localized("Already in progress")
+        case .noSpeech:
+            title = localized("Nothing to transcribe")
+            advice = localized("No speech was found, on your side or in the call.")
+            label = title
+            fix = .showInFinder
         }
     }
 
@@ -127,7 +142,8 @@ extension MeetingsModel {
             let account = engines.account(for: engine)
         else { return nil }
         return TranscriptionProblem(
-            failure, status: status.httpStatus, engine: engine, account: account, uploadSize: meeting.uploadSize,
+            failure, status: status.httpStatus, engine: engine, account: account,
+            uploadSize: meeting.origin.kind == .imported ? meeting.uploadSize : nil,
             retryDate: retryDates[meeting.id])
     }
 }

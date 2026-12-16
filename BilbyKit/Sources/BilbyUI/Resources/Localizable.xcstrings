@@ -121,6 +121,16 @@
         }
       }
     },
+    "%@ is transcribing %@ of the call, in two tracks" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ transcrit %2$@ d’appel, en deux pistes"
+          }
+        }
+      }
+    },
     "%@ isn’t responding" : {
       "localizations" : {
         "fr" : {
@@ -231,12 +241,32 @@
         }
       }
     },
+    "%@ refuses an upload this large. With a %@ MB limit, Bilby cuts the audio at silences, this time and the next ones." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ refuse un envoi aussi gros. Avec une limite de %2$@ Mo, Bilby coupe l’audio sur des silences, cette fois et les suivantes."
+          }
+        }
+      }
+    },
     "%@ refuses even %@ MB at once. Lower its upload limit." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ refuse même %2$@ Mo d’un coup. Baisse son envoi max."
+          }
+        }
+      }
+    },
+    "%@ refuses even this upload. Lower its upload limit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ refuse même cet envoi. Baisse son envoi max."
           }
         }
       }
@@ -937,6 +967,16 @@
         }
       }
     },
+    "Bilby is removing the silences and the echo from your voice, then the two tracks will go to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby retire les silences et l’écho de ta voix, puis les deux pistes partiront vers %@."
+          }
+        }
+      }
+    },
     "Bilby keeps a copy. It needs an engine to be transcribed." : {
       "localizations" : {
         "fr" : {
@@ -953,6 +993,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby en garde une copie. Tu pourras la transcrire ensuite."
+          }
+        }
+      }
+    },
+    "Bilby only heard the call: it’s going to %@, without the silences." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a entendu que l’appel : il part vers %@, sans les silences."
+          }
+        }
+      }
+    },
+    "Bilby only heard your voice: it’s going to %@, without the silences." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a entendu que ta voix : elle part vers %@, sans les silences."
           }
         }
       }
@@ -1897,6 +1957,16 @@
         }
       }
     },
+    "Me" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moi"
+          }
+        }
+      }
+    },
     "medium level" : {
       "localizations" : {
         "fr" : {
@@ -2107,6 +2177,16 @@
         }
       }
     },
+    "No speech was found, on your side or in the call." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune parole trouvée, ni de ton côté ni dans l’appel."
+          }
+        }
+      }
+    },
     "No timing" : {
       "localizations" : {
         "fr" : {
@@ -2163,6 +2243,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas encore transcrite"
+          }
+        }
+      }
+    },
+    "Nothing to transcribe" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à transcrire"
           }
         }
       }
@@ -2727,6 +2817,16 @@
         }
       }
     },
+    "So Bilby can’t tell your voice from the call." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne peut donc pas séparer ta voix de l’appel."
+          }
+        }
+      }
+    },
     "source missing" : {
       "localizations" : {
         "fr" : {
@@ -2897,6 +2997,16 @@
         }
       }
     },
+    "The call" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel"
+          }
+        }
+      }
+    },
     "The file may be damaged, or in a format your Mac can’t open. Nothing was imported." : {
       "localizations" : {
         "fr" : {
@@ -2923,6 +3033,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La transcription en cours s’arrêtera, l’audio est gardé."
+          }
+        }
+      }
+    },
+    "The two tracks are going separately to %@, without the silences and compressed: %@ MB recorded, %@ MB sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les deux pistes partent séparément vers %1$@, sans les silences et compressées : %2$@ Mo enregistrés, %3$@ Mo envoyés."
+          }
+        }
+      }
+    },
+    "The two tracks are going separately to %@, without the silences." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les deux pistes partent séparément vers %@, sans les silences."
           }
         }
       }
@@ -3593,6 +3723,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il manque peut-être de la place sur ton Mac. Rien n’a été importé."
+          }
+        }
+      }
+    },
+    "Your voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix"
           }
         }
       }

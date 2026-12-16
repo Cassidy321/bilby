@@ -1,4 +1,5 @@
 import BilbyCore
+import BilbyStorage
 import Foundation
 import Testing
 

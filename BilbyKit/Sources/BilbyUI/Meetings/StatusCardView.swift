@@ -22,6 +22,7 @@ struct StatusCardView: View {
         VStack(alignment: .leading, spacing: 9) {
             header
             if !card.bars.isEmpty { ProgressBars(bars: card.bars, share: card.share) }
+            if !card.tracks.isEmpty { TrackProgressBars(tracks: card.tracks) }
             ForEach(parts, id: \.self) { part in
                 switch part {
                 case .note: note

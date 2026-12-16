@@ -20,11 +20,8 @@ enum Leveling {
     }
 
     static func gains(of levels: EchoLevels, from starts: [Int]) -> [Float] {
-        let count = levels.after.count
-        let bounds = [0] + Set(starts).filter { $0 > 0 && $0 < count }.sorted() + [count]
-        let parts = zip(bounds, bounds.dropFirst()).map { start, end in
-            let gain = gain(after: Array(levels.after[start..<end]), before: Array(levels.before[start..<end]))
-            return (length: end - start, gain: gain)
+        let parts = levels.after.indices.split(at: starts).map { part in
+            (length: part.count, gain: gain(after: Array(levels.after[part]), before: Array(levels.before[part])))
         }
         var last = parts.compactMap(\.gain).first ?? 1
         return parts.flatMap { part in
@@ -61,12 +58,16 @@ struct Envelope {
 }
 
 extension AudioWork {
-    func levels(of track: [TrackSegment], count: Int) throws -> [Float] {
+    func levels(
+        of track: [TrackSegment], count: Int, progress: (Double) -> Void = { _ in }
+    ) throws -> [Float] {
         let reader = TrackReader(track, rate: EchoRemover.sampleRate)
         var meter = PowerMeter()
         for start in stride(from: 0, to: count, by: EchoRemover.sampleRate) {
             try Task.checkCancellation()
-            meter.add(try reader.samples(in: start..<min(start + EchoRemover.sampleRate, count)))
+            let end = min(start + EchoRemover.sampleRate, count)
+            meter.add(try reader.samples(in: start..<end))
+            progress(Double(end) / Double(count))
         }
         return meter.levels()
     }

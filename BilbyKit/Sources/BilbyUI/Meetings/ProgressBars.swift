@@ -1,6 +1,26 @@
 import SwiftUI
 
+struct TrackProgressBars: View {
+    let tracks: [StatusCard.Track]
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: Spacing.space3, verticalSpacing: 6) {
+            ForEach(tracks, id: \.name) { track in
+                GridRow {
+                    Text(track.name)
+                        .textStyle(.small)
+                        .foregroundStyle(Color(.text2))
+                        .fixedSize()
+                        .accessibilityHidden(true)
+                    ProgressBars(label: track.name, bars: track.bars, share: track.share)
+                }
+            }
+        }
+    }
+}
+
 struct ProgressBars: View {
+    var label = localized("Progress")
     let bars: [StatusCard.Bar]
     let share: Double?
 
@@ -14,7 +34,7 @@ struct ProgressBars: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(Text("Progress", bundle: .module))
+        .accessibilityLabel(label)
         .accessibilityValue(share.map(Wording.percent) ?? "")
         .accessibilityAddTraits(.updatesFrequently)
     }

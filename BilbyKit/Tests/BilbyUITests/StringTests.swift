@@ -18,6 +18,12 @@ struct StringTests {
             "The audio, reduced from %@ to %@ MB, is going to %@.",
             "L’audio, allégé de %1$@ à %2$@\u{00A0}Mo, part vers %3$@."
         ),
+        ("Me", "Moi"),
+        (
+            "The two tracks are going separately to %@, without the silences and compressed: %@ MB recorded, %@ MB sent.",
+            "Les deux pistes partent séparément vers %1$@, sans les silences et compressées\u{00A0}: %2$@\u{00A0}Mo enregistrés, %3$@\u{00A0}Mo envoyés."
+        ),
+        ("%@ is transcribing %@ of the call, in two tracks", "%1$@ transcrit %2$@ d’appel, en deux pistes"),
         ("medium level", "niveau moyen"),
         ("silent", "silence"),
         ("source missing", "source absente"),

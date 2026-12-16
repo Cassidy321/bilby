@@ -20,15 +20,42 @@ public struct UploadPlan: Hashable, Sendable {
     }
 }
 
+public struct TrackUpload: Hashable, Sendable {
+    public let track: Recording.Track
+    public let plan: UploadPlan
+    public fileprivate(set) var chunk = 1
+    public fileprivate(set) var sent: Int64 = 0
+    public fileprivate(set) var isSending = true
+
+    public init(track: Recording.Track, plan: UploadPlan) {
+        self.track = track
+        self.plan = plan
+    }
+
+    fileprivate mutating func chunkSent() {
+        sent = plan.sent(chunk: chunk, share: 1)
+        isSending = false
+    }
+}
+
 public enum TranscriptionPhase: Hashable, Sendable {
     case preparing(Double)
     case uploading(sent: Int64, chunk: Int, plan: UploadPlan)
     case transcribing(chunk: Int, plan: UploadPlan)
+    case preparingCall(Double)
+    case uploadingCall([TrackUpload])
+    case transcribingCall([TrackUpload])
+    case answered(timing: Timing, speakers: Bool)
 }
 
 public enum TranscriberError: Error, Equatable {
     case alreadyRunning(UUID)
     case audioMissing(UUID)
+    case nothingSaid(UUID)
+}
+
+private struct MissingTimes: Error {
+    let speakers: Bool
 }
 
 extension TranscriptionFailure {
@@ -37,6 +64,7 @@ extension TranscriptionFailure {
             switch error {
             case let error as EngineError: error.failure
             case TranscriberError.alreadyRunning: .alreadyRunning
+            case TranscriberError.nothingSaid: .noSpeech
             case TranscriberError.audioMissing, AudioTranscoderError.noAudioTrack: .audioUnreadable
             default: .local
             }
@@ -80,20 +108,70 @@ private final class WaitClock: Sendable {
     }
 }
 
+private final class CallProgress: Sendable {
+    private let uploads: OSAllocatedUnfairLock<[TrackUpload]>
+    private let report: @Sendable (TranscriptionPhase) -> Void
+
+    init(_ uploads: [TrackUpload], report: @escaping @Sendable (TranscriptionPhase) -> Void) {
+        self.uploads = OSAllocatedUnfairLock(initialState: uploads)
+        self.report = report
+        report(.uploadingCall(uploads))
+    }
+
+    func show(_ phase: TranscriptionPhase, of track: Recording.Track) {
+        change(track) { upload in
+            switch phase {
+            case .uploading(let sent, let chunk, _):
+                upload.chunk = chunk
+                upload.sent = sent
+                upload.isSending = true
+            case .transcribing: upload.chunkSent()
+            default: break
+            }
+        }
+    }
+
+    func answered(_ track: Recording.Track) {
+        change(track) { $0.chunkSent() }
+    }
+
+    private func change(_ track: Recording.Track, _ change: @Sendable (inout TrackUpload) -> Void) {
+        uploads.withLock { uploads in
+            guard let index = uploads.firstIndex(where: { $0.track == track }) else { return }
+            let before = uploads[index]
+            change(&uploads[index])
+            guard uploads[index] != before else { return }
+            report(uploads.contains(where: \.isSending) ? .uploadingCall(uploads) : .transcribingCall(uploads))
+        }
+    }
+}
+
+private struct Answer {
+    let segments: [Segment]
+    let timing: Timing
+    let language: String?
+    let countsVoices: Bool
+    let responses: [EngineResponse]
+    let elapsed: TimeInterval
+}
+
 public struct Transcriber: Sendable {
     public let store: MeetingStore
     public let client: EngineClient
     public let workFolder: URL
     public let convert: AudioConversion
+    public let prepareCall: CallPreparation
     private let running = RunningTranscriptions()
 
     public init(
         store: MeetingStore, client: EngineClient = EngineClient(), workFolder: URL? = nil,
-        convert: @escaping AudioConversion = AudioTranscoder.transcode
+        convert: @escaping AudioConversion = AudioTranscoder.transcode,
+        prepareCall: @escaping CallPreparation = CallUploads.prepare
     ) {
         self.store = store
         self.client = client
         self.convert = convert
+        self.prepareCall = prepareCall
         self.workFolder =
             workFolder
             ?? FileManager.default.temporaryDirectory.appending(path: "bilby-upload", directoryHint: .isDirectory)
@@ -106,6 +184,7 @@ public struct Transcriber: Sendable {
     public func transcribe(
         _ meeting: Meeting,
         with endpoint: Endpoint,
+        lacksTimes: Bool = false,
         phase: @escaping @Sendable (TranscriptionPhase) -> Void = { _ in }
     ) async throws -> Meeting {
         guard running.start(meeting.id) else { throw TranscriberError.alreadyRunning(meeting.id) }
@@ -118,33 +197,24 @@ public struct Transcriber: Sendable {
         do {
             try await save(TranscriptionStatus(state: .running, engineID: engineID), of: meeting)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let (chunks, plan) = try await prepare(
-                meeting, limit: endpoint.engine.uploadLimit, in: folder, phase: phase)
-            var parts: [(offset: TimeInterval, response: TranscriptionResponse, body: Data)] = []
-            var elapsed: TimeInterval = 0
-            for (index, chunk) in chunks.enumerated() {
-                try Task.checkCancellation()
-                let wait = WaitClock()
-                let result = try await client.transcribe(
-                    file: chunk.file, with: endpoint, workFolder: folder,
-                    onUpload: Self.uploadReporter(chunk: index + 1, plan: plan, wait: wait, phase: phase))
-                elapsed += wait.elapsed
-                parts.append((chunk.offset, result.response, result.body))
-            }
-            let merged = ChunkPlanner.merge(parts.map { ($0.offset, $0.response) })
+            let answer =
+                meeting.origin.kind == .recorded && !lacksTimes
+                ? try await transcribeCall(meeting, with: endpoint, in: folder, phase: phase)
+                : try await transcribeWhole(meeting, with: endpoint, in: folder, phase: phase)
             let transcript = Transcript(
                 createdAt: Date(),
                 engine: EngineReference(
                     name: endpoint.engine.name, baseURL: endpoint.account.baseURL, model: endpoint.engine.model),
-                language: merged.language,
-                timing: merged.timing,
-                segments: merged.segments
+                language: answer.language,
+                timing: answer.timing,
+                segments: answer.segments
             )
-            try await store.saveTranscript(
-                transcript, responses: parts.map { EngineResponse(offset: $0.offset, body: $0.body) }, for: meeting.id)
+            try await store.saveTranscript(transcript, responses: answer.responses, for: meeting.id)
+            phase(.answered(timing: answer.timing, speakers: answer.segments.contains { $0.speaker != nil }))
             let result = TranscriptionResult(
                 engine: transcript.engine, timing: transcript.timing,
-                voices: parts.count == 1 ? transcript.voices : nil, finishedAt: transcript.createdAt, elapsed: elapsed)
+                voices: answer.countsVoices ? transcript.voices : nil, finishedAt: transcript.createdAt,
+                elapsed: answer.elapsed)
             return try await save(TranscriptionStatus(state: .done, engineID: engineID, result: result), of: meeting)
         } catch {
             guard error is CancellationError || Task.isCancelled else {
@@ -154,6 +224,117 @@ public struct Transcriber: Sendable {
             _ = try? await save(TranscriptionStatus(state: .none, engineID: engineID), of: meeting)
             throw CancellationError()
         }
+    }
+
+    private func transcribeWhole(
+        _ meeting: Meeting, with endpoint: Endpoint, in folder: URL,
+        phase: @escaping @Sendable (TranscriptionPhase) -> Void
+    ) async throws -> Answer {
+        let isCall = meeting.origin.kind == .recorded
+        let (chunks, plan) = try await prepare(meeting, limit: endpoint.engine.uploadLimit, in: folder, phase: phase)
+        let (answers, elapsed) = try await send(
+            chunks.map(\.file), plan: plan, with: endpoint, in: folder, acceptsSilence: isCall, phase: phase)
+        guard !isCall || !answers.allSatisfy(\.response.isBlank) else {
+            throw TranscriberError.nothingSaid(meeting.id)
+        }
+        let merged = ChunkPlanner.merge(zip(chunks, answers).map { ($0.offset, $1.response) })
+        return Answer(
+            segments: merged.segments,
+            timing: isCall ? CallTranscript.timing(of: answers.map(\.response)) : merged.timing,
+            language: merged.language, countsVoices: chunks.count == 1,
+            responses: zip(chunks, answers).map { EngineResponse(offset: $0.offset, body: $1.body) }, elapsed: elapsed)
+    }
+
+    private func transcribeCall(
+        _ meeting: Meeting, with endpoint: Endpoint, in folder: URL,
+        phase: @escaping @Sendable (TranscriptionPhase) -> Void
+    ) async throws -> Answer {
+        let uploads = try await prepareCall(meeting.id, store, endpoint.engine.uploadLimit, folder) {
+            phase(.preparingCall($0))
+        }
+        guard !uploads.isEmpty else { throw TranscriberError.nothingSaid(meeting.id) }
+        do {
+            let answers = try await send(uploads, with: endpoint, in: folder, phase: phase)
+            guard !answers.flatMap(\.parts).allSatisfy(\.response.isBlank) else {
+                throw TranscriberError.nothingSaid(meeting.id)
+            }
+            let merged = CallTranscript.merge(answers)
+            let callChunks = answers.first { $0.track == .system }?.parts.count ?? 0
+            return Answer(
+                segments: merged.segments, timing: merged.timing, language: merged.language,
+                countsVoices: callChunks < 2 || !merged.segments.contains { $0.track == .system && $0.speaker != nil },
+                responses: answers.flatMap { answer in
+                    answer.parts.map {
+                        EngineResponse(offset: $0.range.lowerBound, body: $0.body, track: answer.track, map: answer.map)
+                    }
+                },
+                elapsed: answers.map(\.elapsed).max() ?? 0)
+        } catch let error as MissingTimes {
+            phase(.answered(timing: .none, speakers: error.speakers))
+            return try await transcribeWhole(meeting, with: endpoint, in: folder, phase: phase)
+        }
+    }
+
+    private func send(
+        _ uploads: [CallUpload], with endpoint: Endpoint, in folder: URL,
+        phase: @escaping @Sendable (TranscriptionPhase) -> Void
+    ) async throws -> [TrackAnswer] {
+        let tracks = try uploads.map { upload in
+            TrackUpload(track: upload.track, plan: UploadPlan(sizes: try upload.chunks.map { try size(of: $0.file) }))
+        }
+        let progress = CallProgress(tracks, report: phase)
+        return try await withThrowingTaskGroup(of: TrackAnswer.self) { group in
+            for (upload, track) in zip(uploads, tracks) {
+                group.addTask {
+                    try await send(upload, plan: track.plan, with: endpoint, in: folder, progress: progress)
+                }
+            }
+            let answers = try await group.reduce(into: [:]) { $0[$1.track] = $1 }
+            return uploads.compactMap { answers[$0.track] }
+        }
+    }
+
+    private func send(
+        _ upload: CallUpload, plan: UploadPlan, with endpoint: Endpoint, in folder: URL, progress: CallProgress
+    ) async throws -> TrackAnswer {
+        let (answers, elapsed) = try await send(
+            upload.chunks.map(\.file), plan: plan, with: endpoint, in: folder, acceptsSilence: true
+        ) {
+            progress.show($0, of: upload.track)
+        } check: { response in
+            progress.answered(upload.track)
+            guard response.hasTimedPassages || !response.words.isEmpty || response.isBlank else {
+                throw MissingTimes(speakers: response.segments.contains { $0.speaker != nil })
+            }
+        }
+        let parts = zip(upload.chunks, answers).map {
+            TrackAnswer.Part(range: $0.range, response: $1.response, body: $1.body)
+        }
+        return TrackAnswer(track: upload.track, map: upload.map, parts: parts, elapsed: elapsed)
+    }
+
+    private func send(
+        _ files: [URL], plan: UploadPlan, with endpoint: Endpoint, in folder: URL, acceptsSilence: Bool,
+        phase: @escaping @Sendable (TranscriptionPhase) -> Void,
+        check: (TranscriptionResponse) throws -> Void = { _ in }
+    ) async throws -> (answers: [(response: TranscriptionResponse, body: Data)], elapsed: TimeInterval) {
+        var answers: [(response: TranscriptionResponse, body: Data)] = []
+        var elapsed: TimeInterval = 0
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let wait = WaitClock()
+            let answer = try await client.transcribe(
+                file: file, with: endpoint, workFolder: folder, acceptsSilence: acceptsSilence,
+                onUpload: Self.uploadReporter(chunk: index + 1, plan: plan, wait: wait, phase: phase))
+            elapsed += wait.elapsed
+            try check(answer.response)
+            answers.append(answer)
+        }
+        return (answers, elapsed)
+    }
+
+    private func size(of file: URL) throws -> Int64 {
+        Int64(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
     }
 
     private func prepare(
@@ -183,7 +364,7 @@ public struct Transcriber: Sendable {
                 phase(.preparing((Double(index) + done) / Double(ranges.count)))
             }
             chunks.append(UploadChunk(file: file, offset: range.lowerBound))
-            plan.sizes.append(Int64(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0))
+            plan.sizes.append(try size(of: file))
         }
         return (chunks, plan)
     }

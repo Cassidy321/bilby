@@ -179,4 +179,5 @@ public enum TranscriptionFailure: String, Codable, Hashable, Sendable {
     case local
     case audioUnreadable
     case alreadyRunning
+    case noSpeech
 }

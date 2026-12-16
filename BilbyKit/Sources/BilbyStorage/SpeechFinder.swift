@@ -8,33 +8,51 @@ public struct Speech: Hashable, Sendable {
 
 public enum SpeechFinder {
     public static let levelsPerSecond = 100
+    public static let margin: TimeInterval = 0.5
 
     static let levelsPerFrame = 2
     static let audibleLevel: Float = -60
     static let levelRange: Float = 25
     static let speechRange: Float = 35
+    static let aboveBackground: Float = 10
+    static let belowSpeech: Float = 12
     static let echoReduction: Float = 6
     static let neighborReach = 5
     static let speakingNeighbors = 5
-    static let marginFrames = 25
+    static let marginFrames = Int(margin * Double(levelsPerSecond / levelsPerFrame))
     static let surroundingFrames = 100
 
-    public static func speech(in levels: [Float], beforeEchoRemoval original: [Float]? = nil) -> Speech? {
+    public static func speech(
+        in levels: [Float], beforeEchoRemoval original: [Float]? = nil, from starts: [Int] = []
+    ) -> Speech? {
         let frames = decibels(levels)
-        let audible = widened(sustained(frames.map { $0 > audibleLevel }), by: surroundingFrames)
-        guard let level = speechLevel(of: audible.flatMap { frames[$0] }) else { return nil }
+        guard let level = speechLevel(in: frames) else { return nil }
 
         let untouched = original.map(decibels) ?? frames
-        let threshold = min(level - speechRange, audibleLevel)
-        let loud = frames.indices.map { index in
-            let before = index < untouched.count ? untouched[index] : frames[index]
-            return frames[index] > threshold && before - frames[index] <= echoReduction
+        let isUntouched = frames.indices.map { index in
+            index >= untouched.count || untouched[index] - frames[index] <= echoReduction
         }
+        let lowest = min(level - speechRange, audibleLevel)
+        let thresholds = frames.indices.split(at: starts.map { $0 / levelsPerFrame }).flatMap { part in
+            let background = original == nil ? nil : background(of: part.filter { isUntouched[$0] }.map { frames[$0] })
+            let threshold = background.map { threshold(for: Array(frames[part]), over: $0) } ?? lowest
+            return repeatElement(max(lowest, threshold), count: part.count)
+        }
+        let loud = frames.indices.map { frames[$0] > thresholds[$0] && isUntouched[$0] }
         let passages = widened(sustained(loud), by: marginFrames).map { passage in
             passage.lowerBound * levelsPerFrame..<min(passage.upperBound * levelsPerFrame, levels.count)
         }
         guard !passages.isEmpty else { return nil }
         return Speech(level: level, map: TimeMap(joining: passages, framesPerSecond: levelsPerSecond))
+    }
+
+    private static func threshold(for frames: [Float], over background: Float) -> Float {
+        let highest = speechLevel(in: frames).map { $0 - belowSpeech } ?? audibleLevel
+        return min(background + aboveBackground, highest)
+    }
+
+    private static func background(of frames: [Float]) -> Float? {
+        frames.isEmpty ? nil : frames.sorted()[frames.count / 10]
     }
 
     private static func decibels(_ levels: [Float]) -> [Float] {
@@ -44,10 +62,12 @@ public enum SpeechFinder {
         }
     }
 
-    private static func speechLevel(of frames: [Float]) -> Float? {
-        guard !frames.isEmpty else { return nil }
-        let loudest = frames.sorted()[frames.count * 95 / 100]
-        let spoken = frames.filter { $0 > loudest - levelRange }
+    private static func speechLevel(in frames: [Float]) -> Float? {
+        let audible = widened(sustained(frames.map { $0 > audibleLevel }), by: surroundingFrames)
+            .flatMap { frames[$0] }
+        guard !audible.isEmpty else { return nil }
+        let loudest = audible.sorted()[audible.count * 95 / 100]
+        let spoken = audible.filter { $0 > loudest - levelRange }
         return 10 * log10(spoken.reduce(0) { $0 + pow(10, $1 / 10) } / Float(spoken.count))
     }
 

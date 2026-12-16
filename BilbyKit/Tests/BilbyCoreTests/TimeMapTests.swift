@@ -39,6 +39,25 @@ struct TimeMapTests {
         #expect(map.callTimes(from: 4, to: 1) == 11...11)
     }
 
+    @Test(arguments: [
+        (2.6, 4.0, 10.0, 11.0),
+        (2.0, 3.4, 4.0, 5.0),
+        (2.6, 3.0, 4.6, 5.0),
+        (3.0, 3.4, 10.0, 10.4),
+        (2.8, 3.4, 10.0, 10.4),
+        (2.6, 3.2, 4.6, 5.0),
+        (2.0, 4.0, 4.0, 11.0),
+        (2.7, 5.3, 10.0, 12.0),
+    ])
+    func aTimeInTheSilenceAroundACutStaysWithTheWordsItTimes(
+        start: Double, end: Double, from: Double, to: Double
+    ) {
+        let times = map.callTimes(from: start, to: end, silenceAroundCuts: 0.5)
+
+        #expect(abs(times.lowerBound - from) < 0.001)
+        #expect(abs(times.upperBound - to) < 0.001)
+    }
+
     @Test func anHourOfShortPassagesDoesNotDrift() {
         let passages = (0..<3_600).map { $0 * 100..<$0 * 100 + 71 }
         let long = TimeMap(joining: passages, framesPerSecond: 100)
