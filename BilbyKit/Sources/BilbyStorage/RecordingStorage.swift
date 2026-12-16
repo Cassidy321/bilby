@@ -25,6 +25,16 @@ extension MeetingStore {
         }
     }
 
+    public func unfinishedRecordings(among meetings: [Meeting]) -> [Meeting] {
+        meetings.filter { meeting in
+            guard meeting.origin.kind == .recorded, !meeting.isReadOnly else { return false }
+            let segments = segmentFiles(for: meeting.id)
+            return meeting.needsAssembly
+                ? meeting.awaitsAssembly || segments.contains { size(of: $0) > TrackSegment.headerSize }
+                : !segments.isEmpty
+        }
+    }
+
     public nonisolated func url(of segment: Recording.Segment, for id: UUID) -> URL {
         url(of: segment.file, for: id)
     }
@@ -34,10 +44,16 @@ extension MeetingStore {
     }
 
     public nonisolated func segmentBytes(for id: UUID) -> Int64 {
+        segmentFiles(for: id).reduce(0) { $0 + Int64(size(of: $1)) }
+    }
+
+    private nonisolated func size(of file: URL) -> Int {
+        (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+    }
+
+    private nonisolated func segmentFiles(for id: UUID) -> [URL] {
         let files = try? FileManager.default.contentsOfDirectory(
             at: folder(for: id), includingPropertiesForKeys: [.fileSizeKey])
-        return (files ?? []).filter { $0.pathExtension == "caf" }.reduce(0) { total, file in
-            total + Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        }
+        return (files ?? []).filter { $0.pathExtension == "caf" }
     }
 }

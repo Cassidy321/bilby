@@ -1,7 +1,7 @@
 import AVFoundation
 
 struct TrackSegment: Hashable, Sendable {
-    private static let headerSize = 68
+    static let headerSize = 68
 
     let url: URL
     let start: TimeInterval

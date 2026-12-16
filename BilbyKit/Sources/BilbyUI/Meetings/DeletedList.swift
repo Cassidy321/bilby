@@ -94,7 +94,9 @@ extension MeetingsModel {
     }
 
     func whatIsErased(from meeting: Meeting) -> String {
-        let audio = Wording.audioLength(meeting.duration)
+        guard let audio = length(of: meeting).map(Wording.audioLength) else {
+            return localized("Then Bilby will erase its audio.")
+        }
         return hasTranscript(meeting)
             ? localized("Then Bilby will erase its \(audio) of audio and its transcript.")
             : localized("Then Bilby will erase its \(audio) of audio.")
@@ -108,8 +110,16 @@ extension MeetingsModel {
     }
 
     func erasingMessage(_ erased: [Meeting]) -> String {
-        let audio = Wording.audioLength(erased.map(\.duration).reduce(0, +))
+        let lengths = erased.compactMap(length)
+        let audio = Wording.audioLength(lengths.reduce(0, +))
         let hasTranscripts = erased.contains(where: hasTranscript)
+        guard lengths.count == erased.count else {
+            return erased.count == 1
+                ? localized("Bilby erases its audio. This can’t be undone.")
+                : hasTranscripts
+                    ? localized("Bilby erases all their audio and every transcript. This can’t be undone.")
+                    : localized("Bilby erases all their audio. This can’t be undone.")
+        }
         guard erased.count == 1 else {
             return hasTranscripts
                 ? localized("Bilby erases \(audio) of audio and every transcript. This can’t be undone.")

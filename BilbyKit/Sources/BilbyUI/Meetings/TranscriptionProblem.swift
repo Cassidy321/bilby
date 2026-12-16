@@ -101,13 +101,9 @@ struct TranscriptionProblem: Equatable {
             label = localized("Unexpected answer")
             fix = .editEngine
         case .local:
-            title = localized("Bilby couldn’t prepare the upload")
-            advice = localized("Your Mac may be short of space.")
-            label = localized("Couldn’t prepare")
+            (title, advice, label) = Self.notPrepared
         case .audioUnreadable:
-            title = localized("Bilby can’t read the audio of this meeting")
-            advice = localized("Its file is damaged, or no longer in the meeting’s folder.")
-            label = localized("Audio unreadable")
+            (title, advice, label) = Self.unreadableAudio
             fix = .showInFinder
             keepsAudio = false
         case .alreadyRunning:
@@ -119,6 +115,40 @@ struct TranscriptionProblem: Equatable {
             advice = localized("No speech was found, on your side or in the call.")
             label = title
             fix = .showInFinder
+        }
+    }
+
+    private static var notPrepared: (title: String, advice: String, label: String) {
+        (
+            localized("Bilby couldn’t prepare the upload"), localized("Your Mac may be short of space."),
+            localized("Couldn’t prepare")
+        )
+    }
+
+    private static var unreadableAudio: (title: String, advice: String, label: String) {
+        (
+            localized("Bilby can’t read the audio of this meeting"),
+            localized("Its file is damaged, or no longer in the meeting’s folder."), localized("Audio unreadable")
+        )
+    }
+
+    init(ofRecording failure: TranscriptionFailure) {
+        self.failure = failure
+        host = ""
+        switch failure {
+        case .noSpeech:
+            title = localized("Nothing to transcribe")
+            advice = localized("No sound was recorded, on your side or in the call. You can delete this meeting.")
+            label = title
+            fix = .showInFinder
+            canRetry = false
+            keepsAudio = false
+        case .audioUnreadable:
+            (title, advice, label) = Self.unreadableAudio
+            fix = .showInFinder
+            keepsAudio = false
+        default:
+            (title, advice, label) = Self.notPrepared
         }
     }
 
@@ -138,9 +168,11 @@ struct TranscriptionProblem: Equatable {
 extension MeetingsModel {
     func problem(of meeting: Meeting) -> TranscriptionProblem? {
         let status = meeting.transcription
-        guard status.state == .failed, let failure = status.error, let engine = engines.engine(status.engineID),
-            let account = engines.account(for: engine)
-        else { return nil }
+        guard status.state == .failed, let failure = status.error else { return nil }
+        if meeting.needsAssembly { return TranscriptionProblem(ofRecording: failure) }
+        guard let engine = engines.engine(status.engineID), let account = engines.account(for: engine) else {
+            return nil
+        }
         return TranscriptionProblem(
             failure, status: status.httpStatus, engine: engine, account: account,
             uploadSize: meeting.origin.kind == .imported ? meeting.uploadSize : nil,

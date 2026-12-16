@@ -70,31 +70,15 @@ extension Meeting {
     var uploadSize: Int64 { Int64(duration * Double(AudioFormat.upload.bitRate) / 8) }
 }
 
-extension MeetingJob {
-    var share: Double? {
-        switch step {
-        case .importing(let done), .preparing(let done), .preparingCall(let done): done
-        case .uploading(let sent, _, let plan): plan.total > 0 ? Double(sent) / Double(plan.total) : 0
-        case .uploadingCall(let tracks):
-            tracks.leaving.total > 0 ? Double(tracks.leaving.sent) / Double(tracks.leaving.total) : 0
-        case .queued, .transcribing, .transcribingCall: nil
-        }
-    }
-}
-
-extension [TrackUpload] {
-    fileprivate var leaving: [TrackUpload] { filter { !$0.isReceived } }
-    fileprivate var sent: Int64 { reduce(0) { $0 + $1.sent } }
-    fileprivate var total: Int64 { reduce(0) { $0 + $1.plan.total } }
-}
-
 extension MeetingsModel {
     static let usualPatience: TimeInterval = 120
     static let patienceWithoutHistory: TimeInterval = 600
 
     func card(for meeting: Meeting, now: Date) -> StatusCard? {
+        guard meeting.id != recordingInProgress else { return nil }
         if let job = jobs[meeting.id] { return card(for: meeting, job: job, now: now) }
-        if meeting.isReadOnly { return readOnlyCard(for: meeting) }
+        if isFromNewerBilby(meeting) { return readOnlyCard(for: meeting) }
+        if meeting.needsAssembly, let problem = problem(of: meeting) { return assemblyCard(for: problem, of: meeting) }
         if hasTranscript(meeting), problem(of: meeting) == nil { return transcriptCard(for: meeting) }
         if meeting.transcription.state == .done { return nil }
         guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else {
@@ -134,6 +118,55 @@ extension MeetingsModel {
             note: problem.keepsAudio ? localized("The audio is kept. \(advice)") : advice,
             action: fix ?? retry, secondary: fix == nil ? nil : retry, isFailure: !problem.isWarning,
             isWarning: problem.isWarning)
+    }
+
+    private func assemblyCard(for problem: TranscriptionProblem, of meeting: Meeting) -> StatusCard {
+        let route = failedWithoutSending(meeting) ? nil : route
+        return StatusCard(
+            title: problem.title,
+            note: problem.keepsAudio
+                ? localized("The audio is kept. \([route, problem.advice].compactMap { $0 }.joined(separator: " "))")
+                : problem.advice,
+            action: problem.fix ?? .retry, secondary: problem.fix != nil && problem.canRetry ? .retry : nil,
+            isFailure: !problem.isWarning, isWarning: problem.isWarning)
+    }
+
+    private var startAction: StatusCard.Action? {
+        guard engines.isLoaded else { return nil }
+        return engines.defaultEngine == nil ? .addEngine : .transcribe
+    }
+
+    func action(during job: MeetingJob) -> StatusCard.Action? {
+        job.isOnlyAssembling ? startAction : job.isImporting ? .cancelImport : .cancel
+    }
+
+    private func progressCard(_ title: String, share: Double?, note: String, action: StatusCard.Action?) -> StatusCard {
+        let share = share ?? 0
+        return StatusCard(
+            title: title, number: Wording.percent(share), bars: [.share(share)], share: share, note: note,
+            action: action)
+    }
+
+    private func assemblingCard(_ job: MeetingJob) -> StatusCard {
+        let account = engines.defaultEngine.flatMap(engines.account)
+        return progressCard(
+            localized("Preparing the audio"), share: job.share,
+            note: account.map {
+                localized(
+                    "Bilby is putting this recording in order. Nothing leaves until you click Transcribe: the audio will then go to \(AudioRoute.place(of: $0))."
+                )
+            } ?? localized("Bilby is putting this recording in order. It will need an engine to be transcribed."),
+            action: action(during: job))
+    }
+
+    private func preparingCard(_ job: MeetingJob, place: String, inTwoTracks: Bool) -> StatusCard {
+        progressCard(
+            localized("Preparing the upload"), share: job.share,
+            note: inTwoTracks
+                ? localized(
+                    "Bilby is removing the silences and the echo from your voice, then the two tracks will go to \(place)."
+                ) : localized("The audio will go to \(place)."),
+            action: .cancel)
     }
 
     private func readOnlyCard(for meeting: Meeting) -> StatusCard? {
@@ -198,9 +231,11 @@ extension MeetingsModel {
     }
 
     private func withRoute(_ note: String) -> String {
-        guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else { return note }
-        let place = AudioRoute.place(of: account)
-        return "\(note) \(localized("It will go to \(place)."))"
+        [note, route].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private var route: String? {
+        engines.defaultEngine.flatMap(engines.account).map { localized("It will go to \(AudioRoute.place(of: $0)).") }
     }
 
     private func card(for meeting: Meeting, job: MeetingJob, now: Date) -> StatusCard {
@@ -208,28 +243,27 @@ extension MeetingsModel {
         let account = engine.flatMap(engines.account)
         let name = engine?.name ?? ""
         let place = account.map(AudioRoute.place) ?? ""
-        let percent = job.share.map(Wording.percent)
         switch job.step {
-        case .importing(let done):
+        case .importing:
             let note =
                 engine != nil
                 ? localized("It will then go to \(place).")
                 : engines.defaultEngine != nil
                     ? localized("Bilby keeps a copy. You can transcribe it afterwards.")
                     : localized("Bilby keeps a copy. It needs an engine to be transcribed.")
-            return StatusCard(
-                title: localized("Importing the audio"), number: percent, bars: [.share(done)], share: done, note: note,
-                action: .cancelImport)
+            return progressCard(
+                localized("Importing the audio"), share: job.share, note: note, action: .cancelImport)
+        case .assembling:
+            guard let engineID = job.engineID else { return assemblingCard(job) }
+            return preparingCard(job, place: place, inTwoTracks: leavesInTwoTracks(meeting.id, with: engineID))
         case .queued:
             let place = place.contains(",") ? "\(place)," : place
             return StatusCard(
                 title: localized("Waiting"), bars: [.share(0)],
                 note: localized("This meeting will go to \(place) after the transcriptions in progress."),
                 action: .cancel)
-        case .preparing(let done):
-            return StatusCard(
-                title: localized("Preparing the upload"), number: percent, bars: [.share(done)], share: done,
-                note: localized("The audio will go to \(place)."), action: .cancel)
+        case .preparing:
+            return preparingCard(job, place: place, inTwoTracks: false)
         case .uploading(let sent, let chunk, let plan):
             let title =
                 plan.chunks > 1
@@ -252,13 +286,8 @@ extension MeetingsModel {
                 bars: (1...plan.chunks).map { $0 < chunk ? .share(1) : $0 == chunk ? .running : .share(0) },
                 note: waitingNote(for: meeting, engine: engine, host: account?.host ?? "", wait: wait, now: now),
                 action: .cancel)
-        case .preparingCall(let done):
-            return StatusCard(
-                title: localized("Preparing the upload"), number: percent, bars: [.share(done)], share: done,
-                note: localized(
-                    "Bilby is removing the silences and the echo from your voice, then the two tracks will go to \(place)."
-                ),
-                action: .cancel)
+        case .preparingCall:
+            return preparingCard(job, place: place, inTwoTracks: true)
         case .uploadingCall(let tracks):
             let leaving = tracks.leaving
             let total = Wording.megabytes(leaving.total, digits: 1...1)

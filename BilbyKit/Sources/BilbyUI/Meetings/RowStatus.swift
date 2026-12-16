@@ -23,7 +23,7 @@ extension MeetingsModel {
             switch job.step {
             case .importing: return .progress(job.share ?? 0, localized("Import"))
             case .queued: return .plain(localized("Waiting"))
-            case .preparing, .preparingCall: return .progress(job.share ?? 0, localized("Preparation"))
+            case .assembling, .preparing, .preparingCall: return .progress(job.share ?? 0, localized("Preparation"))
             case .uploading, .uploadingCall: return .progress(job.share ?? 0, localized("Upload"))
             case .transcribing(let since, _, _), .transcribingCall(let since, _): return .answering(since: since)
             }
@@ -35,11 +35,15 @@ extension MeetingsModel {
         return result.timing == Timing.none ? .warning(localized("No timing")) : nil
     }
 
+    func length(of meeting: Meeting) -> TimeInterval? {
+        [meeting.duration, countedDurations[meeting.id]].compactMap { $0 }.first { $0 > 0 }
+    }
+
     func facts(of meeting: Meeting) -> [String] {
         let voices = meeting.transcription.result?.voices
         return [
             Wording.time(meeting.createdAt),
-            meeting.duration > 0 ? Wording.audioLength(meeting.duration) : nil,
+            length(of: meeting).map(Wording.audioLength),
             voices.map { $0 == 1 ? localized("1 voice") : localized("\($0) voices") },
         ].compactMap { $0 }
     }

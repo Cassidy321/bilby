@@ -767,6 +767,16 @@
         }
       }
     },
+    "Bilby can finish in the background, then close. If you quit now, the audio is kept and Bilby starts again the next time it opens." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby peut finir en arrière-plan, puis se fermer. Si tu quittes maintenant, l’audio est gardé et Bilby recommencera à sa prochaine ouverture."
+          }
+        }
+      }
+    },
     "Bilby can finish it in the background, then close." : {
       "localizations" : {
         "fr" : {
@@ -947,6 +957,26 @@
         }
       }
     },
+    "Bilby erases all their audio and every transcript. This can’t be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby efface tout leur audio et toutes les transcriptions. C’est irréversible."
+          }
+        }
+      }
+    },
+    "Bilby erases all their audio. This can’t be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby efface tout leur audio. C’est irréversible."
+          }
+        }
+      }
+    },
     "Bilby erases its %@ of audio and its transcript. This can’t be undone." : {
       "localizations" : {
         "fr" : {
@@ -963,6 +993,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby efface son audio de %@. C’est irréversible."
+          }
+        }
+      }
+    },
+    "Bilby erases its audio. This can’t be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby efface son audio. C’est irréversible."
+          }
+        }
+      }
+    },
+    "Bilby is putting this recording in order. It will need an engine to be transcribed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby range cet enregistrement. Il faudra un moteur pour le transcrire."
+          }
+        }
+      }
+    },
+    "Bilby is putting this recording in order. Nothing leaves until you click Transcribe: the audio will then go to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby range cet enregistrement. Rien ne part tant que tu ne cliques pas sur Transcrire : l’audio ira alors vers %@."
           }
         }
       }
@@ -2177,6 +2237,16 @@
         }
       }
     },
+    "No sound was recorded, on your side or in the call. You can delete this meeting." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun son n’a été enregistré, ni de ton côté ni dans l’appel. Tu peux supprimer cette réunion."
+          }
+        }
+      }
+    },
     "No speech was found, on your side or in the call." : {
       "localizations" : {
         "fr" : {
@@ -2377,6 +2447,16 @@
         }
       }
     },
+    "Preparing the audio" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation de l’audio"
+          }
+        }
+      }
+    },
     "Preparing the upload" : {
       "localizations" : {
         "fr" : {
@@ -2433,6 +2513,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitter à la fin"
+          }
+        }
+      }
+    },
+    "Quit while the audio is being prepared?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter pendant la préparation de l’audio ?"
           }
         }
       }
@@ -3083,6 +3173,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ensuite, Bilby effacera son audio de %@."
+          }
+        }
+      }
+    },
+    "Then Bilby will erase its audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite, Bilby effacera son audio."
           }
         }
       }

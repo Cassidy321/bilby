@@ -6,7 +6,14 @@ struct QuitQuestion: Equatable {
     let title: String
     let message: String
 
-    init(jobs: Int, importing: Int) {
+    init(jobs: Int, importing: Int, isOnlyAssembling: Bool = false) {
+        guard !isOnlyAssembling else {
+            title = localized("Quit while the audio is being prepared?")
+            message = localized(
+                "Bilby can finish in the background, then close. If you quit now, the audio is kept and Bilby starts again the next time it opens."
+            )
+            return
+        }
         let isOne = jobs <= 1
         title = isOne ? localized("Quit during the transcription?") : localized("Quit during \(jobs) transcriptions?")
         let finish =
@@ -76,8 +83,10 @@ final class Departure {
         guard meetings.isBusy else { return .terminateNow }
         if case .asking = state { return .terminateCancel }
         state = .asking(Watch(meetings: Set(meetings.jobs.keys), refusedImports: meetings.refusedImports.count))
-        let importing = meetings.jobs.values.filter(\.isImporting).count
-        host.ask(QuitQuestion(jobs: meetings.jobs.count, importing: importing)) { [weak self] answer in
+        let asked = meetings.jobs.values.filter { !$0.isOnlyAssembling }
+        let question = QuitQuestion(
+            jobs: asked.count, importing: asked.filter(\.isImporting).count, isOnlyAssembling: asked.isEmpty)
+        host.ask(question) { [weak self] answer in
             self?.answer(answer)
         }
         return .terminateCancel
