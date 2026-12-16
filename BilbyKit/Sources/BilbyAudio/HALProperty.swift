@@ -35,6 +35,23 @@ enum HALProperty {
         return value.takeRetainedValue() as String
     }
 
+    static func objects(
+        _ selector: AudioObjectPropertySelector, of object: AudioObjectID
+    ) throws -> [AudioObjectID] {
+        var address = AudioObjectPropertyAddress(
+            mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        try HALError.check(
+            AudioObjectGetPropertyDataSize(object, &address, 0, nil, &size),
+            "AudioObjectGetPropertyDataSize \(code(selector))")
+        var objects = [AudioObjectID](
+            repeating: AudioObjectID(kAudioObjectUnknown), count: Int(size) / MemoryLayout<AudioObjectID>.stride)
+        try HALError.check(
+            AudioObjectGetPropertyData(object, &address, 0, nil, &size, &objects),
+            "AudioObjectGetPropertyData \(code(selector))")
+        return Array(objects.prefix(Int(size) / MemoryLayout<AudioObjectID>.stride))
+    }
+
     static func bufferCount(of device: AudioObjectID, scope: AudioObjectPropertyScope) throws -> Int {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyStreamConfiguration, mScope: scope, mElement: kAudioObjectPropertyElementMain

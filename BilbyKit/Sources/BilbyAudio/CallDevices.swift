@@ -14,14 +14,16 @@ struct CallDevices: Sendable {
     var microphoneAccess: @Sendable () async -> Bool
     var microphone: @Sendable () -> any MicrophoneSource
     var tap: @Sendable () -> sending any SystemAudioSource
-    var builtInSpeakers: @Sendable () -> Bool
+    var ongoingCall: @Sendable () async -> OngoingCall?
+    var builtInSpeakers: @Sendable () async -> Bool
     var silenceGrace: Duration
 
     static let mac = CallDevices(
         availableCapacity: { try await ImportantUsage.capacity(at: $0) }, sleep: PowerAssertions(), timer: HostTimer(),
         wallClock: { Date() },
         microphoneAccess: { await EngineMicrophone.requestAccess() }, microphone: { EngineMicrophone() },
-        tap: { ProcessTap() }, builtInSpeakers: { (try? DefaultOutput.isBuiltInSpeakers()) ?? false },
+        tap: { ProcessTap() }, ongoingCall: { await AudioProcesses.ongoingCall() },
+        builtInSpeakers: { await DefaultOutput.playsThroughBuiltInSpeakers() },
         silenceGrace: SystemTrack.silenceGrace)
 }
 

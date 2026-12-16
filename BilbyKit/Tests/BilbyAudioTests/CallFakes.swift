@@ -42,6 +42,7 @@ final class MicrophoneFactory: Sendable {
     private let log: TapLog
     private let made = OSAllocatedUnfairLock(initialState: [FakeMicrophone]())
     private let failing = Flag(false)
+    private let name = OSAllocatedUnfairLock(initialState: String?.none)
 
     init(timer: ManualTimer, log: TapLog) {
         self.timer = timer
@@ -56,6 +57,10 @@ final class MicrophoneFactory: Sendable {
         all.last
     }
 
+    func areCalled(_ name: String) {
+        self.name.withLock { $0 = name }
+    }
+
     func failEveryStart() {
         failing.set(true)
     }
@@ -64,6 +69,7 @@ final class MicrophoneFactory: Sendable {
         log.record("microphone")
         let microphone = FakeMicrophone(timer: timer)
         if failing.isSet { microphone.otherwise(.fail) }
+        if let name = name.withLock({ $0 }) { microphone.isCalled(name) }
         made.withLock { $0.append(microphone) }
         return microphone
     }
@@ -143,6 +149,32 @@ final class GateTimer: RecordingTimer {
             return gate
         }
         for continuation in waiting { continuation.resume() }
+    }
+}
+
+final class FakeCalls: Sendable {
+    static let zoom = OngoingCall(
+        app: CallApp(name: "Zoom", bundleIdentifier: "us.zoom.xos"), playsSound: true)
+    static let unnamed = OngoingCall(app: nil, playsSound: true)
+
+    private let state = OSAllocatedUnfairLock(initialState: (call: OngoingCall?.some(FakeCalls.zoom), lookups: 0))
+    let answers = Flag(true)
+
+    var lookups: Int {
+        state.withLock { $0.lookups }
+    }
+
+    func set(_ call: OngoingCall?) {
+        state.withLock { $0.call = call }
+    }
+
+    func lookUp() async -> OngoingCall? {
+        let call = state.withLock { state in
+            state.lookups += 1
+            return state.call
+        }
+        while !answers.isSet { try? await Task.sleep(for: .milliseconds(1)) }
+        return call
     }
 }
 

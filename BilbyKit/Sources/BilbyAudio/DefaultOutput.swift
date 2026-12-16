@@ -1,7 +1,14 @@
 import CoreAudio
+import Dispatch
 import IOKit.audio
 
 enum DefaultOutput {
+    private static let queue = DispatchQueue(label: "io.github.cassidy321.bilby.output", qos: .utility)
+
+    static func playsThroughBuiltInSpeakers() async -> Bool {
+        await queue.run { (try? isBuiltInSpeakers()) ?? false }
+    }
+
     static func isBuiltInSpeakers() throws -> Bool {
         let device = try HALProperty.defaultOutputDevice()
         guard device != kAudioObjectUnknown else { return false }

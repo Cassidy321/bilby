@@ -41,6 +41,8 @@ struct CallRecorderTests {
     private let sleep = FakeSleep()
     private let access = Flag(true)
     private let speakers = Flag(false)
+    private let speakersAnswer = Flag(true)
+    private let calls = FakeCalls()
 
     init() {
         taps = TapFactory(time: TestTime(origin: timer.reading(at: 0)), log: log)
@@ -50,20 +52,25 @@ struct CallRecorderTests {
     private func recorder(
         silenceGrace: Duration = SystemTrack.silenceGrace, stopsAtCleanup: Bool = true
     ) -> CallRecorder {
-        let (log, access, microphones, taps, speakers) = (log, access, microphones, taps, speakers)
-        let recorder = CallRecorder(
-            store: store,
-            devices: CallDevices(
-                availableCapacity: { _ in await disk.available() }, sleep: sleep, timer: timer,
-                wallClock: { TestTime.click },
-                microphoneAccess: {
-                    log.record("access")
-                    return access.isSet
-                },
-                microphone: { microphones.make() }, tap: { taps.make() }, builtInSpeakers: { speakers.isSet },
-                silenceGrace: silenceGrace))
+        let recorder = CallRecorder(store: store, devices: devices(silenceGrace: silenceGrace))
         if stopsAtCleanup { Scratch.beforeCleanup { try? await recorder.stop() } }
         return recorder
+    }
+
+    private func devices(silenceGrace: Duration = SystemTrack.silenceGrace) -> CallDevices {
+        let (log, access, microphones, taps, speakers) = (log, access, microphones, taps, speakers)
+        return CallDevices(
+            availableCapacity: { [disk] _ in await disk.available() }, sleep: sleep, timer: timer,
+            wallClock: { TestTime.click },
+            microphoneAccess: {
+                log.record("access")
+                return access.isSet
+            },
+            microphone: { microphones.make() }, tap: { taps.make() }, ongoingCall: { [calls] in await calls.lookUp() },
+            builtInSpeakers: { [speakersAnswer] in
+                while !speakersAnswer.isSet { try? await Task.sleep(for: .milliseconds(1)) }
+                return speakers.isSet
+            }, silenceGrace: silenceGrace)
     }
 
     private func recording(_ id: UUID) async throws -> Recording {
@@ -373,6 +380,7 @@ struct CallRecorderTests {
         await eventually("the levels are published") {
             await tick(to: timer.now + 0.05)
             return statuses.last?.callLevel ?? 0 > 0 && statuses.last?.microphoneLevel ?? 0 > 0
+                && statuses.last?.alerts.isEmpty == false
         }
         await eventually("the duration is published") { abs((statuses.last?.duration ?? 0) - timer.now) < 0.000_1 }
 
@@ -385,6 +393,7 @@ struct CallRecorderTests {
     }
 
     @Test func aMicrophoneThatComesBackIsReportedAsChanged() async throws {
+        microphones.areCalled("Earbuds")
         let recorder = recorder()
         let statuses = StreamLog(recorder.statuses)
         _ = try await recorder.start(title: "Appel")
@@ -392,6 +401,8 @@ struct CallRecorderTests {
         microphones.last?.speak(from: 0.1, to: 1.0)
         await tick(to: 1.0)
         await eventually("the microphone records") { await recorder.microphoneState == .recording }
+        #expect(statuses.last?.microphoneName == nil || statuses.last?.microphoneName == "Earbuds")
+        microphones.last?.isCalled("Built-in microphone")
         microphones.last?.changeConfiguration()
         await expectSleep(at: 2.0, count: 2)
         await eventually("the interruption is known") {
@@ -408,11 +419,314 @@ struct CallRecorderTests {
         await eventually("the change is published") { statuses.last?.alerts.isEmpty == false }
 
         let change = statuses.last?.alerts.compactMap { alert -> (at: Double, interruption: Double)? in
-            if case .microphoneChanged(let at, let interruption) = alert { (at, interruption) } else { nil }
+            guard case .microphoneChanged(let at, let interruption, let old, let new) = alert else { return nil }
+            #expect(old == "Earbuds")
+            #expect(new == "Built-in microphone")
+            return (at, interruption)
         }
+        #expect(statuses.last?.microphoneName == "Built-in microphone")
         #expect(change?.count == 1)
         #expect(abs((change?.first?.at ?? 0) - 1.0) < 0.000_1)
         #expect((0.999...1.501).contains(change?.first?.interruption ?? 0))
+    }
+
+    private func silentCall(
+        _ call: OngoingCall?, silenceGrace: Duration = .seconds(45)
+    ) async throws -> (recorder: CallRecorder, statuses: StreamLog<CallStatus>) {
+        calls.set(call)
+        let recorder = recorder(silenceGrace: silenceGrace)
+        let statuses = StreamLog(recorder.statuses)
+        try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        await eventually("the tap starts") { log.count("start") == 1 }
+        return (recorder, statuses)
+    }
+
+    private func hearsNothing(_ status: CallStatus?) -> Bool {
+        status?.alerts.contains(.heardNothingFromTheCall) == true
+    }
+
+    @Test func theMeetingTakesTheIdentifierOfTheCaller() async throws {
+        let id = UUID()
+
+        #expect(try await recorder().start(title: "Appel", id: id) == id)
+
+        #expect(try await store.meeting(id).title == "Appel")
+    }
+
+    @Test func theAppOfTheCallIsInTheStatusAndLookedUpOnce() async throws {
+        let (_, statuses) = try await silentCall(FakeCalls.zoom)
+        await eventually("the app is published") {
+            await tick(to: timer.now + 0.05)
+            return statuses.last?.callApp?.name == "Zoom"
+        }
+
+        for seconds in stride(from: 2.0, through: 8.0, by: 2.0) { await tick(to: seconds) }
+
+        #expect(statuses.last?.isInCall == true)
+        #expect(calls.lookups == 1)
+    }
+
+    @Test func anAppThatJoinsLaterIsFound() async throws {
+        let (_, statuses) = try await silentCall(nil)
+        await expectSleep(at: 2.0, count: 2)
+        await tick(to: 1.0)
+        await eventually("the status is published") { statuses.last != nil }
+        #expect(statuses.last?.isInCall == false)
+        #expect(statuses.last?.callApp == nil)
+
+        calls.set(FakeCalls.unnamed)
+        await tick(to: 2.0)
+        await eventually("the call is published") {
+            await tick(to: timer.now + 0.05)
+            return statuses.last?.isInCall == true
+        }
+        #expect(statuses.last?.callApp == nil)
+
+        calls.set(FakeCalls.zoom)
+        await eventually("the app is published") {
+            await tick(to: timer.now + 0.05)
+            return statuses.last?.callApp?.name == "Zoom"
+        }
+    }
+
+    @Test func anAppThatLetsGoOfTheMicrophoneIsStillTheCall() async throws {
+        let (recorder, statuses) = try await silentCall(FakeCalls.unnamed)
+        await eventually("the call is found") { await recorder.callSince == 0 }
+        calls.set(nil)
+        await expectSleep(at: 2.0, count: 2)
+
+        await tick(to: 2.0)
+        await eventually("the call is looked up again") { calls.lookups >= 2 }
+        await tick(to: 45.0)
+        await tick(to: 45.05)
+
+        await eventually("the silence is published") { hearsNothing(statuses.last) }
+        #expect(statuses.last?.isInCall == true)
+    }
+
+    @Test func nothingHeardIsOnlySaidDuringACall() async throws {
+        let (_, statuses) = try await silentCall(nil)
+
+        await tick(to: 100.0)
+        await tick(to: 100.05)
+
+        await eventually("the duration is published") { statuses.last?.duration ?? 0 > 100 }
+        #expect(!hearsNothing(statuses.last))
+    }
+
+    @Test func aCallWithoutANameStillWarnsWhenNothingIsHeard() async throws {
+        let (recorder, statuses) = try await silentCall(FakeCalls.unnamed)
+        await eventually("the call is found") { await recorder.callSince == 0 }
+
+        await tick(to: 45.0)
+        await tick(to: 45.05)
+
+        await eventually("the silence is published") { hearsNothing(statuses.last) }
+        #expect(statuses.last?.callApp == nil)
+    }
+
+    @Test func aCallJoinedLateHasFortyFiveSecondsToBeHeard() async throws {
+        let (recorder, statuses) = try await silentCall(nil)
+        await expectSleep(at: 2.0, count: 2)
+        await tick(to: 60.0)
+        await expectSleep(at: 62.0, count: 2)
+        calls.set(FakeCalls.zoom)
+        await tick(to: 62.0)
+        await eventually("the call is found") { await recorder.callSince != nil }
+        #expect(abs((await recorder.callSince ?? 0) - 62) < 0.001)
+
+        await tick(to: 106.9)
+        await tick(to: 106.95)
+        await eventually("the duration is published") { statuses.last?.duration ?? 0 > 106.94 }
+        #expect(!hearsNothing(statuses.last))
+        await tick(to: 107.05)
+
+        await eventually("the silence is published") { hearsNothing(statuses.last) }
+    }
+
+    @Test func mutingLeavesAGapAndTheCallGoesOn() async throws {
+        taps.then(.init(buffers: [.level(0.5, at: 0.2, frames: 300)]))
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0, to: 1.0)
+        await tick(to: 1.0)
+
+        await recorder.mute()
+        microphones.last?.speak(from: 1.0, to: 2.0)
+        await eventually("the microphone is muted") { await recorder.microphoneState.isMuted }
+        await tick(to: 2.0)
+        await eventually("the mute and the call are published") {
+            await tick(to: timer.now + 0.05)
+            return statuses.last?.microphone.isMuted == true && statuses.last?.callLevel != nil
+        }
+        #expect(statuses.last?.phase == .recording)
+        #expect(statuses.last?.microphoneLevel == nil)
+        let back = timer.now
+        await recorder.unmute()
+        microphones.last?.speak(from: back, to: back + 1)
+        await tick(to: back + 1)
+        try await recorder.stop()
+
+        #expect(try await gaps(id) == [Span(.microphone, .muted, 1.0, rounded(back))])
+        #expect(try await segments(id, .microphone) == [0, rounded(back)])
+        #expect(try samples(of: "microphone-1.caf", in: id).count == 48_000)
+        #expect(try samples(of: "microphone-2.caf", in: id).count == 48_000)
+        #expect(try samples(of: "system-1.caf", in: id).count == 300)
+    }
+
+    @Test func muteSurvivesAStopThatIsTakenBack() async throws {
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0, to: 1.0)
+        timer.advance(to: 1.0)
+        await recorder.mute()
+        microphones.last?.speak(from: 1.0, to: 2.0)
+        timer.advance(to: 2.0)
+        await recorder.pause()
+        timer.advance(to: 5.0)
+
+        try await recorder.resume()
+        await microphoneRuns(2)
+        microphones.last?.speak(from: 5.0, to: 6.0)
+        await eventually("the microphone is still muted") { await recorder.microphoneState.isMuted }
+        timer.advance(to: 6.0)
+        await recorder.unmute()
+        microphones.last?.speak(from: 6.0, to: 7.0)
+        timer.advance(to: 7.0)
+        try await recorder.stop()
+
+        #expect(
+            try await gaps(id, .microphone) == [
+                Span(.microphone, .muted, 1.0, 2.0), Span(.microphone, .paused, 2.0, 5.0),
+                Span(.microphone, .muted, 5.0, 6.0),
+            ])
+        #expect(try await segments(id, .microphone) == [0, 6.0])
+    }
+
+    @Test func mutingDuringThePauseHoldsAtTheResume() async throws {
+        let recorder = recorder()
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0, to: 1.0)
+        timer.advance(to: 1.0)
+        await recorder.pause()
+        await recorder.mute()
+        timer.advance(to: 2.0)
+
+        try await recorder.resume()
+        await microphoneRuns(2)
+        microphones.last?.speak(from: 2.0, to: 3.0)
+        timer.advance(to: 3.0)
+        try await recorder.stop()
+
+        #expect(try await segments(id, .microphone) == [0])
+        #expect(
+            try await gaps(id, .microphone) == [
+                Span(.microphone, .paused, 1.0, 2.0), Span(.microphone, .muted, 2.0, 3.0),
+            ])
+    }
+
+    @Test func aMuteShowsAtOnceEvenDuringThePause() async throws {
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        try await recorder.start(title: "Appel")
+        await microphoneRuns()
+
+        await recorder.mute()
+        await eventually("the mute is published") { statuses.last?.isMuted == true }
+        await recorder.pause()
+        await recorder.unmute()
+        await eventually("the end of the mute is published") { statuses.last?.isMuted == false }
+        await recorder.mute()
+        await eventually("the second mute is published") { statuses.last?.isMuted == true }
+
+        #expect(statuses.last?.phase != .recording)
+    }
+
+    @Test func mutingWhileTheMicrophoneHangsNeverHoldsUpTheStop() async throws {
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        await eventually("the tap starts") { log.count("start") == 1 }
+        let microphone = try #require(microphones.last)
+        microphone.finishesStopping.set(false)
+        defer { microphone.finishesStopping.set(true) }
+        microphone.changeConfiguration()
+
+        await recorder.mute()
+        let stopping = Task { try await recorder.stop() }
+
+        await eventually("the stop is published") { statuses.last?.phase == .stopped(.user) }
+        await eventually("the tap stops") { log.count("stop") >= 1 }
+        microphone.finishesStopping.set(true)
+        try await stopping.value
+    }
+
+    @Test func aSpeakerReadThatHangsNeitherFreezesTheStatusNorDelaysTheMute() async throws {
+        speakersAnswer.set(false)
+        defer { speakersAnswer.set(true) }
+        let recorder = recorder()
+        let statuses = StreamLog(recorder.statuses)
+        let id = try await recorder.start(title: "Appel")
+        await microphoneRuns()
+        microphones.last?.speak(from: 0, to: 2.0)
+        await expectSleep(at: 2.0)
+        await tick(to: 2.0)
+        await expectSleep(at: 4.0)
+        await tick(to: 2.05)
+        await eventually("the duration is published") { abs((statuses.last?.duration ?? 0) - 2.05) < 0.000_1 }
+
+        await recorder.mute()
+        microphones.last?.speak(from: 2.0, to: 3.0)
+        await tick(to: 3.0)
+        try await recorder.stop()
+
+        #expect(try await gaps(id, .microphone) == [Span(.microphone, .muted, 2.05, 3.0)])
+    }
+
+    @Test func anAppThatOnlyListensLeavesTheNameToTheOneThatAlsoPlaysSound() async throws {
+        let notes = OngoingCall(app: CallApp(name: "Notes Taker"), playsSound: false)
+        let (_, statuses) = try await silentCall(notes)
+        await eventually("the first app is published") {
+            await tick(to: timer.now + 0.05)
+            return statuses.last?.callApp?.name == "Notes Taker"
+        }
+
+        calls.set(FakeCalls.zoom)
+        await eventually("the app of the call is published") {
+            await tick(to: timer.now + 0.05)
+            return statuses.last?.callApp?.name == "Zoom"
+        }
+
+        let lookups = calls.lookups
+        calls.set(notes)
+        await tick(to: timer.now + 2)
+        await tick(to: timer.now + 2)
+        #expect(statuses.last?.callApp?.name == "Zoom")
+        #expect(calls.lookups == lookups)
+    }
+
+    @Test func askingForTheCallAudioAsksForTheMicrophoneFirst() async throws {
+        await CallAudioAccess.ask(devices: devices())
+
+        #expect(log.all == ["access", "open", "start", "stop"])
+        #expect(log.openTaps == 0)
+        #expect(try await store.meetings().isEmpty)
+    }
+
+    @Test func askingWithoutTheMicrophoneStillAsksForTheCallAudio() async {
+        access.set(false)
+        taps.then(.init(startError: FakeError()))
+
+        await CallAudioAccess.ask(devices: devices())
+
+        #expect(log.all == ["access", "open", "start", "stop"])
+        #expect(log.openTaps == 0)
     }
 
     @Test func aRunningRecordingIsNeverAssembled() async throws {
@@ -472,6 +786,7 @@ struct CallRecorderTests {
         let statuses = StreamLog(recorder.statuses)
         _ = try await recorder.start(title: "Appel")
         await eventually("the tap is starting") { log.count("start") == 1 }
+        await eventually("the call is found") { await recorder.callSince == 0 }
 
         await tick(to: 45.0)
         await tick(to: 45.05)
@@ -503,6 +818,7 @@ struct CallRecorderTests {
         let statuses = StreamLog(recorder.statuses)
         _ = try await recorder.start(title: "Appel")
         await eventually("the tap starts") { log.count("start") == 1 }
+        await eventually("the call is found") { await recorder.callSince == 0 }
 
         await tick(to: 0.05)
         await tick(to: 0.1)
@@ -525,6 +841,24 @@ struct CallRecorderTests {
         #expect(sleep.held == 0)
     }
 
+    @Test func aCallLookupThatHangsNeitherFreezesTheStatusNorHoldsTheRecorder() async throws {
+        calls.answers.set(false)
+        defer { calls.answers.set(true) }
+        var recorder: CallRecorder? = recorder(stopsAtCleanup: false)
+        let statuses = StreamLog(try #require(recorder).statuses)
+        _ = try await recorder?.start(title: "Appel")
+        await microphoneRuns()
+        await eventually("the lookup hangs") { calls.lookups == 1 }
+        await tick(to: 1.0)
+        await tick(to: 1.05)
+        await eventually("the duration is published") { statuses.last?.duration ?? 0 > 1.04 }
+
+        recorder = nil
+
+        await eventually("the microphone shuts down") { microphones.last?.shutDowns == 1 }
+        #expect(sleep.held == 0)
+    }
+
     @Test func theMacMaySleepAgainEvenWhenTheStopCannotBeWritten() async throws {
         let recorder = recorder()
         let id = try await recorder.start(title: "Appel")
@@ -537,6 +871,12 @@ struct CallRecorderTests {
 
         #expect(sleep.taken == 1)
         #expect(sleep.held == 0)
+    }
+}
+
+extension MicrophoneState {
+    fileprivate var isMuted: Bool {
+        if case .muted = self { true } else { false }
     }
 }
 

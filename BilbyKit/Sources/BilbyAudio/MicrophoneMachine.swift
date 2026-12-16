@@ -38,6 +38,7 @@ final class MicrophoneMachine {
         var isUp = false
         var hasAudio = false
         var retired: Retirement?
+        var microphone: String?
     }
 
     private struct Segment {
@@ -75,7 +76,7 @@ final class MicrophoneMachine {
     private let meeting: UUID
     private let clock: RecordingClock
     private let mailbox: AsyncStream<Event>.Continuation
-    private let states: AsyncStream<MicrophoneState>.Continuation
+    private let reports: AsyncStream<MicrophoneReport>.Continuation
     private let levels: AsyncStream<Float>.Continuation
 
     private var phase = Phase.idle
@@ -95,14 +96,15 @@ final class MicrophoneMachine {
     private var wake: Wake?
     private var nextWake = 1
     private var meter = MicrophoneLevelMeter()
-    private var published: MicrophoneState?
+    private var microphone: String?
+    private var published: MicrophoneReport?
     private var waitingForStop: [CheckedContinuation<Void, Never>] = []
     private var counters = Counters()
 
     init(
         source: any MicrophoneSource, timer: any RecordingTimer, store: MeetingStore, meeting: UUID,
         clock: RecordingClock, mailbox: AsyncStream<Event>.Continuation,
-        states: AsyncStream<MicrophoneState>.Continuation, levels: AsyncStream<Float>.Continuation
+        reports: AsyncStream<MicrophoneReport>.Continuation, levels: AsyncStream<Float>.Continuation
     ) {
         self.source = source
         self.timer = timer
@@ -110,7 +112,7 @@ final class MicrophoneMachine {
         self.meeting = meeting
         self.clock = clock
         self.mailbox = mailbox
-        self.states = states
+        self.reports = reports
         self.levels = levels
     }
 
@@ -118,6 +120,8 @@ final class MicrophoneMachine {
         switch event {
         case .command(let command, let reading, let done):
             perform(command, at: clock.seconds(at: reading), done)
+        case .source(let id, .opened(let microphone)):
+            if engine?.id == id { engine?.microphone = microphone }
         case .source(let id, .buffer(let buffer)):
             await receive(buffer, from: id)
         case .source(let id, .configurationChanged):
@@ -179,6 +183,7 @@ final class MicrophoneMachine {
             current.hasAudio = true
             current.isUp = true
             engine = current
+            microphone = current.microphone
             cancelWake()
         }
         await write(buffer)
@@ -384,7 +389,7 @@ final class MicrophoneMachine {
         }
         phase = .stopped
         publish()
-        states.finish()
+        reports.finish()
         levels.finish()
         for done in waitingForStop { done.resume() }
         waitingForStop = []
@@ -449,9 +454,9 @@ final class MicrophoneMachine {
 
     private func publish() {
         guard phase != .idle else { return }
-        let current = state
-        guard current != published else { return }
-        published = current
-        states.yield(current)
+        let report = MicrophoneReport(state: state, microphone: microphone)
+        guard report != published else { return }
+        published = report
+        reports.yield(report)
     }
 }

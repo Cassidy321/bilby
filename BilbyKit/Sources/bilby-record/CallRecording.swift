@@ -6,16 +6,24 @@ import Foundation
 
 struct CallRecording {
     static let usage = """
-        usage: bilby-record <folder> <seconds> [--play <audio file>]
+        usage: bilby-record <folder> <seconds> [--play <audio file>] [--mute]
                bilby-record --assemble <folder>
+               bilby-record --watch <seconds>
+               bilby-record --ask
+
+        --mute turns the microphone off during the second third of the recording.
+        --watch tells which app is in a call, without recording anything.
+        --ask makes macOS ask for the microphone and the sound of the call.
         """
 
     let folder: URL
     let duration: Duration
     let sound: URL?
+    let mutes: Bool
 
     init?(arguments: ArraySlice<String>) {
-        let arguments = Array(arguments)
+        mutes = arguments.last == "--mute"
+        let arguments = Array(mutes ? arguments.dropLast() : arguments)
         guard arguments.count == 2 || (arguments.count == 4 && arguments[2] == "--play"),
             let seconds = Double(arguments[1]), seconds.isFinite, seconds > 0
         else { return nil }
@@ -33,7 +41,9 @@ struct CallRecording {
         Console.line("meeting: \(store.folder(for: id).path), started in \(starting.duration(to: .now))")
         let player = try sound.map { try AVAudioPlayer(contentsOf: $0) }
         player?.play()
+        let muting = mutes ? Task { try await muteTheSecondThird(of: recorder) } : nil
         await Interruption.wait(for: duration)
+        muting?.cancel()
         player?.stop()
 
         var failure: (any Error)?
@@ -67,6 +77,13 @@ struct CallRecording {
         if let failure { throw failure }
         try await Assembly.assemble(id, in: store)
     }
+
+    private func muteTheSecondThird(of recorder: CallRecorder) async throws {
+        try await Task.sleep(for: duration / 3)
+        await recorder.mute()
+        try await Task.sleep(for: duration / 3)
+        await recorder.unmute()
+    }
 }
 
 private struct StatusLog {
@@ -98,16 +115,21 @@ private struct StatusLog {
         let free = status.availableCapacity.map { String(format: "%.1f GB free", Double($0) / 1_000_000_000) } ?? "?"
         let alerts = status.alerts.map(name).joined(separator: ", ")
         return String(format: "%7.2f s %@ ", status.duration, "\(status.phase)")
-            + "mic \(status.microphone) \(Console.decibels(status.microphoneLevel)), "
-            + "call \(Console.decibels(status.callLevel)), "
+            + "mic \(status.microphoneName ?? "?") \(status.microphone) \(Console.decibels(status.microphoneLevel)), "
+            + "call \(call(status)) \(Console.decibels(status.callLevel)), "
             + String(format: "%.2f MB written, ", megabytes) + free + (alerts.isEmpty ? "" : ", alerts: \(alerts)")
+    }
+
+    private static func call(_ status: CallStatus) -> String {
+        status.callApp.map { "in \($0.name)" } ?? (status.isInCall ? "without a name" : "not found")
     }
 
     private static func name(_ alert: CallAlert) -> String {
         switch alert {
         case .heardNothingFromTheCall: "heard nothing from the call"
-        case .microphoneChanged(let at, let interruption):
+        case .microphoneChanged(let at, let interruption, let old, let new):
             String(format: "microphone changed at %.2f after %.2f s", at, interruption)
+                + " from \(old ?? "?") to \(new ?? "?")"
         case .microphoneLost(let since): String(format: "microphone lost since %.2f", since)
         case .builtInSpeakers: "built-in speakers"
         case .lowDisk(let available, let left):
@@ -116,7 +138,7 @@ private struct StatusLog {
     }
 }
 
-private enum Interruption {
+enum Interruption {
     static func wait(for duration: Duration) async {
         let signals = AsyncStream<Void> { continuation in
             let sources = [SIGINT, SIGTERM].map { number in
