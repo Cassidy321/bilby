@@ -24,6 +24,11 @@ struct StringTests {
             "Les deux pistes partent séparément vers %1$@, sans les silences et compressées\u{00A0}: %2$@\u{00A0}Mo enregistrés, %3$@\u{00A0}Mo envoyés."
         ),
         ("%@ is transcribing %@ of the call, in two tracks", "%1$@ transcrit %2$@ d’appel, en deux pistes"),
+        ("Preparing the audio", "Préparation de l’audio"),
+        (
+            "No sound was recorded, on your side or in the call. You can delete this meeting.",
+            "Aucun son n’a été enregistré, ni de ton côté ni dans l’appel. Tu peux supprimer cette réunion."
+        ),
         ("medium level", "niveau moyen"),
         ("silent", "silence"),
         ("source missing", "source absente"),

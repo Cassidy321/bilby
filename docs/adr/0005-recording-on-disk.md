@@ -107,6 +107,12 @@ Stop and Quit, from ⌘Q during a recording, closes the files, writes `stopReaso
 
 The transcription stays `none`. As for any meeting after a restart, nothing is sent without a click (ADR 3).
 
+The recording in progress is left out, and so is one that a newer Bilby wrote or that another process holds. A recording whose assembly fails keeps its CAF files: the meeting says so, and Bilby tries again at a click and at the next launch.
+
+A recording without a single sample, such as one cut in its first second, cannot be assembled. Its `duration` stays 0, `transcription` becomes `failed` with `noSpeech` (ADR 4), and Bilby does not try it again at each launch. Nothing is deleted.
+
+After a stop, the same assembly runs, then the transcription with the engine chosen. At most two recordings are assembled at once, without taking the place of a transcription. Cancelling during the assembly gives up the transcription only. Deleting the meeting stops the assembly and keeps the CAF files, and recovering it starts the assembly again.
+
 ### Space on disk
 
 | | Per track | Meeting |

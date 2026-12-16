@@ -8,6 +8,9 @@ public enum RecordingAssemblyError: Error, Equatable {
     case tracksMissing
 }
 
+public typealias RecordingAssembly =
+    @Sendable (_ id: UUID, _ progress: @escaping @Sendable (Double) -> Void) async throws -> Meeting
+
 public struct RecordingAssembler: Sendable {
     enum Step: Hashable, Sendable {
         case closed
@@ -76,6 +79,7 @@ public struct RecordingAssembler: Sendable {
         let assembled = try await store.update(id) {
             $0.duration = source.duration
             $0.origin.fileSize = source.bytes
+            if $0.transcription.state == .failed { $0.transcription = TranscriptionStatus(state: .none) }
         }
         try reached(.saved)
         erase(source)
@@ -153,7 +157,7 @@ extension AudioWork {
             guard file.pathExtension == "caf" else {
                 throw AudioTranscoderError.unreadable("Not a segment: \(segment.file)")
             }
-            guard let opened = try TrackSegment(reading: file, from: segment.start) else { continue }
+            guard let opened = try open(segment, at: file) else { continue }
             guard opened.start > -1, opened.end < Self.longestRecording else {
                 throw AudioTranscoderError.unreadable("\(segment.file) starts at \(segment.start) s")
             }
@@ -163,6 +167,16 @@ extension AudioWork {
             total + (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int64 ?? 0)
         }
         return RecordingSource(files: files, bytes: bytes, tracks: tracks, starts: recording.segments.map(\.start))
+    }
+
+    private func open(_ segment: Recording.Segment, at file: URL) throws -> TrackSegment? {
+        do {
+            return try TrackSegment(reading: file, from: segment.start)
+        } catch let error as AudioTranscoderError {
+            throw error
+        } catch {
+            throw AudioTranscoderError.unreadable("\(segment.file): \(error)")
+        }
     }
 
     func writeTrack(

@@ -71,7 +71,7 @@ private struct MeetingCommands: View {
 
     private var actions: [StatusCard.Action] {
         guard let meeting else { return [] }
-        if let job = meetings.jobs[meeting.id] { return [job.isImporting ? .cancelImport : .cancel] }
+        if let job = meetings.jobs[meeting.id] { return [meetings.action(during: job)].compactMap { $0 } }
         return meetings.card(for: meeting, now: .now)?.actions ?? []
     }
 
@@ -148,7 +148,7 @@ private struct MeetingCommands: View {
             deleted == nil ? Text("Delete", bundle: .module) : Text("Delete Forever", bundle: .module)
         }
         .keyboardShortcut(.delete, modifiers: .command)
-        .disabled(meetings.renamingID != nil || (meeting == nil && deleted == nil))
+        .disabled(meetings.renamingID != nil || deleted == nil && meeting.map(meetings.canDelete) != true)
     }
 
     private var shown: Meeting? {

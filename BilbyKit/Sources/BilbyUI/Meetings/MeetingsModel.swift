@@ -16,9 +16,10 @@ struct RefusedImport: Hashable {
 public final class MeetingsModel {
     typealias Announce = (String, NSAccessibilityPriorityLevel) -> Void
 
-    static let transcriptionSlots = 2
     static let copiedFeedback = Duration.seconds(1.5)
-    static let importSlots = max(4, ProcessInfo.processInfo.activeProcessorCount)
+    static let slots: [MeetingJob.Work: Int] = [
+        .importing: max(4, ProcessInfo.processInfo.activeProcessorCount), .assembling: 2, .transcribing: 2,
+    ]
     static let shownAtLaunchKey = "meetingShownAtLaunch"
 
     private(set) var isLoaded = false
@@ -34,6 +35,9 @@ public final class MeetingsModel {
     private(set) var copiedID: UUID?
     private(set) var renamingID: UUID?
     private(set) var listFocusRequests = 0
+    private(set) var countedDurations: [UUID: TimeInterval] = [:]
+    private var newerRecordings: Set<UUID> = []
+    var recordingInProgress: UUID?
     var selectedID: UUID?
     var deletedSelectionID: UUID?
     var hover: FileHover?
@@ -47,6 +51,7 @@ public final class MeetingsModel {
     @ObservationIgnored var workChanged: (() -> Void)?
     private let importer: MeetingImporter
     private let transcriber: Transcriber
+    private let assemble: RecordingAssembly
     private let defaults: UserDefaults
     let announce: Announce
     private var turns = 0
@@ -59,8 +64,8 @@ public final class MeetingsModel {
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "meetings")
 
     init(
-        engines: EnginesModel, transcriber: Transcriber, notices: TranscriptionNotices,
-        defaults: UserDefaults = .standard, announce: @escaping Announce
+        engines: EnginesModel, transcriber: Transcriber, assemble: RecordingAssembly? = nil,
+        notices: TranscriptionNotices, defaults: UserDefaults = .standard, announce: @escaping Announce
     ) {
         self.engines = engines
         self.transcriber = transcriber
@@ -69,6 +74,10 @@ public final class MeetingsModel {
         self.announce = announce
         store = transcriber.store
         importer = MeetingImporter(store: transcriber.store, convert: transcriber.convert)
+        self.assemble =
+            assemble ?? { [store = transcriber.store] id, progress in
+                try await RecordingAssembler(store: store).assemble(id, progress: progress)
+            }
         engines.causeChanged = { [weak self] cause in self?.forgetFailures(after: cause) }
     }
 
@@ -123,7 +132,8 @@ public final class MeetingsModel {
             logger.error("Meetings not restored: \(error)")
         }
         do {
-            meetings = (meetings + (try await store.meetings())).sorted(by: Meeting.newestFirst)
+            let stored = try await store.meetings()
+            meetings = (meetings + stored.filter { meeting($0.id) == nil }).sorted(by: Meeting.newestFirst)
             let shown = defaults.string(forKey: Self.shownAtLaunchKey).flatMap(UUID.init(uuidString:))
             if shown != nil { defaults.removeObject(forKey: Self.shownAtLaunchKey) }
             if meeting(selectedID) == nil { selectedID = meeting(shown)?.id ?? meetings.first?.id }
@@ -139,6 +149,45 @@ public final class MeetingsModel {
         isLoaded = true
         eraseExpired()
         followDays()
+        await recoverRecordings()
+    }
+
+    private func recoverRecordings() async {
+        for meeting in await store.unfinishedRecordings(among: meetings)
+        where meeting.id != recordingInProgress && jobs[meeting.id] == nil && self.meeting(meeting.id) != nil {
+            if meeting.needsAssembly { assembleLater(meeting.id) } else { eraseSegments(of: meeting.id) }
+        }
+        startWaitingJobs()
+    }
+
+    private func assembleLater(_ id: UUID, engineID: UUID? = nil) {
+        jobs[id] = MeetingJob(id: id, turn: nextTurn(), engineID: engineID, needsAssembly: true)
+    }
+
+    private func eraseSegments(of id: UUID) {
+        onDisk(id) { [assemble] in
+            do {
+                _ = try await assemble(id) { _ in }
+            } catch {
+                self.logger.error("Recorded segments left behind: \(error)")
+            }
+        }
+    }
+
+    func finish(_ meeting: Meeting, with engineID: UUID?) {
+        if recordingInProgress == meeting.id { recordingInProgress = nil }
+        guard deletedMeeting(meeting.id) == nil, self.meeting(meeting.id)?.needsAssembly != false else { return }
+        countedDurations[meeting.id] = meeting.duration
+        var recorded = meeting
+        recorded.duration = 0
+        insert(recorded)
+        if selectedID == nil { selectedID = meeting.id }
+        if let job = jobs[meeting.id] {
+            job.engineID = job.engineID ?? engineID
+        } else {
+            assembleLater(meeting.id, engineID: engineID)
+        }
+        startWaitingJobs()
     }
 
     private func followDays() {
@@ -177,12 +226,12 @@ public final class MeetingsModel {
     }
 
     func transcribe(_ ids: [UUID], with engine: Engine?) {
-        guard let engine else { return }
         for id in ids {
             if let job = jobs[id] {
-                if job.isImporting, job.engineID == nil { job.engineID = engine.id }
-            } else if let meeting = meeting(id), canTranscribe(meeting) {
-                jobs[id] = MeetingJob(id: id, turn: nextTurn(), engineID: engine.id)
+                job.engineID = job.engineID ?? engine?.id
+            } else if let meeting = meeting(id), canTranscribe(meeting), engine != nil || meeting.awaitsAssembly {
+                jobs[id] = MeetingJob(
+                    id: id, turn: nextTurn(), engineID: engine?.id, needsAssembly: meeting.needsAssembly)
                 forgetCause(of: id)
             }
         }
@@ -324,7 +373,12 @@ public final class MeetingsModel {
     }
 
     func canTranscribe(_ meeting: Meeting) -> Bool {
-        jobs[meeting.id] == nil && !meeting.isReadOnly && reading(of: meeting.id) != .newer
+        jobs[meeting.id] == nil && !isFromNewerBilby(meeting) && meeting.id != recordingInProgress
+            && reading(of: meeting.id) != .newer
+    }
+
+    func isFromNewerBilby(_ meeting: Meeting) -> Bool {
+        meeting.isReadOnly || newerRecordings.contains(meeting.id)
     }
 
     func canRetranscribe(_ meeting: Meeting) -> Bool {
@@ -332,8 +386,8 @@ public final class MeetingsModel {
     }
 
     func cancel(_ id: UUID) {
-        guard let job = jobs[id], let meeting = meeting(id) else { return }
-        stop(job)
+        guard let job = jobs[id], let meeting = meeting(id), !job.isOnlyAssembling else { return }
+        if job.work == .assembling { job.engineID = nil } else { stop(job) }
         if job.isImporting {
             remove(id)
             announce(localized("Import cancelled: \(meeting.title)"), .medium)
@@ -345,10 +399,10 @@ public final class MeetingsModel {
 
     func remove(_ engine: Engine) {
         for job in jobs(using: engine) {
-            if job.isImporting {
-                job.engineID = nil
-            } else {
+            if job.work == .transcribing {
                 stop(job)
+            } else {
+                job.engineID = nil
             }
         }
         engines.remove(engine)
@@ -397,6 +451,10 @@ public final class MeetingsModel {
         }
     }
 
+    func canDelete(_ meeting: Meeting) -> Bool {
+        meeting.id != recordingInProgress
+    }
+
     func moveToTrash(_ id: UUID, at date: Date = .now) {
         moveToTrash(id, at: date, undoName: localized("Delete"))
     }
@@ -435,7 +493,7 @@ public final class MeetingsModel {
     }
 
     private func moveToTrash(_ id: UUID, at date: Date, undoName: String) {
-        guard meeting(id) != nil else { return }
+        guard let listed = meeting(id), canDelete(listed) else { return }
         if renamingID == id { renamingID = nil }
         let job = jobs[id]
         let source = job?.isImporting == true ? job?.source : nil
@@ -457,7 +515,7 @@ public final class MeetingsModel {
         trashed.deletedAt = BilbyJSON.wholeSeconds(date)
         insertDeleted(trashed)
         announce(
-            job == nil
+            job?.engineID == nil
                 ? localized("\(meeting.title) moved to Recently Deleted")
                 : localized("\(meeting.title) moved to Recently Deleted. Transcription cancelled."), .high)
         onDisk(id) { [store] in
@@ -475,6 +533,8 @@ public final class MeetingsModel {
         guard self.meeting(meeting.id) == nil else { return }
         removeDeleted(meeting.id)
         insert(meeting)
+        if meeting.awaitsAssembly { assembleLater(meeting.id) }
+        startWaitingJobs()
         failure = localized("Bilby couldn’t delete “\(meeting.title)”: \(error.localizedDescription)")
     }
 
@@ -495,9 +555,9 @@ public final class MeetingsModel {
         registerUndo(undoName, for: meeting.id) { $0.moveToTrash(meeting.id, at: .now, undoName: undoName) }
         if source == nil {
             restoreFolder(of: restored, trashed: trashed)
-        } else {
-            startWaitingJobs()
+            if restored.awaitsAssembly { assembleLater(meeting.id) }
         }
+        startWaitingJobs()
     }
 
     private func restoreFolder(of meeting: Meeting, trashed: Meeting?) {
@@ -676,34 +736,38 @@ public final class MeetingsModel {
 
     private func startWaitingJobs() {
         let byTurn = jobs.values.sorted { $0.turn < $1.turn }
-        let started = byTurn.filter { $0.task != nil }
-        var importSlots = Self.importSlots - started.filter(\.isImporting).count
-        var transcriptionSlots = Self.transcriptionSlots - started.filter { !$0.isImporting }.count
-        for job in byTurn where job.task == nil {
-            if job.isImporting, let source = job.source {
-                guard importSlots > 0 else { continue }
-                importSlots -= 1
-                let previous = diskWork[job.id]
+        var free = Self.slots
+        for job in byTurn where job.task != nil { free[job.work, default: 0] -= 1 }
+        for job in byTurn where job.task == nil && free[job.work, default: 0] > 0 {
+            let previous = diskWork[job.id]
+            switch job.work {
+            case .importing:
+                guard let source = job.source else { continue }
                 job.task = Task(priority: .utility) {
                     await previous?.value
                     await runImport(job, of: source)
                 }
-            } else if let engineID = job.engineID, transcriptionSlots > 0 {
-                transcriptionSlots -= 1
+            case .assembling:
+                job.task = Task(priority: .utility) {
+                    await previous?.value
+                    await runAssembly(job)
+                }
+            case .transcribing:
+                guard let engineID = job.engineID else { continue }
                 job.step = leavesInTwoTracks(job.id, with: engineID) ? .preparingCall(0) : .preparing(0)
                 notices.askIfNeeded()
-                let previous = diskWork[job.id]
                 job.task = Task {
                     await previous?.value
                     await runTranscription(job, with: engineID)
                 }
             }
+            free[job.work, default: 0] -= 1
         }
         stayAwakeWhileBusy()
         workChanged?()
     }
 
-    private func leavesInTwoTracks(_ id: UUID, with engineID: UUID) -> Bool {
+    func leavesInTwoTracks(_ id: UUID, with engineID: UUID) -> Bool {
         guard meeting(id)?.origin.kind == .recorded, let engine = engines.engine(engineID) else { return false }
         return !engines.lacksTimes(engine) && !transcriber.hasAnswers(for: id)
     }
@@ -737,7 +801,7 @@ public final class MeetingsModel {
                 return
             }
             replace(imported)
-            finishImport(job)
+            waitForEngine(job)
             if let title = meeting(job.id)?.title, title != imported.title {
                 saveTitle(title, of: job.id, revertingTo: imported.title)
             }
@@ -759,9 +823,49 @@ public final class MeetingsModel {
         }
     }
 
-    private func finishImport(_ job: MeetingJob) {
-        job.imported()
+    private func waitForEngine(_ job: MeetingJob) {
+        job.audioIsReady()
         if job.engineID == nil { jobs.removeValue(forKey: job.id) }
+    }
+
+    private func runAssembly(_ job: MeetingJob) async {
+        await load()
+        guard isCurrent(job) else { return }
+        let id = job.id
+        do {
+            let assembled = try await reporting { (done: Double) in
+                if self.isCurrent(job) { job.step = .assembling(done) }
+            } work: { [assemble] events in
+                try await assemble(id) { events.yield($0) }
+            }
+            guard isCurrent(job) else { return }
+            replace(assembled)
+            countedDurations[id] = nil
+            waitForEngine(job)
+        } catch {
+            guard isCurrent(job) else { return }
+            jobs.removeValue(forKey: id)
+            notAssembled(job, error)
+        }
+        startWaitingJobs()
+    }
+
+    private func notAssembled(_ job: MeetingJob, _ error: any Error) {
+        logger.error("Recording not assembled: \(error)")
+        switch error {
+        case is CancellationError, RecordingAssemblyError.inUse: return
+        case MeetingStoreError.newerFormat: newerRecordings.insert(job.id)
+        case AudioTranscoderError.noAudioTrack:
+            let status = TranscriptionStatus(state: .failed, error: .noSpeech)
+            setStatus(status, of: job.id)
+            onDisk(job.id) { [store] in
+                _ = try? await store.update(job.id) { $0.transcription = status }
+            }
+        case AudioTranscoderError.unreadable, MeetingStoreError.notFound:
+            setStatus(TranscriptionStatus(state: .failed, error: .audioUnreadable), of: job.id)
+        default: setStatus(TranscriptionStatus(state: .failed, error: .local), of: job.id)
+        }
+        if job.engineID != nil { tellProblem(of: job.id) }
     }
 
     private func runTranscription(_ job: MeetingJob, with engineID: UUID) async {
@@ -849,10 +953,13 @@ public final class MeetingsModel {
                 engines.learn(.failed(.unauthorized, status: error.status), from: endpoint)
             }
         }
-        if let meeting = meeting(job.id), let problem = problem(of: meeting) {
-            announce("\(meeting.title), \(problem.title)", .high)
-            notices.tell(Notice(meetingID: meeting.id, title: meeting.title, body: problem.stopped))
-        }
+        tellProblem(of: job.id)
+    }
+
+    private func tellProblem(of id: UUID) {
+        guard let meeting = meeting(id), let problem = problem(of: meeting) else { return }
+        announce("\(meeting.title), \(problem.title)", .high)
+        notices.tell(Notice(meetingID: meeting.id, title: meeting.title, body: problem.stopped))
     }
 
     private enum ImportEvent: Sendable {

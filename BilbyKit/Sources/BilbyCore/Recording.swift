@@ -140,4 +140,12 @@ extension Meeting {
     public static func recorded(_ recording: Recording, title: String, id: UUID = UUID()) -> Meeting {
         Meeting(id: id, title: title, createdAt: recording.startedAt, origin: Origin(kind: .recorded))
     }
+
+    public var needsAssembly: Bool {
+        origin.kind == .recorded && duration == 0
+    }
+
+    public var awaitsAssembly: Bool {
+        needsAssembly && !isReadOnly && transcription.error != .noSpeech
+    }
 }
