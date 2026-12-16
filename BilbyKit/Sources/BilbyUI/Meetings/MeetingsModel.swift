@@ -176,7 +176,9 @@ public final class MeetingsModel {
 
     func finish(_ meeting: Meeting, with engineID: UUID?) {
         if recordingInProgress == meeting.id { recordingInProgress = nil }
-        guard deletedMeeting(meeting.id) == nil, self.meeting(meeting.id)?.needsAssembly != false else { return }
+        guard countedDurations[meeting.id] == nil, deletedMeeting(meeting.id) == nil,
+            self.meeting(meeting.id)?.needsAssembly != false
+        else { return }
         countedDurations[meeting.id] = meeting.duration
         var recorded = meeting
         recorded.duration = 0
@@ -241,6 +243,7 @@ public final class MeetingsModel {
     func perform(_ action: StatusCard.Action, on id: UUID, navigation: AppNavigation) {
         switch action {
         case .cancel, .cancelImport: cancel(id)
+        case .retry where meeting(id).map(failedWithoutSending) == true: transcribe([id], with: nil)
         case .transcribe, .retry: transcribe([id], with: engines.defaultEngine)
         case .retranscribe: retranscribe(id, navigation: navigation)
         case .addEngine: navigation.addEngine(toTranscribe: [id])
@@ -254,6 +257,10 @@ public final class MeetingsModel {
         case .limitAndRetry(let limit): limitUploads(of: id, to: limit)
         case .showInFinder: showInFinder(id)
         }
+    }
+
+    func failedWithoutSending(_ meeting: Meeting) -> Bool {
+        meeting.needsAssembly && meeting.transcription.engineID == nil
     }
 
     func failedEngine(of id: UUID) -> Engine? {
@@ -862,8 +869,8 @@ public final class MeetingsModel {
                 _ = try? await store.update(job.id) { $0.transcription = status }
             }
         case AudioTranscoderError.unreadable, MeetingStoreError.notFound:
-            setStatus(TranscriptionStatus(state: .failed, error: .audioUnreadable), of: job.id)
-        default: setStatus(TranscriptionStatus(state: .failed, error: .local), of: job.id)
+            setStatus(TranscriptionStatus(state: .failed, error: .audioUnreadable, engineID: job.engineID), of: job.id)
+        default: setStatus(TranscriptionStatus(state: .failed, error: .local, engineID: job.engineID), of: job.id)
         }
         if job.engineID != nil { tellProblem(of: job.id) }
     }

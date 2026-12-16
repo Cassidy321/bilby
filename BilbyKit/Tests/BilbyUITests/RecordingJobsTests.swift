@@ -627,4 +627,38 @@ struct RecordingJobsTests {
         assemblies.release()
         try await wait { model.jobs.isEmpty }
     }
+
+    @Test func finishingAgainAfterCancellingSendsNothing() async throws {
+        let engine = await addEngine()
+        await load()
+        let meeting = try await record()
+        assemblies.hold()
+        model.finish(meeting, with: engine.id)
+        model.cancel(meeting.id)
+
+        model.finish(meeting, with: engine.id)
+        assemblies.release()
+        try await wait { model.jobs.isEmpty }
+
+        #expect(try files(of: meeting.id) == Self.assembled)
+        #expect(try requests(to: engine) == 0)
+    }
+
+    @Test func tryingAFailedRecoveryAgainSendsNothing() async throws {
+        let engine = await addEngine()
+        let meeting = try await record(stopped: false)
+        assemblies.fail(with: CocoaError(.fileWriteOutOfSpace))
+        await load()
+        try await wait { model.jobs.isEmpty }
+        let advice = localized("Your Mac may be short of space.")
+        #expect(try card(of: meeting.id).note == localized("The audio is kept. \(advice)"))
+        assemblies.fail(with: nil)
+
+        model.perform(.retry, on: meeting.id, navigation: AppNavigation())
+        try await wait { model.jobs.isEmpty }
+
+        #expect(try files(of: meeting.id) == Self.assembled)
+        #expect(try card(of: meeting.id).action == .transcribe)
+        #expect(try requests(to: engine) == 0)
+    }
 }

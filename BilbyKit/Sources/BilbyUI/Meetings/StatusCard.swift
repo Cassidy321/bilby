@@ -78,7 +78,7 @@ extension MeetingsModel {
         guard meeting.id != recordingInProgress else { return nil }
         if let job = jobs[meeting.id] { return card(for: meeting, job: job, now: now) }
         if isFromNewerBilby(meeting) { return readOnlyCard(for: meeting) }
-        if meeting.needsAssembly, let problem = problem(of: meeting) { return assemblyCard(for: problem) }
+        if meeting.needsAssembly, let problem = problem(of: meeting) { return assemblyCard(for: problem, of: meeting) }
         if hasTranscript(meeting), problem(of: meeting) == nil { return transcriptCard(for: meeting) }
         if meeting.transcription.state == .done { return nil }
         guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else {
@@ -120,8 +120,9 @@ extension MeetingsModel {
             isWarning: problem.isWarning)
     }
 
-    private func assemblyCard(for problem: TranscriptionProblem) -> StatusCard {
-        StatusCard(
+    private func assemblyCard(for problem: TranscriptionProblem, of meeting: Meeting) -> StatusCard {
+        let route = failedWithoutSending(meeting) ? nil : route
+        return StatusCard(
             title: problem.title,
             note: problem.keepsAudio
                 ? localized("The audio is kept. \([route, problem.advice].compactMap { $0 }.joined(separator: " "))")
