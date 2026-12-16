@@ -657,6 +657,56 @@
         }
       }
     },
+    "Allow the call audio…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser le son de l’appel…"
+          }
+        }
+      }
+    },
+    "Allow the microphone first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorise d’abord le micro."
+          }
+        }
+      }
+    },
+    "Allow the microphone…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser le micro…"
+          }
+        }
+      }
+    },
+    "Allowed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisé"
+          }
+        }
+      }
+    },
+    "Allow…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser…"
+          }
+        }
+      }
+    },
     "Already in progress" : {
       "localizations" : {
         "fr" : {
@@ -937,6 +987,16 @@
         }
       }
     },
+    "Bilby doesn’t have access to the microphone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas accès au micro."
+          }
+        }
+      }
+    },
     "Bilby erases %@ of audio and every transcript. This can’t be undone." : {
       "localizations" : {
         "fr" : {
@@ -1143,6 +1203,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les notifications de Bilby sont coupées sur ton Mac."
+          }
+        }
+      }
+    },
+    "Call audio" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son de l’appel"
           }
         }
       }
@@ -1637,6 +1707,26 @@
         }
       }
     },
+    "For everyone else’s voices. Bilby doesn’t record your screen or your windows." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour la voix des autres. Bilby n’enregistre ni ton écran ni tes fenêtres."
+          }
+        }
+      }
+    },
+    "For your voice." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour ta voix."
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "fr" : {
@@ -2007,6 +2097,16 @@
         }
       }
     },
+    "macOS will ask you to confirm each one. You can change your mind in System Settings, Privacy & Security." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS te demande de confirmer chacune. Tu pourras changer d’avis dans Réglages Système, Confidentialité et sécurité."
+          }
+        }
+      }
+    },
     "Manage Engines…" : {
       "localizations" : {
         "fr" : {
@@ -2073,6 +2173,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réunions"
+          }
+        }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro"
+          }
+        }
+      }
+    },
+    "Microphone allowed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro autorisé"
           }
         }
       }
@@ -2627,6 +2747,16 @@
         }
       }
     },
+    "Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        }
+      }
+    },
     "Recover" : {
       "localizations" : {
         "fr" : {
@@ -2713,6 +2843,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demande refusée"
+          }
+        }
+      }
+    },
+    "Requested from macOS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandé à macOS"
           }
         }
       }
@@ -2943,6 +3083,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rangée dans le Trousseau de ton Mac. Laisse vide si le service n’en demande pas."
+          }
+        }
+      }
+    },
+    "Tell the people in the call that you’re recording it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préviens les personnes de l’appel que tu l’enregistres."
           }
         }
       }
@@ -3497,6 +3647,16 @@
         }
       }
     },
+    "Two permissions before your first recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux autorisations avant le premier enregistrement"
+          }
+        }
+      }
+    },
     "Unexpected answer" : {
       "localizations" : {
         "fr" : {
@@ -3673,6 +3833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En attente"
+          }
+        }
+      }
+    },
+    "Waiting for your answer…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de ta réponse…"
           }
         }
       }

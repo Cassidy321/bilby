@@ -140,7 +140,7 @@ struct EngineDetail: View {
         } label: {
             Text(title, bundle: .module)
         }
-        .buttonStyle(.bilby(isSmall: true))
+        .buttonStyle(.bilby(size: .small))
     }
 
     @ViewBuilder
@@ -174,7 +174,7 @@ struct EngineDetail: View {
                 Text("Add a Parameter", bundle: .module)
             }
         }
-        .buttonStyle(.bilby(.quiet, isSmall: true))
+        .buttonStyle(.bilby(.quiet, size: .small))
         .focused($focus, equals: .addParameter)
     }
 

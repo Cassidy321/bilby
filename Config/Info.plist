@@ -15,6 +15,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Bilby records the sound of your calls, only when you click Record.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Bilby records your voice during your calls, only when you click Record.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Bilby sends audio to the transcription server you set up on your network.</string>
 </dict>

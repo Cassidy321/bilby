@@ -16,14 +16,6 @@ actor EngineMicrophone: MicrophoneSource {
         queue.asUnownedSerialExecutor()
     }
 
-    static func requestAccess() async -> Bool {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized: return true
-        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
-        default: return false
-        }
-    }
-
     func start(delivering deliver: @escaping @Sendable (MicrophoneEvent) -> Void) throws {
         shutDown()
         let engine = AVAudioEngine()

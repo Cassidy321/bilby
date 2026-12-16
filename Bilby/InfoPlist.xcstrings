@@ -17,6 +17,22 @@
         }
       }
     },
+    "NSAudioCaptureUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby records the sound of your calls, only when you click Record."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby enregistre le son de tes appels, seulement quand tu cliques sur Enregistrer."
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription": {
       "localizations": {
         "en": {
@@ -29,6 +45,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bilby envoie l'audio au serveur de transcription que tu as installé sur ton réseau."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby records your voice during your calls, only when you click Record."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilby enregistre ta voix pendant tes appels, seulement quand tu cliques sur Enregistrer."
           }
         }
       }

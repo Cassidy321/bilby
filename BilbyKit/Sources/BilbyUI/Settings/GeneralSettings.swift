@@ -73,24 +73,15 @@ private struct NoticesSetting: View {
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                     Caption("Bilby’s notifications are turned off on your Mac.")
                 }
-                Button(action: openSystemSettings) {
+                Button(action: MacSettings.notifications.open) {
                     Text("Open Mac Settings…", bundle: .module)
                 }
-                .buttonStyle(.bilby(isSmall: true))
+                .buttonStyle(.bilby(size: .small))
                 .padding(.top, 5)
             } else {
                 Caption("When Bilby isn’t in front, even if it fails.")
             }
         }
         .padding(.leading, SwitchSize.captionIndent)
-    }
-
-    private func openSystemSettings() {
-        let bundle = Bundle.main.bundleIdentifier ?? ""
-        guard
-            let url = URL(
-                string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundle)")
-        else { return }
-        NSWorkspace.shared.open(url)
     }
 }

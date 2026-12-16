@@ -45,7 +45,8 @@ Record both tracks raw and separately. Echo removal and normalization happen aft
 
 ## Consequences
 
-- Entitlements: `com.apple.security.app-sandbox` stays. `com.apple.security.device.audio-input` (`ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`), `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` are added with the capture code in milestone 2. `NSAudioCaptureUsageDescription` is not offered by Xcode's Info tab and must be written by hand; without it, the tap delivers zeros.
+- Entitlements: `com.apple.security.app-sandbox` stays, and `com.apple.security.device.audio-input` comes with it, from `ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`. `NSMicrophoneUsageDescription` and `NSAudioCaptureUsageDescription` are written by hand in `Config/Info.plist`: Xcode's Info tab does not offer the second one, and without it the tap delivers zeros. `scripts/release/check-signature.sh` refuses to publish an app that lacks the entitlement or one of the two texts.
+- Both permissions are asked for from the recording view, each by its own button, the first time the user clicks Record. Recording needs the microphone, not the call audio: its answer cannot be read, so Bilby only remembers that macOS has asked.
 - All-zero buffers do not prove a missing permission: Discord itself outputs exact digital silence when nobody speaks (T5, T6). They do not prove a dead tap either, hence the trial. If the call track has delivered only zero buffers since the recording started, after a grace period longer than the permission prompt, the recording view says that no call audio has been received and links to System Settings. It does not claim that the permission is missing.
 - If the microphone cannot be restarted, the recording view says that the microphone was lost while the call track keeps recording.
 - Bilby records the microphone even when the user is muted in the call app (T5). The recording view says so, and Bilby gets its own mute control for the microphone track.
