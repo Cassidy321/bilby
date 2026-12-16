@@ -237,7 +237,7 @@ struct RecordingJobsTests {
     @Test func theRecordingInProgressIsNeverRecovered() async throws {
         let engine = await addEngine()
         let meeting = try await record(stopped: false)
-        model.recordingInProgress = meeting.id
+        model.startsRecording(meeting.id)
 
         await load()
         model.transcribe([meeting.id], with: engine)
@@ -473,7 +473,7 @@ struct RecordingJobsTests {
 
     @Test func quittingWhileOnlyAssemblingDoesNotSpeakOfATranscription() async throws {
         let host = FakeDepartureHost()
-        let departure = Departure(meetings: model, host: host)
+        let departure = Departure(meetings: model, recording: RecordingModel(meetings: model), host: host)
         let meeting = try await record(stopped: false)
         assemblies.hold()
         await load()
@@ -488,18 +488,16 @@ struct RecordingJobsTests {
         #expect(try files(of: meeting.id) == Self.assembled)
     }
 
-    @Test func theRecordingInProgressCannotBeDeletedAndOffersNoTranscription() async throws {
+    @Test func theRecordingInProgressIsNotInTheList() async throws {
         await addEngine()
         let meeting = try await record(stopped: false)
-        model.recordingInProgress = meeting.id
+        model.startsRecording(meeting.id)
         await load()
 
-        let listed = try #require(model.meeting(meeting.id))
-        #expect(model.card(for: listed, now: .now) == nil)
+        #expect(model.meetings.isEmpty)
         model.moveToTrash(meeting.id)
         await model.diskWorkDone(for: meeting.id)
 
-        #expect(model.meeting(meeting.id) != nil)
         #expect(model.deleted.isEmpty)
         #expect(try files(of: meeting.id) == Self.recorded)
     }
@@ -617,7 +615,7 @@ struct RecordingJobsTests {
         try await wait { isHalfAssembled(cut.id) }
         model.transcribe([ready.id], with: engine)
         let host = FakeDepartureHost()
-        let departure = Departure(meetings: model, host: host)
+        let departure = Departure(meetings: model, recording: RecordingModel(meetings: model), host: host)
 
         _ = departure.shouldTerminate(isSystemQuit: false)
 

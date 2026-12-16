@@ -38,12 +38,23 @@ struct EarsTests {
     }
 
     @Test func risesFastFallsSlow() {
-        #expect(EarMotion.animation(from: 0.2, to: 0.8, reduceMotion: false) == .linear(duration: 0.06))
-        #expect(EarMotion.animation(from: 0.8, to: 0.2, reduceMotion: false) == .easeOut(duration: 0.25))
+        #expect(EarMotion.transition(from: 20, to: 80, reduceMotion: false) == .rise)
+        #expect(EarMotion.transition(from: 80, to: 20, reduceMotion: false) == .fall)
+        #expect(EarTransition.rise.duration < EarTransition.fall.duration)
+    }
+
+    @MainActor
+    @Test func theEarStandsAtItsLevelAndFallsFlatWithoutASource() {
+        let ear = EarView(side: .voice, size: .recording)
+
+        ear.show(0.5, reduceMotion: false)
+        #expect(abs(ear.shownHeight - 72.8) < 0.001)
+        ear.show(nil, reduceMotion: false)
+        #expect(ear.shownHeight == 10)
     }
 
     @Test func reduceMotionHasNoTransition() {
-        #expect(EarMotion.animation(from: 0.2, to: 0.8, reduceMotion: true) == nil)
+        #expect(EarMotion.transition(from: 20, to: 80, reduceMotion: true) == nil)
     }
 
     @Test(

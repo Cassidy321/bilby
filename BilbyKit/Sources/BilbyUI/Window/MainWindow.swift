@@ -5,6 +5,7 @@ import SwiftUI
 
 public struct MainWindow: View {
     let meetings: MeetingsModel
+    let recording: RecordingModel
     let navigation: AppNavigation
     let automaticUpdates: Binding<Bool>
     @State private var listFocusRequests = 0
@@ -19,8 +20,11 @@ public struct MainWindow: View {
 
     private var engines: EnginesModel { meetings.engines }
 
-    public init(meetings: MeetingsModel, navigation: AppNavigation, automaticUpdates: Binding<Bool>) {
+    public init(
+        meetings: MeetingsModel, recording: RecordingModel, navigation: AppNavigation, automaticUpdates: Binding<Bool>
+    ) {
         self.meetings = meetings
+        self.recording = recording
         self.navigation = navigation
         self.automaticUpdates = automaticUpdates
     }
@@ -48,20 +52,16 @@ public struct MainWindow: View {
             .navigationTitle(meetings.section.title)
             .withoutNativeTitle()
             .toolbar {
-                ColumnTitle(title: meetings.section.title, listFrame: listFrame) {
+                ColumnTitle(title: meetings.section.title, listFrame: listFrame) { room in
                     if meetings.section == .meetings {
-                        Button(action: navigation.chooseFiles) {
-                            Text("Import…", bundle: .module)
-                        }
-                        .buttonStyle(.bilby(size: .small))
-                        .disabled(!navigation.isMainWindowFree)
+                        ListButtons(recording: recording, navigation: navigation, room: room)
                     }
                 }
             }
             .navigationSplitViewColumnWidth(
                 min: ColumnWidth.list.lowerBound, ideal: ColumnWidth.listIdeal, max: ColumnWidth.list.upperBound)
         } detail: {
-            MeetingDetail(meetings: meetings, navigation: navigation, focusList: focusList)
+            MeetingDetail(meetings: meetings, recording: recording, navigation: navigation, focusList: focusList)
                 .columnBackground()
                 .frame(minWidth: ColumnWidth.detail)
         }
@@ -108,6 +108,11 @@ public struct MainWindow: View {
                     meetings,
                     isActive: navigation.isMainWindowFree && engines.failure == nil && meetings.failure == nil)
         }
+        .recordingSupport(
+            recording,
+            canAlert: navigation.isMainWindowFree && engines.failure == nil && meetings.failure == nil
+                && meetings.refusedImports.isEmpty
+        )
         .announcesEngineChanges(engines)
         .task {
             if !engines.isLoaded { await engines.load() }
@@ -237,10 +242,48 @@ extension View {
     }
 }
 
+private enum TitleRoom {
+    case wide
+    case narrow
+    case tight
+}
+
+private struct ListButtons: View {
+    let recording: RecordingModel
+    let navigation: AppNavigation
+    let room: TitleRoom
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if recording.current == nil {
+                Button(action: recording.record) { RecordLabel() }
+                    .help(Text("New recording (⌘N)", bundle: .module))
+                    .disabled(recording.isSettingUp)
+            }
+            if room != .tight || recording.current != nil {
+                Button {
+                    if !NSApp.currentEvent.isSecondClick { navigation.chooseFiles() }
+                } label: {
+                    if room == .wide {
+                        Text("Import…", bundle: .module)
+                    } else {
+                        Image(systemName: "square.and.arrow.down")
+                            .icon(IconSize.small)
+                    }
+                }
+                .help(Text("Import… (⌘O)", bundle: .module))
+                .accessibilityLabel(Text("Import…", bundle: .module))
+            }
+        }
+        .buttonStyle(.bilby(size: .small))
+        .disabled(!navigation.isMainWindowFree)
+    }
+}
+
 private struct ColumnTitle<Accessory: View>: ToolbarContent {
     let title: String
     let listFrame: CGRect
-    @ViewBuilder let accessory: Accessory
+    @ViewBuilder let accessory: (TitleRoom) -> Accessory
 
     var body: some ToolbarContent {
         if #available(macOS 26, *) {
@@ -259,7 +302,7 @@ private struct ColumnTitle<Accessory: View>: ToolbarContent {
 private struct ColumnTitleLabel<Accessory: View>: View {
     let title: String
     let listFrame: CGRect
-    let accessory: Accessory
+    let accessory: (TitleRoom) -> Accessory
     @State private var start: CGFloat?
 
     private var width: CGFloat {
@@ -271,19 +314,25 @@ private struct ColumnTitleLabel<Accessory: View>: View {
             HStack(spacing: Spacing.space2) {
                 heading
                 Spacer(minLength: 0)
-                accessory
+                accessory(.wide)
             }
-            HStack(spacing: 0) {
-                heading
-                    .frame(width: 0)
-                    .opacity(0)
-                Spacer(minLength: 0)
-                accessory
-            }
+            withoutTitle(.wide)
+            withoutTitle(.narrow)
+            withoutTitle(.tight)
         }
         .padding(.leading, Spacing.space3)
         .frame(width: width)
         .background(WindowPosition(trigger: listFrame) { start = $0 })
+    }
+
+    private func withoutTitle(_ room: TitleRoom) -> some View {
+        HStack(spacing: 0) {
+            heading
+                .frame(width: 0)
+                .opacity(0)
+            Spacer(minLength: 0)
+            accessory(room)
+        }
     }
 
     private var heading: some View {
@@ -362,12 +411,14 @@ private struct WindowChrome: NSViewRepresentable {
 
 #Preview {
     let folder = URL.temporaryDirectory.appending(path: "bilby-preview")
+    let meetings = MeetingsModel(
+        engines: EnginesModel(
+            registry: EngineRegistry(
+                store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore())),
+        store: MeetingStore(root: folder.appending(path: "Meetings")))
     MainWindow(
-        meetings: MeetingsModel(
-            engines: EnginesModel(
-                registry: EngineRegistry(
-                    store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore())),
-            store: MeetingStore(root: folder.appending(path: "Meetings"))),
+        meetings: meetings,
+        recording: RecordingModel(meetings: meetings),
         navigation: AppNavigation(),
         automaticUpdates: .constant(true)
     )

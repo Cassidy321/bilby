@@ -796,6 +796,23 @@ struct CallRecorderTests {
         }
     }
 
+    @Test func aStopDuringTheStartNeverOpensTheMicrophone() async throws {
+        let recorder = recorder()
+        disk.hang()
+        let starting = Task { try await recorder.start(title: "Appel") }
+        await eventually("the free space query hangs") { disk.isHanging }
+
+        let stopping = Task { try await recorder.stop() }
+        await eventually("the stop is asked") { await recorder.isStopAsked }
+        disk.release()
+
+        await #expect(throws: CallRecorder.StartError.stopped) { try await starting.value }
+        try await stopping.value
+        #expect(log.count("microphone") == 0)
+        #expect(log.count("open") == 0)
+        #expect(try await store.meetings().isEmpty)
+    }
+
     @Test func aFreeSpaceQueryThatHangsNeverFreezesTheStatus() async throws {
         let recorder = recorder()
         let statuses = StreamLog(recorder.statuses)

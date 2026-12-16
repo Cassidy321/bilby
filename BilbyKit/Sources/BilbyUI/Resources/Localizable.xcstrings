@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@ call at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel %1$@ de %2$@"
+          }
+        }
+      }
+    },
     "%@ deleted forever" : {
       "localizations" : {
         "fr" : {
@@ -87,6 +97,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ fichiers seront ignorés."
+          }
+        }
+      }
+    },
+    "%@ GB" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Go"
           }
         }
       }
@@ -147,6 +167,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ ne répond pas (%2$@)"
+          }
+        }
+      }
+    },
+    "%@ MB" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Mo"
+          }
+        }
+      }
+    },
+    "%@ MB written" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Mo écrits"
+          }
+        }
+      }
+    },
+    "%@ MB written, %@ free" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Mo écrits, %2$@ libres"
           }
         }
       }
@@ -297,6 +347,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ deviendra le moteur par défaut."
+          }
+        }
+      }
+    },
+    "%@ will transcribe the recording, at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ transcrira l’enregistrement, vers %2$@."
+          }
+        }
+      }
+    },
+    "%@ will transcribe your voice and the call separately, at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ transcrira ta voix et l’appel séparément, vers %2$@."
+          }
+        }
+      }
+    },
+    "%@ will transcribe your voice and the Mac audio separately, at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ transcrira ta voix et le son du Mac séparément, vers %2$@."
+          }
+        }
+      }
+    },
+    "%@, and any other sound on your Mac except Bilby" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, et tout autre son de ton Mac sauf Bilby"
+          }
+        }
+      }
+    },
+    "%@, even if you’re muted in the call" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, même si tu es en muet dans l’appel"
           }
         }
       }
@@ -657,6 +757,26 @@
         }
       }
     },
+    "All the sound on your Mac, except Bilby" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout le son de ton Mac, sauf Bilby"
+          }
+        }
+      }
+    },
+    "All the sound on your Mac, except Bilby. No call in progress." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout le son de ton Mac, sauf Bilby. Aucun appel en cours."
+          }
+        }
+      }
+    },
     "Allow the call audio…" : {
       "localizations" : {
         "fr" : {
@@ -987,6 +1107,16 @@
         }
       }
     },
+    "Bilby couldn’t start recording: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby n’a pas pu commencer l’enregistrement : %@"
+          }
+        }
+      }
+    },
     "Bilby doesn’t have access to the microphone." : {
       "localizations" : {
         "fr" : {
@@ -1213,6 +1343,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son de l’appel"
+          }
+        }
+      }
+    },
+    "Call in %@ at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel dans %1$@ de %2$@"
           }
         }
       }
@@ -1897,6 +2037,16 @@
         }
       }
     },
+    "Import… (⌘O)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer… (⌘O)"
+          }
+        }
+      }
+    },
     "It needs audio or video files." : {
       "localizations" : {
         "fr" : {
@@ -2037,6 +2187,16 @@
         }
       }
     },
+    "Length" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durée"
+          }
+        }
+      }
+    },
     "Levels" : {
       "localizations" : {
         "fr" : {
@@ -2093,6 +2253,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "niveau faible"
+          }
+        }
+      }
+    },
+    "Mac audio" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son du Mac"
           }
         }
       }
@@ -2277,6 +2447,26 @@
         }
       }
     },
+    "New recording (⌘N)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvel enregistrement (⌘N)"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite"
+          }
+        }
+      }
+    },
     "No answer" : {
       "localizations" : {
         "fr" : {
@@ -2347,6 +2537,16 @@
         }
       }
     },
+    "No microphone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun micro"
+          }
+        }
+      }
+    },
     "no sound" : {
       "localizations" : {
         "fr" : {
@@ -2403,6 +2603,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune, ce serveur n’en demande pas"
+          }
+        }
+      }
+    },
+    "Not enough space to record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de place pour enregistrer"
           }
         }
       }
@@ -2487,12 +2697,42 @@
         }
       }
     },
+    "On your Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur ton Mac"
+          }
+        }
+      }
+    },
     "Open Mac Settings…" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir les réglages du Mac…"
+          }
+        }
+      }
+    },
+    "Open Storage…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le stockage…"
+          }
+        }
+      }
+    },
+    "Opening the microphone…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture du micro…"
           }
         }
       }
@@ -2757,6 +2997,66 @@
         }
       }
     },
+    "Recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement"
+          }
+        }
+      }
+    },
+    "Recording at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement de %@"
+          }
+        }
+      }
+    },
+    "Recording in progress" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement en cours"
+          }
+        }
+      }
+    },
+    "Recording started" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement commencé"
+          }
+        }
+      }
+    },
+    "Recording stopped" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement arrêté"
+          }
+        }
+      }
+    },
+    "Recording stopped after %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement arrêté après %@"
+          }
+        }
+      }
+    },
     "Recover" : {
       "localizations" : {
         "fr" : {
@@ -2897,6 +3197,16 @@
         }
       }
     },
+    "Saving the audio…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangement de l’audio…"
+          }
+        }
+      }
+    },
     "Sections" : {
       "localizations" : {
         "fr" : {
@@ -3027,6 +3337,16 @@
         }
       }
     },
+    "Show Recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à l’enregistrement"
+          }
+        }
+      }
+    },
     "Shown" : {
       "localizations" : {
         "fr" : {
@@ -3047,6 +3367,16 @@
         }
       }
     },
+    "Since %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis %@"
+          }
+        }
+      }
+    },
     "So Bilby can’t tell your voice from the call." : {
       "localizations" : {
         "fr" : {
@@ -3063,6 +3393,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "source absente"
+          }
+        }
+      }
+    },
+    "Starting…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrage…"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter"
+          }
+        }
+      }
+    },
+    "Stop Recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’enregistrement"
           }
         }
       }
@@ -3987,6 +4347,16 @@
         }
       }
     },
+    "Your Mac has %@ left. Bilby needs at least %@ to start: an hour-long call takes about %@ while recording." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste %1$@ sur ton Mac. Bilby a besoin d’au moins %2$@ pour commencer : une heure d’appel prend environ %3$@ pendant l’enregistrement."
+          }
+        }
+      }
+    },
     "Your Mac may be short of space." : {
       "localizations" : {
         "fr" : {
@@ -4003,6 +4373,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il manque peut-être de la place sur ton Mac. Rien n’a été importé."
+          }
+        }
+      }
+    },
+    "Your Mac’s microphone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro de ton Mac"
           }
         }
       }
@@ -4027,6 +4407,16 @@
         }
       }
     },
+    "your voice: %@, Mac audio: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ta voix : %1$@, son du Mac : %2$@"
+          }
+        }
+      }
+    },
     "your voice: %@, the call: %@" : {
       "localizations" : {
         "fr" : {
@@ -4043,6 +4433,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu choisiras juste après le moteur qui transcrit."
+          }
+        }
+      }
+    },
+    "You’ll need an engine to transcribe. The audio stays in Bilby." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il faudra un moteur pour transcrire. L’audio reste gardé dans Bilby."
           }
         }
       }

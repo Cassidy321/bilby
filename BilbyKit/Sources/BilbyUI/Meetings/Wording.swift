@@ -19,9 +19,31 @@ enum Wording {
 
     static func position(_ seconds: TimeInterval) -> String {
         let whole = Int(seconds)
-        let minutes = whole / 60 % 60
-        return whole >= 3600
-            ? "\(whole / 3600):\(twoDigits(minutes)):\(twoDigits(whole % 60))" : "\(minutes):\(twoDigits(whole % 60))"
+        return whole >= 3600 ? counter(whole) : "\(whole / 60 % 60):\(twoDigits(whole % 60))"
+    }
+
+    static func counter(_ seconds: Int) -> String {
+        "\(seconds / 3600):\(twoDigits(seconds / 60 % 60)):\(twoDigits(seconds % 60))"
+    }
+
+    static func spokenLength(_ seconds: TimeInterval) -> String {
+        var style = Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes, .seconds], width: .wide)
+        style.locale = locale
+        return Duration.seconds(Int(seconds)).formatted(style)
+    }
+
+    static func clock(_ date: Date) -> String {
+        guard locale.language.languageCode == .french else { return time(date) }
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return "\(parts.hour ?? 0)\u{00A0}h\u{00A0}\(twoDigits(parts.minute ?? 0))"
+    }
+
+    static func size(_ bytes: Int64) -> String {
+        guard bytes >= 1_000_000_000 else { return localized("\(megabytes(bytes, digits: 0...0)) MB") }
+        let gigabytes = Double(bytes) / 1_000_000_000
+        let digits = gigabytes < 10 ? 0...1 : 0...0
+        return localized(
+            "\(gigabytes.formatted(.number.precision(.fractionLength(digits)).rounded(rule: .down))) GB")
     }
 
     static func megabytes(_ bytes: Int64, digits: ClosedRange<Int> = 0...1) -> String {

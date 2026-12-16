@@ -8,6 +8,7 @@ public actor CallRecorder {
         case alreadyStarted
         case notEnoughSpace(available: Int64)
         case microphoneDenied
+        case stopped
     }
 
     private enum Phase {
@@ -57,6 +58,7 @@ public actor CallRecorder {
     private var callLookup: Task<Void, Never>?
     private var published: CallStatus?
     private var lastCommand: Task<Void, Never>?
+    private(set) var isStopAsked = false
 
     public init(store: MeetingStore) {
         self.init(store: store, devices: .mac)
@@ -99,6 +101,7 @@ public actor CallRecorder {
     }
 
     public func stop(_ reason: Recording.StopReason = .user) async throws {
+        isStopAsked = true
         try await inTurn { try await $0.stopping(reason) }
     }
 
@@ -127,6 +130,7 @@ public actor CallRecorder {
         let available = try await devices.availableCapacity(await store.root)
         guard available >= RecordingSpace.neededToStart else { throw StartError.notEnoughSpace(available: available) }
         guard await devices.microphoneAccess() else { throw StartError.microphoneDenied }
+        guard !isStopAsked else { throw StartError.stopped }
         let reading = devices.timer.reading()
         let clock = RecordingClock(clickedAt: devices.wallClock(), reading: reading)
         let recording = Recording(startedAt: clock.startedAt)

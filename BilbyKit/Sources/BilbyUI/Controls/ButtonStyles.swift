@@ -6,16 +6,19 @@ struct BilbyButtonStyle: ButtonStyle {
         case primary
         case quiet
         case danger
+        case stop
     }
 
     enum Size {
         case small
         case regular
+        case large
 
         var height: CGFloat {
             switch self {
             case .small: ControlHeight.small
             case .regular: ControlHeight.regular
+            case .large: ControlHeight.large
             }
         }
 
@@ -23,6 +26,7 @@ struct BilbyButtonStyle: ButtonStyle {
             switch self {
             case .small: 9
             case .regular: Spacing.space3
+            case .large: 22
             }
         }
     }
@@ -45,11 +49,12 @@ struct BilbyButtonStyle: ButtonStyle {
         @Environment(\.isFocused) private var isFocused
 
         private var isRaised: Bool { kind != .quiet }
+        private var isColored: Bool { kind == .primary || kind == .stop }
 
         var body: some View {
             configuration.label
-                .textStyle(size == .small ? .small : kind == .primary ? .strong : .control)
-                .fontWeight(kind == .primary ? .semibold : .medium)
+                .textStyle(size == .small ? .small : isColored ? .strong : .control)
+                .fontWeight(isColored ? .semibold : .medium)
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(ink)
@@ -66,7 +71,7 @@ struct BilbyButtonStyle: ButtonStyle {
                     if isRaised { shape.strokeBorder(border) }
                 }
                 .brightness(
-                    kind == .primary && isEnabled ? (configuration.isPressed ? -0.06 : isHovered ? 0.03 : 0) : 0
+                    isColored && isEnabled ? (configuration.isPressed ? -0.06 : isHovered ? 0.03 : 0) : 0
                 )
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
@@ -79,6 +84,7 @@ struct BilbyButtonStyle: ButtonStyle {
             case .normal, .quiet: Color(.text)
             case .primary: isEnabled ? Color(.onAccent) : Color(.text3)
             case .danger: Color(.dangerInk)
+            case .stop: Color(.onStop)
             }
         }
 
@@ -88,18 +94,22 @@ struct BilbyButtonStyle: ButtonStyle {
             case .primary: isEnabled ? Color(.saffron) : Color(.bgSunken)
             case .normal: Color(.bgRaised)
             case .danger: isHovered && isEnabled ? Color(.bgPanel) : Color(.bgRaised)
+            case .stop: Color(.stop)
             }
         }
 
         private var veil: Color {
-            guard isEnabled, kind != .primary else { return .clear }
+            guard isEnabled, !isColored else { return .clear }
             if configuration.isPressed { return Color(.bgPress) }
             return isHovered && kind != .danger ? Color(.bgHover) : .clear
         }
 
         private var border: Color {
-            guard kind == .primary else { return Color(.controlBorder) }
-            return isEnabled ? Color(.accentBorder) : Color(.separator)
+            switch kind {
+            case .primary: isEnabled ? Color(.accentBorder) : Color(.separator)
+            case .stop: .clear
+            default: Color(.controlBorder)
+            }
         }
     }
 }

@@ -132,6 +132,12 @@ struct MeetingTextTests {
     }
 
     @Test func lengthsAndPositions() {
+        #expect(Wording.counter(0) == "0:00:00")
+        #expect(Wording.counter(724) == "0:12:04")
+        #expect(Wording.counter(4_342) == "1:12:22")
+        #expect(Wording.size(1_999_000_000) == Wording.size(1_900_000_000))
+        #expect(Wording.size(212_600_000_000) == localized("\("212") GB"))
+        #expect(Wording.size(940_000_000) == localized("\("940") MB"))
         #expect(Wording.audioLength(0.2) == localized("\(1) s"))
         #expect(Wording.audioLength(59.4) == localized("\(59) s"))
         #expect(Wording.audioLength(3_120) == localized("\(52) min"))

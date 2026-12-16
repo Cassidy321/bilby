@@ -46,6 +46,14 @@ struct CallAppTests {
         #expect(found == app("Zoom", "us.zoom.xos"))
     }
 
+    @Test func anAppThatOpensWebPagesIsABrowser() {
+        let info = { (schemes: [String]) in ["CFBundleURLTypes": [["CFBundleURLSchemes": schemes]]] as [String: Any] }
+
+        #expect(CallApp.opensWebPages(info(["http", "https"])))
+        #expect(!CallApp.opensWebPages(info(["zoommtg", "tel"])))
+        #expect(!CallApp.opensWebPages(nil))
+    }
+
     @Test func bilbyNeverNamesItself() {
         let bilby = process(
             Self.ownProcess, "io.github.cassidy321.bilby", at: "/Applications/Bilby.app/Contents/MacOS/Bilby",

@@ -95,9 +95,6 @@ struct Passage: Equatable, Sendable {
     }
 
     var spokenHead: String {
-        var style = Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes, .seconds], width: .wide)
-        style.locale = Wording.locale
-        let time = start.map { Duration.seconds(Int($0)).formatted(style) }
-        return [voiceName, time].compactMap { $0 }.joined(separator: ", ")
+        [voiceName, start.map(Wording.spokenLength)].compactMap { $0 }.joined(separator: ", ")
     }
 }

@@ -56,9 +56,9 @@ struct MeetingList: View {
                 SelectionList(
                     label: localized("Meetings"), ids: meetings.meetings.map(\.id),
                     selection: Binding {
-                        meetings.selectedID
+                        meetings.openID
                     } set: {
-                        meetings.selectedID = $0
+                        meetings.open($0)
                     },
                     spoken: { id in meetings.meeting(id).map(meetings.spoken) ?? "" },
                     focusRequests: focusRequests
@@ -111,8 +111,8 @@ private struct MeetingRow: View {
     var body: some View {
         MeetingRowFrame(
             title: meeting.title, detail: meetings.facts(of: meeting).joined(separator: " · "),
-            spoken: meetings.spoken(meeting), isSelected: meetings.selectedID == meeting.id && !isDimmed,
-            select: { meetings.selectedID = meeting.id }
+            spoken: meetings.spoken(meeting), isSelected: meetings.openID == meeting.id && !isDimmed,
+            select: { meetings.open(meeting.id) }
         ) {
             if let status = meetings.rowStatus(of: meeting) {
                 RowStatusLabel(status: status)

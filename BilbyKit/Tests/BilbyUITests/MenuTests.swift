@@ -6,6 +6,30 @@ import Testing
 
 @MainActor
 struct MenuTests {
+    private final class Updates: NSObject, NSMenuDelegate {
+        private(set) var menus: [String] = []
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menus.append(menu.title)
+        }
+    }
+
+    @Test func refreshingTheShortcutsUpdatesEveryMenu() {
+        let updates = Updates()
+        let bar = NSMenu()
+        for title in ["File", "Meeting"] {
+            let menu = NSMenu(title: title)
+            menu.delegate = updates
+            let item = NSMenuItem()
+            item.submenu = menu
+            bar.addItem(item)
+        }
+
+        MainMenu.refreshShortcuts(of: bar)
+
+        #expect(updates.menus == ["File", "Meeting"])
+    }
+
     private let entries: [MenuEntry] = [
         .header("Default engine"),
         Self.item("Voxtral mini"),

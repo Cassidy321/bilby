@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 enum EarSide {
@@ -28,8 +29,27 @@ enum EarMotion {
         level == nil ? .zero : side.outwardTilt
     }
 
-    static func animation(from old: Double, to new: Double, reduceMotion: Bool) -> Animation? {
+    static func transition(from old: CGFloat, to new: CGFloat, reduceMotion: Bool) -> EarTransition? {
         guard !reduceMotion else { return nil }
-        return new > old ? .linear(duration: 0.06) : .easeOut(duration: 0.25)
+        return new > old ? .rise : .fall
+    }
+}
+
+enum EarTransition {
+    case rise
+    case fall
+
+    var duration: TimeInterval {
+        switch self {
+        case .rise: 0.06
+        case .fall: 0.25
+        }
+    }
+
+    var curve: CAMediaTimingFunctionName {
+        switch self {
+        case .rise: .linear
+        case .fall: .easeOut
+        }
     }
 }

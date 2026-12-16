@@ -4,20 +4,23 @@ import UserNotifications
 @MainActor
 public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     public let meetings: MeetingsModel
+    public let recording: RecordingModel
     public let navigation: AppNavigation
     let departure: Departure
     private var isPoweringOff = false
     private var powerObserver: (any NSObjectProtocol)?
 
     override public convenience init() {
-        self.init(meetings: MeetingsModel(engines: EnginesModel()))
+        let meetings = MeetingsModel(engines: EnginesModel())
+        self.init(meetings: meetings, recording: RecordingModel(meetings: meetings))
     }
 
-    init(meetings: MeetingsModel) {
+    init(meetings: MeetingsModel, recording: RecordingModel) {
         let navigation = AppNavigation()
         self.meetings = meetings
+        self.recording = recording
         self.navigation = navigation
-        departure = Departure(meetings: meetings, host: QuitAlert { Self.bringBack(navigation) })
+        departure = Departure(meetings: meetings, recording: recording, host: QuitAlert { Self.bringBack(navigation) })
         super.init()
     }
 

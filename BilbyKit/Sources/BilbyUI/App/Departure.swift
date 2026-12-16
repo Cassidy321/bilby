@@ -64,10 +64,12 @@ final class Departure {
 
     private(set) var state = State.idle
     private let meetings: MeetingsModel
+    private let recording: RecordingModel
     private let host: any DepartureHost
 
-    init(meetings: MeetingsModel, host: any DepartureHost) {
+    init(meetings: MeetingsModel, recording: RecordingModel, host: any DepartureHost) {
         self.meetings = meetings
+        self.recording = recording
         self.host = host
         meetings.workChanged = { [weak self] in self?.workChanged() }
     }
@@ -80,7 +82,7 @@ final class Departure {
             meetings.stopAll()
             return .terminateNow
         }
-        guard meetings.isBusy else { return .terminateNow }
+        guard !meetings.jobs.isEmpty else { return .terminateNow }
         if case .asking = state { return .terminateCancel }
         state = .asking(Watch(meetings: Set(meetings.jobs.keys), refusedImports: meetings.refusedImports.count))
         let asked = meetings.jobs.values.filter { !$0.isOnlyAssembling }
@@ -103,6 +105,7 @@ final class Departure {
             host.terminate()
         case .quitWhenDone:
             state = .leavingWhenDone(watch)
+            recording.stopForQuitting()
             host.hide()
             workChanged()
         }
