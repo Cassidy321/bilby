@@ -53,7 +53,7 @@ public struct MainWindow: View {
                         Button(action: navigation.chooseFiles) {
                             Text("Import…", bundle: .module)
                         }
-                        .buttonStyle(.bilby(isSmall: true))
+                        .buttonStyle(.bilby(size: .small))
                         .disabled(!navigation.isMainWindowFree)
                     }
                 }

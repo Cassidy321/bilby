@@ -27,8 +27,19 @@ while IFS= read -r -d '' file; do
   fi
 done < <(find "${APP}/Contents" -type f -perm +111 -print0)
 
-if codesign -d --entitlements - --xml "${APP}" 2>/dev/null | grep -q "get-task-allow"; then
+entitlements="$(codesign -d --entitlements - --xml "${APP}" 2>/dev/null)"
+if grep -q "get-task-allow" <<< "${entitlements}"; then
   echo "The app still has the get-task-allow entitlement" >&2
   failed=1
 fi
+if [ "$(plutil -extract 'com\.apple\.security\.device\.audio-input' raw - <<< "${entitlements}")" != "true" ]; then
+  echo "The app cannot use the microphone: com.apple.security.device.audio-input is missing" >&2
+  failed=1
+fi
+for text in NSMicrophoneUsageDescription NSAudioCaptureUsageDescription; do
+  if [ -z "$(plutil -extract "${text}" raw "${APP}/Contents/Info.plist" 2>/dev/null)" ]; then
+    echo "Missing from Info.plist, so macOS will not ask: ${text}" >&2
+    failed=1
+  fi
+done
 exit "${failed}"

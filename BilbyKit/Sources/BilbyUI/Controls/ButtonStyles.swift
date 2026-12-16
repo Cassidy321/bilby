@@ -8,17 +8,36 @@ struct BilbyButtonStyle: ButtonStyle {
         case danger
     }
 
+    enum Size {
+        case small
+        case regular
+
+        var height: CGFloat {
+            switch self {
+            case .small: ControlHeight.small
+            case .regular: ControlHeight.regular
+            }
+        }
+
+        var padding: CGFloat {
+            switch self {
+            case .small: 9
+            case .regular: Spacing.space3
+            }
+        }
+    }
+
     var kind = Kind.normal
-    var isSmall = false
+    var size = Size.regular
     var fillsWidth = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Surface(kind: kind, isSmall: isSmall, fillsWidth: fillsWidth, configuration: configuration)
+        Surface(kind: kind, size: size, fillsWidth: fillsWidth, configuration: configuration)
     }
 
     private struct Surface: View {
         let kind: Kind
-        let isSmall: Bool
+        let size: Size
         let fillsWidth: Bool
         let configuration: Configuration
         @State private var isHovered = false
@@ -29,14 +48,14 @@ struct BilbyButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .textStyle(isSmall ? .small : kind == .primary ? .strong : .control)
+                .textStyle(size == .small ? .small : kind == .primary ? .strong : .control)
                 .fontWeight(kind == .primary ? .semibold : .medium)
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(ink)
-                .padding(.horizontal, isSmall ? 9 : Spacing.space3)
+                .padding(.horizontal, size.padding)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
-                .frame(height: isSmall ? ControlHeight.small : ControlHeight.regular)
+                .frame(height: size.height)
                 .background {
                     let shape = RoundedRectangle(cornerRadius: Radius.control)
                     shape.fill(fill)
@@ -146,9 +165,9 @@ extension ButtonStyle where Self == BilbyButtonStyle {
     static var bilby: Self { BilbyButtonStyle() }
 
     static func bilby(
-        _ kind: BilbyButtonStyle.Kind = .normal, isSmall: Bool = false, fillsWidth: Bool = false
+        _ kind: BilbyButtonStyle.Kind = .normal, size: BilbyButtonStyle.Size = .regular, fillsWidth: Bool = false
     ) -> Self {
-        BilbyButtonStyle(kind: kind, isSmall: isSmall, fillsWidth: fillsWidth)
+        BilbyButtonStyle(kind: kind, size: size, fillsWidth: fillsWidth)
     }
 }
 

@@ -24,7 +24,7 @@ struct DeletedList: View {
                     Text("Delete All", bundle: .module)
                 }
             }
-            .buttonStyle(.bilby(isSmall: true))
+            .buttonStyle(.bilby(size: .small))
             .disabled(!navigation.isMainWindowFree)
             .padding(.horizontal, 10)
             .padding(.top, Spacing.space2)

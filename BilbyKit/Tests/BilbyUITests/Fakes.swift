@@ -1,3 +1,4 @@
+import BilbyAudio
 import BilbyStorage
 import BilbyTestSupport
 import Foundation
@@ -76,6 +77,49 @@ final class FakeNoticeCenter: NoticeCenter {
 
     func post(_ notice: Notice) async {
         state.withLock { $0.posted.append(notice) }
+    }
+}
+
+final class FakeAccess: Sendable {
+    private struct State {
+        var microphone: MicrophoneAccess
+        var answer = MicrophoneAccess.granted
+        var isHeld = false
+        var questions: [String] = []
+    }
+
+    private let state: OSAllocatedUnfairLock<State>
+
+    init(_ microphone: MicrophoneAccess) {
+        state = OSAllocatedUnfairLock(initialState: State(microphone: microphone))
+    }
+
+    var questions: [String] { state.withLock { $0.questions } }
+
+    func hold() { state.withLock { $0.isHeld = true } }
+
+    func release() { state.withLock { $0.isHeld = false } }
+
+    func set(_ microphone: MicrophoneAccess) { state.withLock { $0.microphone = microphone } }
+
+    func willAnswer(_ answer: MicrophoneAccess) { state.withLock { $0.answer = answer } }
+
+    var access: RecordingAccess {
+        RecordingAccess(
+            microphone: { self.state.withLock { $0.microphone } },
+            askForTheMicrophone: {
+                await self.ask("microphone")
+                return self.state.withLock { state in
+                    if state.microphone == .notAsked { state.microphone = state.answer }
+                    return state.microphone
+                }
+            },
+            askForTheCallAudio: { await self.ask("call audio") })
+    }
+
+    private func ask(_ question: String) async {
+        state.withLock { $0.questions.append(question) }
+        while state.withLock({ $0.isHeld }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
     }
 }
 

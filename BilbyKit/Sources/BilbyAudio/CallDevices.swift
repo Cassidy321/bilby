@@ -21,7 +21,7 @@ struct CallDevices: Sendable {
     static let mac = CallDevices(
         availableCapacity: { try await ImportantUsage.capacity(at: $0) }, sleep: PowerAssertions(), timer: HostTimer(),
         wallClock: { Date() },
-        microphoneAccess: { await EngineMicrophone.requestAccess() }, microphone: { EngineMicrophone() },
+        microphoneAccess: { await MicrophoneAccess.ask() == .granted }, microphone: { EngineMicrophone() },
         tap: { ProcessTap() }, ongoingCall: { await AudioProcesses.ongoingCall() },
         builtInSpeakers: { await DefaultOutput.playsThroughBuiltInSpeakers() },
         silenceGrace: SystemTrack.silenceGrace)
