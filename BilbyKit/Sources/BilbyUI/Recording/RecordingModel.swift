@@ -1,0 +1,185 @@
+import AppKit
+import BilbyAudio
+import BilbyCore
+import BilbyEngines
+import BilbyStorage
+import Observation
+import os
+
+protocol CallRecording: Sendable {
+    var statuses: AsyncStream<CallStatus> { get }
+    func start(title: String, id: UUID) async throws -> UUID
+    func stop(_ reason: Recording.StopReason) async throws
+}
+
+extension CallRecorder: CallRecording {}
+
+struct RecordingTools: Sendable {
+    var recorder: @Sendable (MeetingStore) -> any CallRecording = { CallRecorder(store: $0) }
+    var callApp: @Sendable () async -> CallApp? = { await AudioProcesses.ongoingCall()?.app }
+    var now: @Sendable () -> ContinuousClock.Instant = { .now }
+}
+
+@MainActor
+@Observable
+public final class RecordingModel {
+    private struct Session {
+        let recording: OngoingRecording
+        let recorder: any CallRecording
+        let pressedAt: ContinuousClock.Instant
+        var isSent = true
+    }
+
+    static let secondPress = Duration.milliseconds(400)
+    static let pressAfterTheEnd = Duration.seconds(1)
+
+    var spaceLeft: Int64?
+    let permissions: RecordingPermissions
+    private let meetings: MeetingsModel
+    private let tools: RecordingTools
+    private var session: Session?
+    private var endedAt: ContinuousClock.Instant?
+    private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "recording")
+
+    init(
+        meetings: MeetingsModel, permissions: RecordingPermissions = RecordingPermissions(),
+        tools: RecordingTools = RecordingTools()
+    ) {
+        self.meetings = meetings
+        self.permissions = permissions
+        self.tools = tools
+    }
+
+    var current: OngoingRecording? { session?.recording }
+
+    var isSettingUp: Bool { current == nil && meetings.isRecordingInFront }
+
+    var isShown: Bool { current != nil && meetings.isRecordingInFront }
+
+    func record() {
+        guard current == nil else { return meetings.showRecording() }
+        switch permissions.microphone {
+        case .granted where permissions.hasAskedForCallAudio:
+            start()
+        case .granted, .notAsked, .denied:
+            meetings.showRecording()
+        case nil:
+            Task {
+                await permissions.refresh()
+                record()
+            }
+        }
+    }
+
+    func startFromSetup() {
+        if current == nil, permissions.microphone == .granted { start() }
+    }
+
+    func stop(orElse cancel: () -> Void) {
+        if isShown {
+            stop()
+        } else if endedAt.map({ $0.duration(to: tools.now()) >= Self.pressAfterTheEnd }) ?? true {
+            cancel()
+        }
+    }
+
+    func stop() {
+        guard let session, session.pressedAt.duration(to: tools.now()) >= Self.secondPress else { return }
+        close(session)
+    }
+
+    func stopForQuitting() {
+        session?.isSent = false
+        if let session { close(session) }
+    }
+
+    private func close(_ session: Session) {
+        guard !session.recording.isStopping else { return }
+        showStopped(session.recording)
+        Task {
+            do {
+                try await session.recorder.stop(.user)
+            } catch {
+                logger.error("Recording not closed: \(error)")
+            }
+        }
+    }
+
+    private func showStopped(_ recording: OngoingRecording) {
+        guard !recording.isStopping else { return }
+        recording.stop()
+        let length = Wording.spokenLength(Double(recording.seconds))
+        meetings.announce(localized("Recording stopped after \(length)"), .high)
+    }
+
+    private func follow(_ recording: OngoingRecording, _ statuses: AsyncStream<CallStatus>) async {
+        for await status in statuses {
+            recording.show(status)
+            if case .stopped = status.phase { showStopped(recording) }
+        }
+    }
+
+    private func start() {
+        let recording = OngoingRecording(startedAt: .now)
+        let recorder = tools.recorder(meetings.store)
+        let startedFromSetup = meetings.showsRecording
+        session = Session(recording: recording, recorder: recorder, pressedAt: tools.now())
+        meetings.startsRecording(recording.id)
+        meetings.showRecording()
+        let firstTitle = recording.title
+        let naming = Task { await name(recording) }
+        Task {
+            let following = Task { await follow(recording, recorder.statuses) }
+            do {
+                _ = try await recorder.start(title: firstTitle, id: recording.id)
+            } catch {
+                following.cancel()
+                return didNotStart(error, returnsToSetup: startedFromSetup)
+            }
+            permissions.callAudioWasAsked()
+            if !recording.isStopping { meetings.announce(localized("Recording started"), .high) }
+            Task {
+                await naming.value
+                guard current === recording, recording.title != firstTitle else { return }
+                meetings.saveTitle(recording.title, of: recording.id, revertingTo: firstTitle)
+            }
+            await following.value
+            finish(recording)
+        }
+    }
+
+    private func name(_ recording: OngoingRecording) async {
+        guard let app = await tools.callApp(), current === recording, !recording.isStopping else { return }
+        recording.name(after: app)
+    }
+
+    private func finish(_ recording: OngoingRecording) {
+        let wasInFront = isShown
+        let engine = session?.isSent == true ? meetings.engines.defaultEngine : nil
+        session = nil
+        endedAt = tools.now()
+        meetings.finish(recording.meeting, with: engine?.id)
+        if wasInFront {
+            meetings.reveal(recording.id)
+        } else if meetings.showsRecording {
+            meetings.open(recording.id)
+        }
+    }
+
+    private func didNotStart(_ error: any Error, returnsToSetup: Bool) {
+        logger.error("Recording not started: \(error)")
+        session = nil
+        endedAt = tools.now()
+        meetings.recordingDidNotStart()
+        if case CallRecorder.StartError.microphoneDenied = error {
+            permissions.microphoneWasRefused()
+            return meetings.showRecording()
+        }
+        if !returnsToSetup { meetings.closeRecording() }
+        switch error {
+        case CallRecorder.StartError.stopped: break
+        case CallRecorder.StartError.notEnoughSpace(let available): spaceLeft = available
+        default: meetings.failure = localized("Bilby couldn’t start recording: \(error.localizedDescription)")
+        }
+    }
+}

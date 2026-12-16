@@ -4,57 +4,30 @@ public struct Ears: View {
     private let voice: Double?
     private let call: Double?
     private let size: EarsSize
+    private let isInCall: Bool
 
-    public init(voice: Double?, call: Double?, size: EarsSize) {
+    public init(voice: Double?, call: Double?, size: EarsSize, isInCall: Bool = true) {
         self.voice = EarMotion.normalized(voice)
         self.call = EarMotion.normalized(call)
         self.size = size
+        self.isInCall = isInCall
     }
 
     public var body: some View {
-        HStack(alignment: .bottom, spacing: size.gap) {
+        HStack(spacing: size.gap) {
             Ear(level: voice, side: .voice, size: size)
+                .frame(width: size.width, height: size.maxHeight)
             Ear(level: call, side: .call, size: size)
+                .frame(width: size.width, height: size.maxHeight)
         }
-        .frame(height: size.maxHeight, alignment: .bottom)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Levels", bundle: .module))
         .accessibilityValue(
-            Text("your voice: \(EarLevel(voice).name), the call: \(EarLevel(call).name)", bundle: .module)
+            isInCall
+                ? Text("your voice: \(EarLevel(voice).name), the call: \(EarLevel(call).name)", bundle: .module)
+                : Text("your voice: \(EarLevel(voice).name), Mac audio: \(EarLevel(call).name)", bundle: .module)
         )
         .accessibilityAddTraits(.updatesFrequently)
-    }
-}
-
-private struct Ear: View {
-    let level: Double?
-    let side: EarSide
-    let size: EarsSize
-    @State private var shown: Double?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(level: Double?, side: EarSide, size: EarsSize) {
-        self.level = level
-        self.side = side
-        self.size = size
-        _shown = State(initialValue: level)
-    }
-
-    var body: some View {
-        Capsule(style: .circular)
-            .fill(shown == nil ? size.flatColor : Color(.saffron))
-            .frame(width: size.width, height: EarMotion.height(level: shown, size: size))
-            .rotationEffect(EarMotion.tilt(level: shown, side: side), anchor: .bottom)
-            .onChange(of: level) { old, new in
-                let animation = EarMotion.animation(
-                    from: EarMotion.height(level: old, size: size),
-                    to: EarMotion.height(level: new, size: size),
-                    reduceMotion: reduceMotion
-                )
-                withAnimation(animation) {
-                    shown = new
-                }
-            }
     }
 }
 

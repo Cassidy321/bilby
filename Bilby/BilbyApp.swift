@@ -9,7 +9,8 @@ struct BilbyApp: App {
     var body: some Scene {
         Window("Bilby", id: "main") {
             MainWindow(
-                meetings: app.meetings, navigation: app.navigation, automaticUpdates: $updater.automaticallyChecks
+                meetings: app.meetings, recording: app.recording, navigation: app.navigation,
+                automaticUpdates: $updater.automaticallyChecks
             )
             .onAppear(perform: updater.start)
         }
@@ -19,7 +20,7 @@ struct BilbyApp: App {
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesButton(updater: updater)
             }
-            BilbyCommands(meetings: app.meetings, navigation: app.navigation)
+            BilbyCommands(meetings: app.meetings, recording: app.recording, navigation: app.navigation)
         }
     }
 }

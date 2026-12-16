@@ -5,12 +5,14 @@ import SwiftUI
 
 public struct BilbyCommands: Commands {
     let meetings: MeetingsModel
+    let recording: RecordingModel
     let navigation: AppNavigation
 
     private var engines: EnginesModel { meetings.engines }
 
-    public init(meetings: MeetingsModel, navigation: AppNavigation) {
+    public init(meetings: MeetingsModel, recording: RecordingModel, navigation: AppNavigation) {
         self.meetings = meetings
+        self.recording = recording
         self.navigation = navigation
     }
 
@@ -19,10 +21,11 @@ public struct BilbyCommands: Commands {
             SettingsCommand(navigation: navigation)
         }
         CommandGroup(after: .newItem) {
+            RecordCommand(recording: recording, navigation: navigation)
             ImportCommand(navigation: navigation)
         }
         CommandMenu(Text("Meeting", bundle: .module)) {
-            MeetingCommands(meetings: meetings, navigation: navigation)
+            MeetingCommands(meetings: meetings, recording: recording, navigation: navigation)
         }
         CommandGroup(before: .sidebar) {
             SettingsTabCommands(navigation: navigation)
@@ -49,6 +52,24 @@ private struct SettingsCommand: View {
     }
 }
 
+private struct RecordCommand: View {
+    let recording: RecordingModel
+    let navigation: AppNavigation
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button {
+            guard navigation.isMainWindowFree, !NSApp.currentEvent.isKeyRepeat else { return }
+            openWindow(id: "main")
+            recording.record()
+        } label: {
+            recording.current == nil ? Text("Record", bundle: .module) : Text("Show Recording", bundle: .module)
+        }
+        .keyboardShortcut("n")
+        .disabled(!navigation.isMainWindowFree)
+    }
+}
+
 private struct ImportCommand: View {
     let navigation: AppNavigation
     @Environment(\.openWindow) private var openWindow
@@ -67,7 +88,9 @@ private struct ImportCommand: View {
 
 private struct MeetingCommands: View {
     let meetings: MeetingsModel
+    let recording: RecordingModel
     let navigation: AppNavigation
+    @Environment(\.openWindow) private var openWindow
 
     private var actions: [StatusCard.Action] {
         guard let meeting else { return [] }
@@ -87,13 +110,17 @@ private struct MeetingCommands: View {
         .keyboardShortcut("r")
         .disabled(start == nil)
         Button {
-            run(cancel)
+            guard navigation.isMainWindowFree, !NSApp.currentEvent.isKeyRepeat else { return }
+            if recording.isShown { openWindow(id: "main") }
+            recording.stop { run(cancel) }
         } label: {
-            cancel == .cancelImport
-                ? Text("Cancel Import", bundle: .module) : Text("Cancel Transcription", bundle: .module)
+            recording.isShown
+                ? Text("Stop Recording", bundle: .module)
+                : cancel == .cancelImport
+                    ? Text("Cancel Import", bundle: .module) : Text("Cancel Transcription", bundle: .module)
         }
         .keyboardShortcut(".")
-        .disabled(cancel == nil)
+        .disabled(recording.isShown ? !navigation.isMainWindowFree : cancel == nil)
         ForEach([StatusCard.Action.changeKey, .editEngine], id: \.self) { repair in
             Button {
                 run(repair)
@@ -148,7 +175,7 @@ private struct MeetingCommands: View {
             deleted == nil ? Text("Delete", bundle: .module) : Text("Delete Forever", bundle: .module)
         }
         .keyboardShortcut(.delete, modifiers: .command)
-        .disabled(meetings.renamingID != nil || deleted == nil && meeting.map(meetings.canDelete) != true)
+        .disabled(meetings.renamingID != nil || deleted == nil && meeting == nil)
     }
 
     private var shown: Meeting? {

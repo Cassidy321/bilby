@@ -75,7 +75,6 @@ extension MeetingsModel {
     static let patienceWithoutHistory: TimeInterval = 600
 
     func card(for meeting: Meeting, now: Date) -> StatusCard? {
-        guard meeting.id != recordingInProgress else { return nil }
         if let job = jobs[meeting.id] { return card(for: meeting, job: job, now: now) }
         if isFromNewerBilby(meeting) { return readOnlyCard(for: meeting) }
         if meeting.needsAssembly, let problem = problem(of: meeting) { return assemblyCard(for: problem, of: meeting) }

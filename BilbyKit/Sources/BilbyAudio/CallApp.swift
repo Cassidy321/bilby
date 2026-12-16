@@ -6,10 +6,17 @@ import os
 public struct CallApp: Hashable, Sendable {
     public var name: String
     public var bundleIdentifier: String?
+    public var isBrowser: Bool
 
-    public init(name: String, bundleIdentifier: String? = nil) {
+    public init(name: String, bundleIdentifier: String? = nil, isBrowser: Bool = false) {
         self.name = name
         self.bundleIdentifier = bundleIdentifier
+        self.isBrowser = isBrowser
+    }
+
+    static func opensWebPages(_ info: [String: Any]?) -> Bool {
+        let types = info?["CFBundleURLTypes"] as? [[String: Any]] ?? []
+        return types.contains { ($0["CFBundleURLSchemes"] as? [String])?.contains("https") == true }
     }
 }
 
@@ -121,6 +128,8 @@ package enum AudioProcesses {
     private static func runningApp(at url: URL) -> CallApp? {
         let app = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.path == url.path }
         guard let app, let name = app.localizedName else { return nil }
-        return CallApp(name: name, bundleIdentifier: app.bundleIdentifier)
+        return CallApp(
+            name: name, bundleIdentifier: app.bundleIdentifier,
+            isBrowser: CallApp.opensWebPages(Bundle(url: url)?.infoDictionary))
     }
 }

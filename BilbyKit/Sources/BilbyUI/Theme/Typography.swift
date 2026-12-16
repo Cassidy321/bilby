@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum TextStyle {
+    case counter
     case title
     case heading
     case column
@@ -14,6 +15,7 @@ enum TextStyle {
 
     var font: Font {
         switch self {
+        case .counter: .system(size: 48, weight: .bold, design: .rounded)
         case .title: .system(size: 28, weight: .heavy, design: .rounded)
         case .heading: .system(size: 21, weight: .heavy, design: .rounded)
         case .column: .system(size: 17, weight: .bold, design: .rounded)
@@ -29,6 +31,7 @@ enum TextStyle {
 
     var tracking: CGFloat {
         switch self {
+        case .counter: -0.96
         case .title: -0.7
         case .heading: -0.5
         case .column: -0.34

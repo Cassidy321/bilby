@@ -38,12 +38,19 @@ enum RecordingSize {
     static let setup: CGFloat = 470
     static let setupTop: CGFloat = 60
     static let buttonDot: CGFloat = 8
+    static let dot: CGFloat = 9
+    static let stageTop: CGFloat = 34
+    static let side: CGFloat = 196
+    static let sources: CGFloat = 128
+    static let stopButton: CGFloat = 116
+    static let facts: CGFloat = 520
 }
 
 enum ControlHeight {
     static let small: CGFloat = 22
     static let regular: CGFloat = 26
     static let row: CGFloat = 30
+    static let large: CGFloat = 32
     static let engineButton: CGFloat = 34
 }
 

@@ -5,6 +5,7 @@ import SwiftUI
 
 struct MeetingDetail: View {
     let meetings: MeetingsModel
+    let recording: RecordingModel
     let navigation: AppNavigation
     let focusList: () -> Void
 
@@ -13,6 +14,15 @@ struct MeetingDetail: View {
     var body: some View {
         if let invitation = meetings.invitation {
             EmptyColumn(title: Text(invitation.title), message: Text(invitation.message))
+        } else if meetings.isRecordingInFront {
+            if let current = recording.current {
+                RecordingView(recording: current, engines: engines, stop: recording.stop)
+                    .id(current.id)
+            } else {
+                RecordingSetup(
+                    permissions: recording.permissions, record: recording.startFromSetup,
+                    cancel: meetings.closeRecording)
+            }
         } else if let meeting = meetings.shownMeeting {
             MeetingPage(meetings: meetings, meeting: meeting, navigation: navigation, focusList: focusList)
                 .id(meeting.id)
@@ -276,7 +286,7 @@ enum MeetingMenu {
             .separator,
             .item(
                 MenuItem(
-                    title: localized("Delete"), symbol: "trash", shortcut: "⌘⌫", isEnabled: meetings.canDelete(meeting)
+                    title: localized("Delete"), symbol: "trash", shortcut: "⌘⌫"
                 ) {
                     meetings.moveToTrash(meeting.id)
                 }),

@@ -30,7 +30,7 @@ struct DepartureTests {
             tester: EngineTester(client: client, workFolder: folder),
             defaults: try Scratch.defaults())
         model = try Self.makeModel(engines: engines, store: store, client: client, folder: folder)
-        departure = Departure(meetings: model, host: host)
+        departure = Departure(meetings: model, recording: RecordingModel(meetings: model), host: host)
         Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
     }
 
@@ -206,7 +206,7 @@ struct DepartureTests {
     }
 
     @Test func closingTheWindowKeepsBilbyRunningOnlyWhileItWorks() async throws {
-        let app = BilbyAppDelegate(meetings: model)
+        let app = BilbyAppDelegate(meetings: model, recording: RecordingModel(meetings: model))
         await model.load()
         #expect(app.applicationShouldTerminateAfterLastWindowClosed(NSApplication.shared))
 

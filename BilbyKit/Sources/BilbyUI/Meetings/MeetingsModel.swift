@@ -37,7 +37,8 @@ public final class MeetingsModel {
     private(set) var listFocusRequests = 0
     private(set) var countedDurations: [UUID: TimeInterval] = [:]
     private var newerRecordings: Set<UUID> = []
-    var recordingInProgress: UUID?
+    private(set) var showsRecording = false
+    private(set) var recordingInProgress: UUID?
     var selectedID: UUID?
     var deletedSelectionID: UUID?
     var hover: FileHover?
@@ -92,13 +93,17 @@ public final class MeetingsModel {
         }
     }
 
-    var isBusy: Bool { !jobs.isEmpty }
+    var isBusy: Bool { !jobs.isEmpty || recordingInProgress != nil }
 
-    var selected: Meeting? { meeting(selectedID) }
+    var selected: Meeting? { meeting(openID) }
 
     var selectedDeleted: Meeting? { deletedMeeting(deletedSelectionID) }
 
     var shownMeeting: Meeting? { section == .recentlyDeleted ? selectedDeleted : selected }
+
+    var openID: UUID? { showsRecording ? nil : selectedID }
+
+    var isRecordingInFront: Bool { showsRecording && section == .meetings }
 
     var sections: [SidebarSection] { deleted.isEmpty ? [.meetings] : SidebarSection.allCases }
 
@@ -114,6 +119,21 @@ public final class MeetingsModel {
         guard sections.contains(section) else { return }
         self.section = section
         if section == .recentlyDeleted, selectedDeleted == nil { deletedSelectionID = deleted.first?.id }
+    }
+
+    func open(_ id: UUID?) {
+        showsRecording = false
+        selectedID = id
+    }
+
+    func showRecording() {
+        section = .meetings
+        showsRecording = true
+    }
+
+    func closeRecording() {
+        if isRecordingInFront { listFocusRequests += 1 }
+        showsRecording = false
     }
 
     public func load() async {
@@ -133,7 +153,8 @@ public final class MeetingsModel {
         }
         do {
             let stored = try await store.meetings()
-            meetings = (meetings + stored.filter { meeting($0.id) == nil }).sorted(by: Meeting.newestFirst)
+            let missing = stored.filter { meeting($0.id) == nil && $0.id != recordingInProgress }
+            meetings = (meetings + missing).sorted(by: Meeting.newestFirst)
             let shown = defaults.string(forKey: Self.shownAtLaunchKey).flatMap(UUID.init(uuidString:))
             if shown != nil { defaults.removeObject(forKey: Self.shownAtLaunchKey) }
             if meeting(selectedID) == nil { selectedID = meeting(shown)?.id ?? meetings.first?.id }
@@ -154,7 +175,7 @@ public final class MeetingsModel {
 
     private func recoverRecordings() async {
         for meeting in await store.unfinishedRecordings(among: meetings)
-        where meeting.id != recordingInProgress && jobs[meeting.id] == nil && self.meeting(meeting.id) != nil {
+        where jobs[meeting.id] == nil && self.meeting(meeting.id) != nil {
             if meeting.needsAssembly { assembleLater(meeting.id) } else { eraseSegments(of: meeting.id) }
         }
         startWaitingJobs()
@@ -174,8 +195,21 @@ public final class MeetingsModel {
         }
     }
 
+    func startsRecording(_ id: UUID) {
+        recordingInProgress = id
+        stayAwakeWhileBusy()
+    }
+
+    func recordingDidNotStart() {
+        recordingInProgress = nil
+        startWaitingJobs()
+    }
+
     func finish(_ meeting: Meeting, with engineID: UUID?) {
-        if recordingInProgress == meeting.id { recordingInProgress = nil }
+        defer {
+            if recordingInProgress == meeting.id { recordingInProgress = nil }
+            startWaitingJobs()
+        }
         guard countedDurations[meeting.id] == nil, deletedMeeting(meeting.id) == nil,
             self.meeting(meeting.id)?.needsAssembly != false
         else { return }
@@ -189,7 +223,6 @@ public final class MeetingsModel {
         } else {
             assembleLater(meeting.id, engineID: engineID)
         }
-        startWaitingJobs()
     }
 
     private func followDays() {
@@ -218,7 +251,7 @@ public final class MeetingsModel {
                 id: draft.meeting.id, turn: nextTurn(), engineID: engineID, importing: draft.file)
         }
         meetings = (drafts.map(\.meeting) + meetings).sorted(by: Meeting.newestFirst)
-        selectedID = first.meeting.id
+        open(first.meeting.id)
         section = .meetings
         announce(
             drafts.count == 1
@@ -344,7 +377,7 @@ public final class MeetingsModel {
     func reveal(_ id: UUID) {
         guard meeting(id) != nil || !isLoaded else { return }
         show(.meetings)
-        selectedID = id
+        open(id)
         listFocusRequests += 1
     }
 
@@ -380,7 +413,7 @@ public final class MeetingsModel {
     }
 
     func canTranscribe(_ meeting: Meeting) -> Bool {
-        jobs[meeting.id] == nil && !isFromNewerBilby(meeting) && meeting.id != recordingInProgress
+        jobs[meeting.id] == nil && !isFromNewerBilby(meeting)
             && reading(of: meeting.id) != .newer
     }
 
@@ -422,7 +455,7 @@ public final class MeetingsModel {
 
     func startRenaming(_ id: UUID) {
         guard let meeting = meeting(id), canRename(meeting) else { return }
-        selectedID = id
+        open(id)
         renamingID = id
     }
 
@@ -443,7 +476,7 @@ public final class MeetingsModel {
         saveTitle(title, of: id, revertingTo: previous)
     }
 
-    private func saveTitle(_ title: String, of id: UUID, revertingTo previous: String) {
+    func saveTitle(_ title: String, of id: UUID, revertingTo previous: String) {
         onDisk(id) { [store] in
             do {
                 try await store.update(id) { $0.title = title }
@@ -456,10 +489,6 @@ public final class MeetingsModel {
                 self.failure = localized("Bilby couldn’t rename “\(kept)”: \(error.localizedDescription)")
             }
         }
-    }
-
-    func canDelete(_ meeting: Meeting) -> Bool {
-        meeting.id != recordingInProgress
     }
 
     func moveToTrash(_ id: UUID, at date: Date = .now) {
@@ -500,7 +529,7 @@ public final class MeetingsModel {
     }
 
     private func moveToTrash(_ id: UUID, at date: Date, undoName: String) {
-        guard let listed = meeting(id), canDelete(listed) else { return }
+        guard meeting(id) != nil else { return }
         if renamingID == id { renamingID = nil }
         let job = jobs[id]
         let source = job?.isImporting == true ? job?.source : nil
@@ -557,7 +586,7 @@ public final class MeetingsModel {
             jobs[meeting.id] = MeetingJob(
                 id: meeting.id, turn: nextTurn(), engineID: engines.defaultEngine?.id, importing: source)
         }
-        selectedID = meeting.id
+        open(meeting.id)
         if announces { announce(localized("\(meeting.title) recovered"), .high) }
         registerUndo(undoName, for: meeting.id) { $0.moveToTrash(meeting.id, at: .now, undoName: undoName) }
         if source == nil {
@@ -780,7 +809,7 @@ public final class MeetingsModel {
     }
 
     private func stayAwakeWhileBusy() {
-        if jobs.isEmpty {
+        if !isBusy {
             activity.map(ProcessInfo.processInfo.endActivity)
             activity = nil
         } else if activity == nil {
