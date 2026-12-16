@@ -87,7 +87,7 @@ Each failure is put in one class, with one action in the interface:
 
 A failure is forgotten when its cause changes: a new key for the account clears `unauthorized`, a new model, parameters or upload limit clears that engine's `rejected`, `unreadable` and `tooLarge`. This holds for a request already sent with the old key or settings. The meeting goes back to `none`, or to its last transcript.
 
-An empty text for one track of a call is not a failure: a microphone that only heard a keyboard gives one. When one track fails, the other upload stops, and a retry sends both again.
+An empty text for one track of a call is not a failure: a microphone that only heard a keyboard gives one. When one track fails, Bilby waits for the other and keeps its answer in memory, so a retry only sends the missing track. A new key or upload limit keeps that answer; another URL, model or parameters, a cancel or a restart does not. When both tracks fail, the failure shown is the one the user can fix (`unauthorized`, `tooLarge`), else the microphone's.
 
 `alreadyRunning` is shown when a second transcription of the same meeting is refused. It is never written to `meeting.json`.
 

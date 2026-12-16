@@ -443,6 +443,7 @@ public final class MeetingsModel {
         guard let meeting = meeting(id) else { return }
         remove(id)
         forgetCause(of: id)
+        transcriber.forgetAnswers(for: id)
         if copiedID == id { copiedID = nil }
         if reading?.id == id { reading = nil }
         listFocusRequests += 1
@@ -592,6 +593,7 @@ public final class MeetingsModel {
 
     private func stop(_ job: MeetingJob) {
         jobs.removeValue(forKey: job.id)
+        transcriber.forgetAnswers(for: job.id)
         let task = job.task
         task?.cancel()
         guard !job.isImporting else {
@@ -703,7 +705,7 @@ public final class MeetingsModel {
 
     private func leavesInTwoTracks(_ id: UUID, with engineID: UUID) -> Bool {
         guard meeting(id)?.origin.kind == .recorded, let engine = engines.engine(engineID) else { return false }
-        return !engines.lacksTimes(engine)
+        return !engines.lacksTimes(engine) && !transcriber.hasAnswers(for: id)
     }
 
     private func stayAwakeWhileBusy() {
@@ -811,7 +813,10 @@ public final class MeetingsModel {
         case .preparingCall(let done):
             job.step = .preparingCall(done)
         case .uploadingCall(let tracks):
-            if case .preparingCall = job.step { announce(uploading, .medium) }
+            switch job.step {
+            case .preparing, .preparingCall: announce(uploading, .medium)
+            default: break
+            }
             job.step = .uploadingCall(tracks)
         case .transcribingCall(let tracks):
             if !job.isTranscriptionAnnounced {

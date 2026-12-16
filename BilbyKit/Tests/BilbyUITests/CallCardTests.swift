@@ -267,6 +267,34 @@ struct CallCardTests {
             ])
     }
 
+    @Test(arguments: Recording.Track.allCases)
+    func tryingAgainShowsOnlyTheTrackThatLeaves(missing: Recording.Track) async throws {
+        let engine = addEngine(answering: nil)
+        let id = try await failOneTrack(missing, with: engine)
+        said.withLock { $0.removeAll() }
+        let place = try place(of: engine)
+        try answer([:], from: engine)
+        isHeld.withLock { $0 = true }
+
+        model.transcribe([id], with: engine)
+        #expect(model.jobs[id]?.step == .preparing(0))
+        isHeld.withLock { $0 = false }
+        try await wait { isUploading(id) }
+
+        let card = try card(of: id)
+        #expect(card.tracks.map(\.name) == [missing == .microphone ? localized("Your voice") : localized("The call")])
+        #expect(
+            card.number
+                == localized(
+                    "\(Wording.megabytes(0, digits: 1...1)) of \(Wording.megabytes(1_000_000, digits: 1...1)) MB"))
+        #expect(
+            card.note
+                == (missing == .microphone
+                    ? localized("The call is already transcribed: only your voice is going to \(place).")
+                    : localized("Your voice is already transcribed: only the call is going to \(place).")))
+        #expect(said.withLock { $0 } == [localized("\("Appel"): uploading to \("Mini")")])
+    }
+
     @Test func aRefusedUploadOfACallDoesNotInventItsSize() async throws {
         let engine = addEngine(answering: nil)
         let id = try await failOneTrack(.system, status: 413, with: engine)
@@ -278,10 +306,51 @@ struct CallCardTests {
                 )))
     }
 
-    @Test func aTrackInSeveralPiecesIsAnnouncedOnce() async throws {
-        let engine = addEngine(answering: Self.answer())
-        chunks.withLock { $0 = [.microphone: 3] }
+    @Test func cancellingWhileWaitingForgetsTheAnswerAlreadyReceived() async throws {
+        let engine = addEngine(answering: nil)
+        let others = [try await recorded(loading: false), try await recorded(loading: false)]
+        let id = try await failOneTrack(.system, with: engine)
+        try answer([:], from: engine)
+        model.transcribe(others, with: engine)
+        try await wait { sent.withLock { $0.count } == 6 }
+
+        model.transcribe([id], with: engine)
+        #expect(model.jobs[id]?.step == .queued)
+        for meeting in [id] + others { model.cancel(meeting) }
+        await model.diskWorkDone(for: id)
+        try answer(
+            ["microphone-1.m4a": (200, Self.answer()), "system-1.m4a": (200, Self.answer())], from: engine)
+        model.transcribe([id], with: engine)
+        try await wait { model.jobs.isEmpty }
+
+        #expect(sent.withLock { $0.dropFirst(6).sorted() } == ["microphone-1.m4a", "system-1.m4a"])
+    }
+
+    @Test func deletingForgetsTheAnswerAlreadyReceived() async throws {
+        let engine = addEngine(answering: nil)
+        let id = try await failOneTrack(.system, with: engine)
+
+        model.moveToTrash(id)
+        model.putBack(id)
+        await model.diskWorkDone(for: id)
+        try answer(
+            ["microphone-1.m4a": (200, Self.answer()), "system-1.m4a": (200, Self.answer())], from: engine)
+        model.transcribe([id], with: engine)
+        try await wait { model.jobs.isEmpty }
+
+        #expect(sent.withLock { $0.dropFirst(2).sorted() } == ["microphone-1.m4a", "system-1.m4a"])
+    }
+
+    @Test func aTrackInSeveralPiecesIsAnnouncedOnceWhenTryingAgain() async throws {
+        let engine = addEngine(answering: nil)
+        chunks.withLock { $0 = [.microphone: 2] }
         let id = try await recorded()
+        let heard = (status: 200, body: Self.answer())
+        try answer(["microphone-1.m4a": heard, "microphone-2.m4a": heard, "system-1.m4a": (500, "")], from: engine)
+        model.transcribe([id], with: engine)
+        try await wait { model.jobs.isEmpty }
+        said.withLock { $0.removeAll() }
+        try answer(["system-1.m4a": heard], from: engine)
 
         model.transcribe([id], with: engine)
         try await wait { model.jobs.isEmpty }
