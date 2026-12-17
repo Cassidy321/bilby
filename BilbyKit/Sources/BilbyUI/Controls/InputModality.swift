@@ -8,6 +8,9 @@ final class InputModality {
     static let shared = InputModality()
 
     private(set) var isKeyboard = false
+    @ObservationIgnored private var focusedPressables: Set<UUID> = []
+
+    var isOnPressable: Bool { isKeyboard && !focusedPressables.isEmpty }
 
     private init() {
         _ = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { event in
@@ -16,7 +19,11 @@ final class InputModality {
         }
     }
 
-    private func follow(_ event: NSEvent) {
+    func setPressable(_ id: UUID, isFocused: Bool) {
+        if isFocused { focusedPressables.insert(id) } else { focusedPressables.remove(id) }
+    }
+
+    func follow(_ event: NSEvent) {
         let keyboard =
             event.type == .keyDown
             ? isKeyboard
@@ -35,7 +42,7 @@ final class InputModality {
         if modifiers.contains(.command) { return true }
         return [
             NSTabCharacter, NSBackTabCharacter, NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSLeftArrowFunctionKey,
-            NSRightArrowFunctionKey, NSCarriageReturnCharacter, NSEnterCharacter, 0x1B, 0x20,
+            NSRightArrowFunctionKey, NSCarriageReturnCharacter, NSEnterCharacter, 0x1B,
         ].contains(Int(scalar.value))
     }
 }
@@ -61,6 +68,22 @@ extension NSEvent? {
 extension View {
     func focusRing(_ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2) -> some View {
         modifier(FocusRing(isFocused: isFocused, radius: radius, offset: offset))
+    }
+
+    func pressableFocus(_ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2) -> some View {
+        focusRing(isFocused, radius: radius, offset: offset)
+            .modifier(PressableFocus(isFocused: isFocused))
+    }
+}
+
+private struct PressableFocus: ViewModifier {
+    let isFocused: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isFocused) { InputModality.shared.setPressable(id, isFocused: isFocused) }
+            .onDisappear { InputModality.shared.setPressable(id, isFocused: false) }
     }
 }
 

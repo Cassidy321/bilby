@@ -33,7 +33,7 @@ public final class AppNavigation {
 
     var isMainWindowFree: Bool { settings == nil && dialog == nil && !isChoosingFiles }
 
-    var canRecord: Bool { isMainWindowFree && !isAskingToQuit }
+    var acceptsCommands: Bool { isMainWindowFree && !isAskingToQuit }
 
     public func openSettings(_ tab: SettingsTab? = nil) {
         guard dialog == nil else { return }

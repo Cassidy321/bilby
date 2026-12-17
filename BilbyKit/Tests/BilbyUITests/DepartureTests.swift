@@ -336,12 +336,12 @@ struct DepartureTests {
             present: { _, _, handler in finish = handler })
 
         quitAlert.ask(QuitQuestion(recordedFor: 724, isInCall: true)) { _ in }
-        #expect(!navigation.canRecord)
+        #expect(!navigation.acceptsCommands)
         finish?(.alertFirstButtonReturn)
-        #expect(navigation.canRecord)
+        #expect(navigation.acceptsCommands)
 
         quitAlert.ask(QuitQuestion(recordedFor: 724, isInCall: true)) { _ in }
         quitAlert.dismissQuestion()
-        #expect(navigation.canRecord)
+        #expect(navigation.acceptsCommands)
     }
 }

@@ -231,6 +231,16 @@
         }
       }
     },
+    "%@ of %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sur %2$@"
+          }
+        }
+      }
+    },
     "%@ of %@ MB" : {
       "localizations" : {
         "fr" : {
@@ -977,6 +987,36 @@
         }
       }
     },
+    "Back 5 s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reculer de 5 s"
+          }
+        }
+      }
+    },
+    "Back 5 s (⌥←)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reculer de 5 s (⌥←)"
+          }
+        }
+      }
+    },
+    "Back 5 Seconds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reculer de 5 secondes"
+          }
+        }
+      }
+    },
     "Bilby can finish in the background, then close. If you quit now, the audio is kept and Bilby starts again the next time it opens." : {
       "localizations" : {
         "fr" : {
@@ -1023,6 +1063,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby ne peut pas lire l’audio de cette réunion"
+          }
+        }
+      }
+    },
+    "Bilby can’t read the audio of this meeting." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne peut pas lire l’audio de cette réunion."
           }
         }
       }
@@ -1973,6 +2023,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pour ta voix."
+          }
+        }
+      }
+    },
+    "Forward 5 s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avancer de 5 s"
+          }
+        }
+      }
+    },
+    "Forward 5 s (⌥→)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avancer de 5 s (⌥→)"
+          }
+        }
+      }
+    },
+    "Forward 5 Seconds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avancer de 5 secondes"
           }
         }
       }
@@ -3077,6 +3157,76 @@
         }
       }
     },
+    "Pause" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "Pause (Space)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause (Espace)"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire"
+          }
+        }
+      }
+    },
+    "Play (Space)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire (Espace)"
+          }
+        }
+      }
+    },
+    "Playback" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture"
+          }
+        }
+      }
+    },
+    "Player" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecteur"
+          }
+        }
+      }
+    },
+    "Position" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position"
+          }
+        }
+      }
+    },
     "Preparation" : {
       "localizations" : {
         "fr" : {
@@ -3717,6 +3867,16 @@
         }
       }
     },
+    "Speed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitesse"
+          }
+        }
+      }
+    },
     "Starting…" : {
       "localizations" : {
         "fr" : {
@@ -3917,6 +4077,16 @@
         }
       }
     },
+    "The audio is no longer in the meeting’s folder." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio n’est plus dans le dossier de la réunion."
+          }
+        }
+      }
+    },
     "The audio will go to %@." : {
       "localizations" : {
         "fr" : {
@@ -3973,6 +4143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’appel est complet."
+          }
+        }
+      }
+    },
+    "the call is missing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’appel manque"
           }
         }
       }
@@ -4717,6 +4897,16 @@
         }
       }
     },
+    "You can play it after the recording: your microphone would pick it up." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture possible après l’enregistrement : ton micro l’entendrait."
+          }
+        }
+      }
+    },
     "Your audio goes to %@ over HTTPS, with the key %@." : {
       "localizations" : {
         "fr" : {
@@ -4837,6 +5027,16 @@
         }
       }
     },
+    "your voice and the call are missing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ta voix et l’appel manquent"
+          }
+        }
+      }
+    },
     "Your voice and the call are missing %@." : {
       "localizations" : {
         "fr" : {
@@ -4893,6 +5093,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix est complète."
+          }
+        }
+      }
+    },
+    "your voice is missing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ta voix manque"
           }
         }
       }

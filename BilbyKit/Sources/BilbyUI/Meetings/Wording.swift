@@ -50,6 +50,10 @@ enum Wording {
         (Double(bytes) / 1_000_000).formatted(.number.precision(.fractionLength(digits)))
     }
 
+    static func rate(_ rate: Double) -> String {
+        "\(rate.formatted(.number.locale(locale)))×"
+    }
+
     static func percent(_ share: Double) -> String {
         min(max(share, 0), 1).formatted(.percent.precision(.fractionLength(0)).rounded(rule: .down))
     }

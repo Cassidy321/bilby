@@ -5,6 +5,7 @@ import UserNotifications
 public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     public let meetings: MeetingsModel
     public let recording: RecordingModel
+    public let playback: PlaybackModel
     public let navigation: AppNavigation
     let departure: Departure
     private var isPoweringOff = false
@@ -19,6 +20,7 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
         let navigation = AppNavigation()
         self.meetings = meetings
         self.recording = recording
+        playback = PlaybackModel(meetings: meetings)
         self.navigation = navigation
         departure = Departure(
             meetings: meetings, recording: recording,
@@ -39,6 +41,10 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let event = NSAppleEventManager.shared().currentAppleEvent
         return departure.shouldTerminate(isSystemQuit: isPoweringOff || Self.comesFromTheSystem(event))
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        playback.close()
     }
 
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
