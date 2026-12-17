@@ -30,6 +30,7 @@ A deleted meeting moves, folder and all, to `Application Support/Bilby/Deleted/`
 | `microphone.m4a`, `system.m4a` | recorded calls only, for each track that has sound | the raw tracks, on the timeline of `audio.m4a` |
 | `transcript.json` | after a transcription | segments with times and speakers |
 | `transcript.raw.json` | after a transcription | the engine responses, untouched |
+| `edits.json` | once a voice is named or the text corrected | the user's corrections and voice names, applied over `transcript.json` (ADR 6) |
 | `summary.json` | not yet | |
 
 An imported file is converted to `audio.m4a` (AAC, mono) and the original is not kept: one format to play and to send. A video file keeps only its audio.
@@ -60,7 +61,7 @@ Optional fields, absent from the files written before them, which stay readable 
 |---|---|
 | `origin.fileSize` | size of the imported file, or of all the segments of a recording, in bytes |
 | `transcription.httpStatus` | HTTP status of a failure, so the app can still name it after a restart |
-| `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload, `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent. For a recorded call, the microphone counts as one voice and the call as at least one, and `elapsed` is the longer wait of the two tracks |
+| `transcription.result` | what the last transcription gave, for the meeting list: `engine` (as in `transcript.json`), `timing`, `voices` when the engine separated them in one upload, `finishedAt`, and `elapsed`, the seconds spent waiting for the engine once the audio was sent. For a recorded call, the microphone counts as one voice and the call as at least one, and `elapsed` is the longer wait of the two tracks. When the user joins, separates or adds voices, `voices` follows (ADR 6) |
 | `deletedAt` | when the meeting was deleted, written before its folder moves to `Deleted/` and removed when it comes back. A meeting from a newer Bilby is never rewritten: its folder's modification date stands in |
 
 ```json
@@ -95,8 +96,8 @@ Optional fields, absent from the files written before them, which stay readable 
 ```
 
 - Times are seconds from the start of `audio.m4a`, as numbers.
-- `timing` is `word`, `segment` or `none`. The editor uses word times when they exist and spreads the segment time over its words otherwise. With `none`, the transcription is plain text and the app says so.
-- `speaker` is the engine's label, kept as is. Naming a speaker ("Camille") is a separate mapping added later, so a new transcription never loses names.
+- `timing` is `word`, `segment` or `none`. The player marks the segment being read, and the word too when the engine timed it. Bilby never guesses the time of a word. With `none`, the transcription is plain text and the app says so.
+- `speaker` is the engine's label, kept as is. The names the user gives ("Camille") live in `edits.json`. A label can be someone else in the next transcription, so a new one finds the names again by time, and can lose some (ADR 6).
 - `words` is present only when the engine returned word times.
 - `track` is present on the segments of a call sent as two tracks: `microphone` or `system` (ADR 5). The interface names the microphone "Me", whatever label the engine gave it.
 - No API key, no request header, nothing but what the engine answered and which engine it was.
