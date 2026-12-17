@@ -59,6 +59,35 @@ struct ResponseTests {
         #expect(segments[1].words?.map(\.text) == ["On", "commence."])
     }
 
+    private let wordsWithoutPassages = #"""
+        {"text":" Bonjour à tous. On commence.",
+         "words":[{"word":"Bonjour","start":1.0,"end":1.6},{"word":"à","start":1.6,"end":1.8},
+                  {"word":"tous.","start":1.8,"end":2.3},{"word":"On","start":6.0,"end":6.3},
+                  {"word":"commence.","start":6.3,"end":7.0}]}
+        """#
+
+    @Test func wordsWithoutPassagesKeepTheirTimes() throws {
+        let response = try JSONDecoder().decode(TranscriptionResponse.self, from: Data(wordsWithoutPassages.utf8))
+
+        #expect(response.timing == .word)
+        #expect(response.transcriptSegments.map(\.text) == ["Bonjour à tous.", "On commence."])
+        #expect(response.transcriptSegments.map(\.start) == [1, 6])
+        #expect(response.transcriptSegments.map(\.end) == [2.3, 7])
+        #expect(
+            response.transcriptSegments.map { $0.words?.map(\.text) } == [
+                ["Bonjour", "à", "tous."], ["On", "commence."],
+            ])
+    }
+
+    @Test func wordsWithoutPassagesAreShiftedWithTheirChunk() throws {
+        let response = try JSONDecoder().decode(TranscriptionResponse.self, from: Data(wordsWithoutPassages.utf8))
+        let merged = ChunkPlanner.merge([(0, response), (600, response)])
+
+        #expect(merged.timing == .word)
+        #expect(merged.segments.map(\.start) == [1, 6, 601, 606])
+        #expect(merged.segments.last?.words?.first?.start == 606)
+    }
+
     @Test func unknownFieldsNeverFail() throws {
         let json = #"{"text":"Salut","segments":[{"start":0,"end":1,"text":"Salut","confidence":0.9}],"new":{"a":1}}"#
         let response = try JSONDecoder().decode(TranscriptionResponse.self, from: Data(json.utf8))

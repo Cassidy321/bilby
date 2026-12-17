@@ -39,7 +39,7 @@ enum CallTranscript {
 
     private static func segments(of answer: TrackAnswer) -> [Segment] {
         answer.parts.enumerated().flatMap { index, part in
-            timed(part.response).flatMap { segment in
+            part.response.transcriptSegments.filter { !$0.text.allSatisfy(\.isWhitespace) }.flatMap { segment in
                 placed(segment, of: answer, in: part.range).map { placed in
                     var labeled = placed
                     labeled.track = answer.track
@@ -48,18 +48,6 @@ enum CallTranscript {
                 }
             }
         }
-    }
-
-    private static func timed(_ response: TranscriptionResponse) -> [Segment] {
-        let segments = response.transcriptSegments.filter { !$0.text.allSatisfy(\.isWhitespace) }
-        guard !response.hasTimedPassages, let first = response.words.first, let last = response.words.last,
-            let text = response.text
-        else { return segments }
-        return [
-            Segment(
-                start: first.start, end: last.end, text: text,
-                words: response.words.map { Word(start: $0.start, end: $0.end, text: $0.text) })
-        ]
     }
 
     private static func placed(
