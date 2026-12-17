@@ -6,6 +6,7 @@ import SwiftUI
 struct MeetingDetail: View {
     let meetings: MeetingsModel
     let recording: RecordingModel
+    let playback: PlaybackModel
     let navigation: AppNavigation
     let focusList: () -> Void
 
@@ -24,8 +25,10 @@ struct MeetingDetail: View {
                     cancel: meetings.closeRecording)
             }
         } else if let meeting = meetings.shownMeeting {
-            MeetingPage(meetings: meetings, meeting: meeting, navigation: navigation, focusList: focusList)
-                .id(meeting.id)
+            MeetingPage(
+                meetings: meetings, playback: playback, meeting: meeting, navigation: navigation, focusList: focusList
+            )
+            .id(meeting.id)
         } else if meetings.section == .meetings, engines.isLoaded, engines.settings.engines.isEmpty {
             EmptyColumn(
                 title: Text("Connect a transcription engine", bundle: .module),
@@ -47,6 +50,7 @@ private struct MeetingPage: View {
     }
 
     let meetings: MeetingsModel
+    let playback: PlaybackModel
     let meeting: Meeting
     let navigation: AppNavigation
     let focusList: () -> Void
@@ -56,6 +60,9 @@ private struct MeetingPage: View {
     var body: some View {
         ReaderView(
             header: MeetingHeader(meetings: meetings, meeting: meeting, navigation: navigation, focusList: focusList),
+            player: meetings.playable(meeting).map { _ in
+                PlayerBar(playback: playback, meetings: meetings, id: meeting.id)
+            },
             layout: meetings.text(of: meeting.id)?.layout
         )
         .task(id: ReadKey(reading: meetings.readingKey(of: meeting), isImporting: isImporting)) {

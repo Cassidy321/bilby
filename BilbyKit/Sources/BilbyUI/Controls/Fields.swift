@@ -195,7 +195,7 @@ private struct SelectButtonStyle: ButtonStyle {
                 }
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
-                .focusRing(isFocused, radius: Radius.control)
+                .pressableFocus(isFocused, radius: Radius.control)
                 .onHover { isHovered = $0 }
         }
     }

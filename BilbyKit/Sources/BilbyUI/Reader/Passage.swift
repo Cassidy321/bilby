@@ -18,6 +18,7 @@ enum Voice: Hashable, Sendable {
 struct Passage: Equatable, Sendable {
     var voice: Voice?
     var start: TimeInterval?
+    var end: TimeInterval?
     var text: String
     var continues = false
 
@@ -47,10 +48,12 @@ struct Passage: Equatable, Sendable {
             for (index, paragraph) in paragraphs.enumerated() {
                 if index == 0, joins, let last = passages.indices.last {
                     passages[last].text += " " + paragraph
+                    passages[last].end = segment.end
                 } else {
                     passages.append(
                         Passage(
-                            voice: voice, start: transcript.timing == .none ? nil : segment.start, text: paragraph,
+                            voice: voice, start: transcript.timing == .none ? nil : segment.start,
+                            end: transcript.timing == .none ? nil : segment.end, text: paragraph,
                             continues: sameVoice || index > 0))
                 }
             }

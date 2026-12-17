@@ -17,6 +17,13 @@ struct TranscriptText: Equatable {
         layout = TranscriptLayout(passages)
     }
 
+    func passage(at time: TimeInterval) -> Passage? {
+        passages.last { passage in
+            guard let start = passage.start else { return false }
+            return start...max(start, passage.end ?? start) ~= time
+        }
+    }
+
     static func == (lhs: TranscriptText, rhs: TranscriptText) -> Bool {
         lhs.layout.text === rhs.layout.text
             || (lhs.passages == rhs.passages && lhs.timing == rhs.timing && lhs.engine == rhs.engine)
@@ -41,6 +48,7 @@ struct Reading: Equatable {
     let key: Key
     let content: ReadingContent
     var notes: [RecordingNote] = []
+    var gaps = RecordingGaps()
 }
 
 extension MeetingsModel {
@@ -64,9 +72,15 @@ extension MeetingsModel {
         if reading?.key.id != meeting.id { show(Reading(key: key, content: .loading)) }
         await diskWorkDone(for: meeting.id)
         let (content, heard) = await Self.load(meeting.id, from: store)
-        let notes = await notes(of: meeting, lasting: key.length, heard: heard)
+        let recording = await recording(of: meeting)
         guard !Task.isCancelled, reading?.key.id == meeting.id else { return }
-        show(Reading(key: key, content: content, notes: notes))
+        var reading = Reading(key: key, content: content)
+        if let recording, let length = key.length {
+            reading.gaps = RecordingGaps(in: recording, lasting: length)
+            reading.notes = RecordingNote.notes(
+                of: recording, lasting: length, missing: reading.gaps, heard: heard)
+        }
+        show(reading)
     }
 
     func readingKey(of meeting: Meeting) -> Reading.Key {
@@ -77,13 +91,13 @@ extension MeetingsModel {
         reading?.key.id == id ? reading?.notes ?? [] : []
     }
 
-    private func notes(
-        of meeting: Meeting, lasting length: TimeInterval?, heard: Set<Recording.Track>
-    ) async -> [RecordingNote] {
-        guard meeting.origin.kind == .recorded, let length,
-            let recording = try? await store.recording(for: meeting.id, evenIfDeleted: true)
-        else { return [] }
-        return RecordingNote.notes(of: recording, lasting: length, heard: heard)
+    func gaps(of id: UUID) -> RecordingGaps {
+        reading?.key.id == id ? reading?.gaps ?? RecordingGaps() : RecordingGaps()
+    }
+
+    private func recording(of meeting: Meeting) async -> Recording? {
+        guard meeting.origin.kind == .recorded else { return nil }
+        return try? await store.recording(for: meeting.id, evenIfDeleted: true)
     }
 
     func copyTranscript(of id: UUID) {

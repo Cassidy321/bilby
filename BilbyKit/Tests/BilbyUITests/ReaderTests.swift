@@ -1,6 +1,7 @@
 import AppKit
 import BilbyCore
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import BilbyUI
@@ -204,5 +205,43 @@ struct ReaderTests {
 
         #expect(pitches.count > 2)
         #expect(pitches.allSatisfy { abs($0 - 14 * TranscriptLayout.lineHeight) < 1 }, "\(pitches)")
+    }
+
+    @MainActor
+    private func reader(_ layout: TranscriptLayout?) -> some View {
+        ReaderView(header: Color.clear.frame(height: 100), player: Color.clear, layout: layout)
+    }
+
+    @MainActor
+    private func textView(in view: NSView) -> ReaderTextView? {
+        view as? ReaderTextView ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
+    }
+
+    @Test @MainActor func aTextThatArrivesIsDrawnDownToTheBottomOfTheWindow() throws {
+        let segments = (0..<100).map {
+            Segment(start: Double($0) * 6, speaker: "speaker_\($0 % 2)", text: "On reprend le point sur le budget.")
+        }
+        let host = NSHostingView(rootView: reader(nil))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 600, height: 600), styleMask: [], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+
+        host.rootView = reader(TranscriptLayout(Passage.passages(of: transcript(.segment, segments))))
+        host.layoutSubtreeIfNeeded()
+
+        let text = try #require(textView(in: host))
+        let shown = text.visibleRect
+        #expect(shown.height == 600)
+        let bottom = CGRect(
+            x: shown.minX, y: shown.maxY - PlayerSize.room, width: shown.width, height: PlayerSize.room)
+        let bitmap = try #require(text.bitmapImageRepForCachingDisplay(in: bottom))
+        text.cacheDisplay(in: bottom, to: bitmap)
+        let inked = (0..<bitmap.pixelsHigh).filter { y in
+            (0..<bitmap.pixelsWide).contains { (bitmap.colorAt(x: $0, y: y)?.alphaComponent ?? 0) > 0.5 }
+        }
+        #expect(inked.count > bitmap.pixelsHigh / 4)
+        #expect((inked.last ?? 0) > bitmap.pixelsHigh / 2)
     }
 }

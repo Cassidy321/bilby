@@ -2,8 +2,6 @@ import BilbyCore
 import Foundation
 
 enum RecordingNote: Hashable {
-    static let shortestGap: TimeInterval = 10
-
     case interrupted(at: Date)
     case outOfSpace(at: Date)
     case voiceMissing([DateInterval], isForLackOfMicrophone: Bool, isCallComplete: Bool)
@@ -11,9 +9,9 @@ enum RecordingNote: Hashable {
     case bothMissing([DateInterval])
 
     static func notes(
-        of recording: Recording, lasting duration: TimeInterval, heard: Set<Recording.Track>
+        of recording: Recording, lasting duration: TimeInterval, missing: RecordingGaps, heard: Set<Recording.Track>
     ) -> [RecordingNote] {
-        ending(of: recording, lasting: duration) + gaps(in: recording, lasting: duration, heard: heard)
+        ending(of: recording, lasting: duration) + gaps(missing, in: recording, heard: heard)
     }
 
     private static func ending(of recording: Recording, lasting duration: TimeInterval) -> [RecordingNote] {
@@ -26,10 +24,10 @@ enum RecordingNote: Hashable {
     }
 
     private static func gaps(
-        in recording: Recording, lasting duration: TimeInterval, heard: Set<Recording.Track>
+        _ missing: RecordingGaps, in recording: Recording, heard: Set<Recording.Track>
     ) -> [RecordingNote] {
-        let voice = spans(missingFrom: .microphone, in: recording, lasting: duration)
-        let call = spans(missingFrom: .system, in: recording, lasting: duration)
+        let voice = missing.voice.map { clockTimes(of: $0, in: recording) }
+        let call = missing.call.map { clockTimes(of: $0, in: recording) }
         let both = voice.compactMap { mine in
             call.first { isSame($0, mine) }.map {
                 DateInterval(start: min($0.start, mine.start), end: max($0.end, mine.end))
@@ -52,24 +50,14 @@ enum RecordingNote: Hashable {
         return notes
     }
 
-    private static func spans(
-        missingFrom track: Recording.Track, in recording: Recording, lasting duration: TimeInterval
-    ) -> [DateInterval] {
-        let gaps = recording.gaps.filter { $0.track == track && $0.reason == .unavailable }
-            .sorted { $0.start < $1.start }
-        return gaps.reduce(into: [DateInterval]()) { spans, gap in
-            let start = recording.startedAt.addingTimeInterval(max(0, gap.start))
-            let end = max(start, recording.startedAt.addingTimeInterval(gap.end ?? duration))
-            if let last = spans.last, start.timeIntervalSince(last.end) < shortestGap {
-                spans[spans.count - 1] = DateInterval(start: last.start, end: max(last.end, end))
-            } else {
-                spans.append(DateInterval(start: start, end: end))
-            }
-        }.filter { $0.duration >= shortestGap }
+    private static func clockTimes(of gap: ClosedRange<TimeInterval>, in recording: Recording) -> DateInterval {
+        DateInterval(
+            start: recording.startedAt.addingTimeInterval(gap.lowerBound),
+            end: recording.startedAt.addingTimeInterval(gap.upperBound))
     }
 
     private static func isSame(_ one: DateInterval, _ other: DateInterval) -> Bool {
-        abs(one.start.timeIntervalSince(other.start)) < shortestGap
-            && abs(one.end.timeIntervalSince(other.end)) < shortestGap
+        abs(one.start.timeIntervalSince(other.start)) < RecordingGaps.shortest
+            && abs(one.end.timeIntervalSince(other.end)) < RecordingGaps.shortest
     }
 }

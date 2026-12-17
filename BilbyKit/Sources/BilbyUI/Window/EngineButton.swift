@@ -28,7 +28,7 @@ struct EngineButton: View {
                     .frame(width: IconSize.small)
             }
         }
-        .buttonStyle(EngineButtonStyle(isOpen: menu.isOpen))
+        .buttonStyle(HoverButtonStyle(height: ControlHeight.engineButton, padding: 10, isOpen: menu.isOpen))
         .menuAnchor(menu)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showMenu()
@@ -100,31 +100,5 @@ enum EngineMenu {
                     navigation.openSettings()
                 }),
         ]
-    }
-}
-
-private struct EngineButtonStyle: ButtonStyle {
-    let isOpen: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Surface(isOpen: isOpen, configuration: configuration)
-    }
-
-    private struct Surface: View {
-        let isOpen: Bool
-        let configuration: Configuration
-        @State private var isHovered = false
-        @Environment(\.isFocused) private var isFocused
-
-        var body: some View {
-            let fill = configuration.isPressed ? Color(.bgPress) : isHovered || isOpen ? Color(.bgHover) : .clear
-            configuration.label
-                .padding(.horizontal, 10)
-                .frame(height: ControlHeight.engineButton)
-                .background(fill, in: .rect(cornerRadius: Radius.row))
-                .contentShape(.rect)
-                .focusRing(isFocused, radius: Radius.row, offset: 0)
-                .onHover { isHovered = $0 }
-        }
     }
 }

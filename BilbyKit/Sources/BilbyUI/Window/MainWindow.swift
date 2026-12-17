@@ -6,6 +6,7 @@ import SwiftUI
 public struct MainWindow: View {
     let meetings: MeetingsModel
     let recording: RecordingModel
+    let playback: PlaybackModel
     let navigation: AppNavigation
     let automaticUpdates: Binding<Bool>
     @State private var listFocusRequests = 0
@@ -21,10 +22,12 @@ public struct MainWindow: View {
     private var engines: EnginesModel { meetings.engines }
 
     public init(
-        meetings: MeetingsModel, recording: RecordingModel, navigation: AppNavigation, automaticUpdates: Binding<Bool>
+        meetings: MeetingsModel, recording: RecordingModel, playback: PlaybackModel, navigation: AppNavigation,
+        automaticUpdates: Binding<Bool>
     ) {
         self.meetings = meetings
         self.recording = recording
+        self.playback = playback
         self.navigation = navigation
         self.automaticUpdates = automaticUpdates
     }
@@ -63,9 +66,12 @@ public struct MainWindow: View {
             .navigationSplitViewColumnWidth(
                 min: ColumnWidth.list.lowerBound, ideal: ColumnWidth.listIdeal, max: ColumnWidth.list.upperBound)
         } detail: {
-            MeetingDetail(meetings: meetings, recording: recording, navigation: navigation, focusList: focusList)
-                .columnBackground()
-                .frame(minWidth: ColumnWidth.detail)
+            MeetingDetail(
+                meetings: meetings, recording: recording, playback: playback, navigation: navigation,
+                focusList: focusList
+            )
+            .columnBackground()
+            .frame(minWidth: ColumnWidth.detail)
         }
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
@@ -115,6 +121,7 @@ public struct MainWindow: View {
             canAlert: navigation.isMainWindowFree && engines.failure == nil && meetings.failure == nil
                 && meetings.refusedImports.isEmpty
         )
+        .playbackSupport(playback, of: meetings, navigation: navigation)
         .announcesEngineChanges(engines)
         .task {
             if !engines.isLoaded { await engines.load() }
@@ -421,6 +428,7 @@ private struct WindowChrome: NSViewRepresentable {
     MainWindow(
         meetings: meetings,
         recording: RecordingModel(meetings: meetings),
+        playback: PlaybackModel(meetings: meetings),
         navigation: AppNavigation(),
         automaticUpdates: .constant(true)
     )

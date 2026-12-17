@@ -21,7 +21,8 @@ struct RecordingNoteTests {
             recording.closeGap(gap.track, at: gap.range.upperBound)
         }
         recording.stop(reason, at: duration)
-        return RecordingNote.notes(of: recording, lasting: duration, heard: heard)
+        return RecordingNote.notes(
+            of: recording, lasting: duration, missing: RecordingGaps(in: recording, lasting: duration), heard: heard)
     }
 
     private func span(_ from: TimeInterval, _ to: TimeInterval) -> DateInterval {

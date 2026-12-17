@@ -6,13 +6,17 @@ import SwiftUI
 public struct BilbyCommands: Commands {
     let meetings: MeetingsModel
     let recording: RecordingModel
+    let playback: PlaybackModel
     let navigation: AppNavigation
 
     private var engines: EnginesModel { meetings.engines }
 
-    public init(meetings: MeetingsModel, recording: RecordingModel, navigation: AppNavigation) {
+    public init(
+        meetings: MeetingsModel, recording: RecordingModel, playback: PlaybackModel, navigation: AppNavigation
+    ) {
         self.meetings = meetings
         self.recording = recording
+        self.playback = playback
         self.navigation = navigation
     }
 
@@ -26,6 +30,9 @@ public struct BilbyCommands: Commands {
         }
         CommandMenu(Text("Meeting", bundle: .module)) {
             MeetingCommands(meetings: meetings, recording: recording, navigation: navigation)
+        }
+        CommandMenu(Text("Playback", bundle: .module)) {
+            PlaybackCommands(playback: playback, navigation: navigation)
         }
         CommandGroup(before: .sidebar) {
             SettingsTabCommands(navigation: navigation)
@@ -59,14 +66,14 @@ private struct RecordCommand: View {
 
     var body: some View {
         Button {
-            guard navigation.canRecord, !NSApp.currentEvent.isKeyRepeat else { return }
+            guard navigation.acceptsCommands, !NSApp.currentEvent.isKeyRepeat else { return }
             openWindow(id: "main")
             recording.record()
         } label: {
             recording.current == nil ? Text("Record", bundle: .module) : Text("Show Recording", bundle: .module)
         }
         .keyboardShortcut("n")
-        .disabled(!navigation.canRecord)
+        .disabled(!navigation.acceptsCommands)
     }
 }
 
@@ -110,7 +117,7 @@ private struct MeetingCommands: View {
         .keyboardShortcut("r")
         .disabled(start == nil)
         Button {
-            guard navigation.canRecord, !NSApp.currentEvent.isKeyRepeat else { return }
+            guard navigation.acceptsCommands, !NSApp.currentEvent.isKeyRepeat else { return }
             if recording.isShown { openWindow(id: "main") }
             recording.stop { run(cancel) }
         } label: {
@@ -120,10 +127,10 @@ private struct MeetingCommands: View {
                     ? Text("Cancel Import", bundle: .module) : Text("Cancel Transcription", bundle: .module)
         }
         .keyboardShortcut(".")
-        .disabled(recording.isShown ? !navigation.canRecord || !recording.canStop : cancel == nil)
+        .disabled(recording.isShown ? !navigation.acceptsCommands || !recording.canStop : cancel == nil)
         if recording.canStop, !recording.isShown {
             Button(action: recording.stop) { Text("Stop Recording", bundle: .module) }
-                .disabled(!navigation.canRecord)
+                .disabled(!navigation.acceptsCommands)
         }
         MuteCommand(recording: recording)
         ForEach([StatusCard.Action.changeKey, .editEngine], id: \.self) { repair in

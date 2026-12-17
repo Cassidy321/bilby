@@ -92,7 +92,7 @@ private struct DisclosureButtonStyle: ButtonStyle {
                 .padding(.horizontal, Spacing.space1)
                 .padding(.vertical, 2)
                 .contentShape(.rect)
-                .focusRing(isFocused, radius: Radius.option)
+                .pressableFocus(isFocused, radius: Radius.option)
                 .onHover { isHovered = $0 }
         }
     }

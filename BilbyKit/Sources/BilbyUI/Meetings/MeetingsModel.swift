@@ -53,9 +53,11 @@ public final class MeetingsModel {
     let store: MeetingStore
     let notices: Notices
     @ObservationIgnored var workChanged: (() -> Void)?
+    @ObservationIgnored var recordingStarts: (() -> Void)?
     private let importer: MeetingImporter
     private let transcriber: Transcriber
     private let assemble: RecordingAssembly
+    let playbackMemory: PlaybackMemory
     private let defaults: UserDefaults
     let announce: Announce
     private var turns = 0
@@ -75,6 +77,7 @@ public final class MeetingsModel {
         self.transcriber = transcriber
         self.notices = notices
         self.defaults = defaults
+        playbackMemory = PlaybackMemory(defaults: defaults)
         self.announce = announce
         store = transcriber.store
         importer = MeetingImporter(store: transcriber.store, convert: transcriber.convert)
@@ -200,6 +203,7 @@ public final class MeetingsModel {
     }
 
     func startsRecording(_ id: UUID) {
+        recordingStarts?()
         recordingInProgress = id
         stayAwakeWhileBusy()
     }
@@ -624,6 +628,7 @@ public final class MeetingsModel {
     }
 
     private func eraseFromDisk(_ erased: [Meeting]) {
+        playbackMemory.forget(erased.map(\.id))
         for meeting in erased {
             removeDeleted(meeting.id)
             forgetUndo(of: meeting.id)

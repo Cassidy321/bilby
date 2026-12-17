@@ -172,6 +172,11 @@ public actor MeetingStore {
             .first { fileManager.fileExists(atPath: $0.path) } ?? folder
     }
 
+    public func audioToPlay(for id: UUID) -> URL? {
+        let audio = currentFolder(for: id).appending(path: Self.audioFile)
+        return fileManager.fileExists(atPath: audio.path) ? audio : nil
+    }
+
     public func remove(_ id: UUID) throws {
         try fileManager.removeItem(at: folder(for: id))
     }

@@ -75,7 +75,7 @@ struct BilbyButtonStyle: ButtonStyle {
                 )
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
-                .focusRing(isFocused, radius: Radius.control)
+                .pressableFocus(isFocused, radius: Radius.control)
                 .onHover { isHovered = $0 }
         }
 
@@ -139,7 +139,44 @@ struct IconButtonStyle: ButtonStyle {
                 )
                 .opacity(isEnabled ? 1 : 0.42)
                 .contentShape(.rect)
-                .focusRing(isFocused, radius: Radius.control)
+                .pressableFocus(isFocused, radius: Radius.control)
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+struct HoverButtonStyle: ButtonStyle {
+    let height: CGFloat
+    let padding: CGFloat
+    var minWidth: CGFloat?
+    var isOpen = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(style: self, configuration: configuration)
+    }
+
+    private struct Surface: View {
+        let style: HoverButtonStyle
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.isFocused) private var isFocused
+
+        private var fill: Color {
+            guard isEnabled else { return .clear }
+            return configuration.isPressed
+                ? Color(.bgPress) : isHovered || style.isOpen ? Color(.bgHover) : .clear
+        }
+
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, style.padding)
+                .frame(minWidth: style.minWidth)
+                .frame(height: style.height)
+                .background(fill, in: .rect(cornerRadius: Radius.row))
+                .opacity(isEnabled ? 1 : 0.35)
+                .contentShape(.rect)
+                .pressableFocus(isFocused, radius: Radius.row, offset: 0)
                 .onHover { isHovered = $0 }
         }
     }
@@ -161,7 +198,7 @@ struct LinkButtonStyle: ButtonStyle {
                 .underline(color: Color(.focus))
                 .foregroundStyle(isHovered || configuration.isPressed ? Color(.text) : Color(.text2))
                 .contentShape(.rect)
-                .focusRing(isFocused, radius: 2)
+                .pressableFocus(isFocused, radius: 2)
                 .onHover { isHovered = $0 }
         }
     }

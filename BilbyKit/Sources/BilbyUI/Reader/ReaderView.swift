@@ -1,13 +1,14 @@
 import AppKit
 import SwiftUI
 
-struct ReaderView<Header: View>: NSViewRepresentable {
+struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
     let header: Header
+    let player: Player?
     let layout: TranscriptLayout?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeNSView(context: Context) -> NSScrollView {
+    func makeNSView(context: Context) -> ReaderScrollView {
         let scrollView = ReaderScrollView()
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
@@ -20,16 +21,17 @@ struct ReaderView<Header: View>: NSViewRepresentable {
         scrollView.documentView = textView
         scrollView.header = textView.header
         textView.header.setAccessibilityParent(scrollView)
-        update(context.coordinator)
+        update(scrollView, context.coordinator)
         return scrollView
     }
 
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        update(context.coordinator)
+    func updateNSView(_ scrollView: ReaderScrollView, context: Context) {
+        update(scrollView, context.coordinator)
     }
 
-    private func update(_ coordinator: Coordinator) {
+    private func update(_ scrollView: ReaderScrollView, _ coordinator: Coordinator) {
         let textView = coordinator.textView
+        scrollView.show(player)
         textView.header.rootView = AnyView(
             header
                 .fixedSize(horizontal: false, vertical: true)
@@ -59,10 +61,39 @@ struct ReaderView<Header: View>: NSViewRepresentable {
 
 final class ReaderScrollView: NSScrollView {
     weak var header: NSView?
+    private var player: PlayerHost?
+
+    func show(_ bar: (some View)?) {
+        guard let bar else {
+            player?.removeFromSuperview()
+            player = nil
+            contentInsets.bottom = 0
+            scrollerInsets.bottom = 0
+            return
+        }
+        let host = player ?? PlayerHost()
+        host.show(bar)
+        guard player == nil else { return }
+        player = host
+        contentInsets.bottom = PlayerSize.room
+        scrollerInsets.bottom = -PlayerSize.room
+        addSubview(host, positioned: .below, relativeTo: verticalScroller)
+        host.setAccessibilityParent(self)
+        tile()
+    }
+
+    override func tile() {
+        super.tile()
+        guard let player else { return }
+        let text = contentView.frame
+        player.frame = CGRect(
+            x: text.minX, y: text.maxY - PlayerSize.host, width: text.width,
+            height: PlayerSize.host)
+    }
 
     override func accessibilityChildren() -> [Any]? {
-        guard let header else { return super.accessibilityChildren() }
-        return [header] + (super.accessibilityChildren() ?? [])
+        let text = super.accessibilityChildren()?.filter { ($0 as AnyObject) !== player } ?? []
+        return [header].compactMap { $0 } + text + [player].compactMap { $0 }
     }
 }
 
@@ -119,6 +150,27 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         if let container = textContainer, container.size.width != width {
             container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
         }
+    }
+
+    override func layout() {
+        let heightBeforeText = frame.height
+        super.layout()
+        if frame.height != heightBeforeText { super.layout() }
+    }
+
+    override func scrollPageDown(_ sender: Any?) {
+        turnPage(1)
+    }
+
+    override func scrollPageUp(_ sender: Any?) {
+        turnPage(-1)
+    }
+
+    private func turnPage(_ direction: CGFloat) {
+        guard let scrollView = enclosingScrollView else { return }
+        let shown = scrollView.contentView.bounds
+        let page = max(0, shown.height - scrollView.contentInsets.bottom - ReaderSize.keptOnPage)
+        scroll(CGPoint(x: shown.minX, y: shown.minY + direction * page))
     }
 
     private func placeHeader() {
