@@ -23,9 +23,7 @@ struct RecordingView: View {
                 .foregroundStyle(Color(.text2))
                 VStack(spacing: isShort ? Spacing.space3 : RecordingSize.blockGap) {
                     RecordingStage(recording: recording, model: model)
-                    RecordingAlertCard(recording: recording) {
-                        if model.isShown { model.awaitsFocus = true }
-                    }
+                    RecordingAlertCard(recording: recording, giveFocusBack: model.giveFocusBack)
                     RecordingFacts(recording: recording, engines: engines)
                 }
                 .frame(maxWidth: .infinity)
@@ -56,12 +54,18 @@ private struct RecordingStage: View {
             VStack(spacing: 10) {
                 RecordingState(recording: recording)
                 RecordingCounter(recording: recording)
-                RecordingSources(recording: recording)
+                RecordingSources(recording: recording, model: model)
                     .padding(.top, Spacing.space3)
             }
-            .contentShape(.rect)
-            .focusable(interactions: .edit)
-            .focused($isFocused)
+            .background {
+                Color.clear
+                    .contentShape(.rect)
+                    .focusable(interactions: .edit)
+                    .focused($isFocused)
+                    .accessibilityElement()
+                    .accessibilityLabel(RecordingText.state(of: recording))
+                    .accessibilitySortPriority(1)
+            }
             .focusRing(isFocused, radius: Radius.panel, offset: 8)
             .onChange(of: model.awaitsFocus, initial: true) {
                 guard model.awaitsFocus else { return }
@@ -69,7 +73,6 @@ private struct RecordingStage: View {
                 isFocused = true
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(RecordingText.state(of: recording))
             if recording.isStopping {
                 StoppingNote()
                     .frame(height: ControlHeight.large)
@@ -99,11 +102,11 @@ private struct RecordingState: View {
     var body: some View {
         HStack(spacing: 7) {
             RecordingMark(recording: recording)
-                .accessibilityHidden(true)
             name
                 .textStyle(.strong)
                 .foregroundStyle(Color(.text))
         }
+        .accessibilityHidden(true)
     }
 }
 
@@ -140,15 +143,19 @@ private struct RecordingCounter: View {
 
 private struct RecordingSources: View {
     let recording: OngoingRecording
+    let model: RecordingModel
 
     var body: some View {
-        let voice = RecordingText.voice(recording.voice, call: recording.call)
+        let voice = RecordingText.voice(in: recording)
         let call = RecordingText.call(
             recording.call, isOpening: recording.isOpening, hasHeardNothing: recording.hasHeardNothing)
         HStack(alignment: .top, spacing: 30) {
-            RecordingSource(
-                name: voice.name, source: voice.source, isMissing: isVoiceLost, alignment: .trailing,
-                isDimmed: recording.isStopping)
+            VStack(alignment: .trailing, spacing: 9) {
+                RecordingSource(
+                    name: voice.name, source: voice.source, isMissing: recording.isVoiceLost, alignment: .trailing,
+                    isDimmed: recording.isStopping)
+                if model.canMute { MuteButton(isMuted: recording.isMuted, model: model) }
+            }
             RecordingEars(recording: recording)
                 .opacity(recording.isStopping ? 0.55 : 1)
             RecordingSource(
@@ -156,9 +163,32 @@ private struct RecordingSources: View {
         }
         .frame(minHeight: RecordingSize.sources, alignment: .top)
     }
+}
 
-    private var isVoiceLost: Bool {
-        if case .lost = recording.voice { true } else { false }
+private struct MuteButton: View {
+    let isMuted: Bool
+    let model: RecordingModel
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button {
+            if !NSApp.currentEvent.isKeyRepeat { model.toggleMute() }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: isMuted ? "mic.slash" : "mic")
+                    .icon(IconSize.small)
+                    .frame(width: IconSize.small)
+                isMuted ? Text("Unmute my voice", bundle: .module) : Text("Mute my voice", bundle: .module)
+            }
+        }
+        .buttonStyle(.bilby(size: .small))
+        .focused($isFocused)
+        .help(
+            isMuted ? Text("Unmute my voice (⇧⌘M)", bundle: .module) : Text("Mute my voice (⇧⌘M)", bundle: .module)
+        )
+        .onDisappear {
+            if isFocused { model.giveFocusBack() }
+        }
     }
 }
 
@@ -168,7 +198,7 @@ private struct RecordingEars: View {
     var body: some View {
         Ears(
             voice: recording.levels.voice, call: recording.levels.call, size: .recording,
-            isInCall: recording.call != .none
+            isInCall: recording.call != .none, isVoiceMuted: recording.isMuted
         )
         .accessibilityHidden(recording.isStopping)
     }

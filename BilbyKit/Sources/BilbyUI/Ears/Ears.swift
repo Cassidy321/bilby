@@ -5,12 +5,20 @@ public struct Ears: View {
     private let call: Double?
     private let size: EarsSize
     private let isInCall: Bool
+    private let isVoiceMuted: Bool
 
-    public init(voice: Double?, call: Double?, size: EarsSize, isInCall: Bool = true) {
+    public init(
+        voice: Double?, call: Double?, size: EarsSize, isInCall: Bool = true, isVoiceMuted: Bool = false
+    ) {
         self.voice = EarMotion.normalized(voice)
         self.call = EarMotion.normalized(call)
         self.size = size
         self.isInCall = isInCall
+        self.isVoiceMuted = isVoiceMuted
+    }
+
+    private var voiceName: String {
+        isVoiceMuted ? localized("muted") : EarLevel(voice).name
     }
 
     public var body: some View {
@@ -24,8 +32,8 @@ public struct Ears: View {
         .accessibilityLabel(Text("Levels", bundle: .module))
         .accessibilityValue(
             isInCall
-                ? Text("your voice: \(EarLevel(voice).name), the call: \(EarLevel(call).name)", bundle: .module)
-                : Text("your voice: \(EarLevel(voice).name), Mac audio: \(EarLevel(call).name)", bundle: .module)
+                ? Text("your voice: \(voiceName), the call: \(EarLevel(call).name)", bundle: .module)
+                : Text("your voice: \(voiceName), Mac audio: \(EarLevel(call).name)", bundle: .module)
         )
         .accessibilityAddTraits(.updatesFrequently)
     }

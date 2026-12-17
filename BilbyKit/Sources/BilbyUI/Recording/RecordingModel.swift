@@ -10,6 +10,8 @@ protocol CallRecording: Sendable {
     var statuses: AsyncStream<CallStatus> { get }
     func start(title: String, id: UUID) async throws -> UUID
     func stop(_ reason: Recording.StopReason) async throws
+    func mute() async
+    func unmute() async
 }
 
 extension CallRecorder: CallRecording {}
@@ -39,6 +41,7 @@ public final class RecordingModel {
     private let tools: RecordingTools
     private var session: Session?
     private var endedAt: ContinuousClock.Instant?
+    @ObservationIgnored private var muting: Task<Void, Never>?
     private let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "recording")
 
     init(
@@ -55,6 +58,8 @@ public final class RecordingModel {
     var isSettingUp: Bool { current == nil && meetings.isRecordingInFront }
 
     var canStop: Bool { current?.isStopping == false }
+
+    var canMute: Bool { canStop && current?.isVoiceLost == false }
 
     var awaitsFocus: Bool {
         get { meetings.recordingAwaitsFocus }
@@ -82,6 +87,10 @@ public final class RecordingModel {
         meetings.showRecording()
     }
 
+    func giveFocusBack() {
+        if isShown { awaitsFocus = true }
+    }
+
     func startFromSetup() {
         if current == nil, permissions.microphone == .granted { start() }
     }
@@ -97,6 +106,17 @@ public final class RecordingModel {
     func stop() {
         guard let session, session.pressedAt.duration(to: tools.now()) >= Self.secondPress else { return }
         close(session)
+    }
+
+    func toggleMute() {
+        guard canMute, let session else { return }
+        let mutes = !session.recording.isMuted
+        if mutes { session.recording.mute() } else { session.recording.unmute() }
+        if mutes { meetings.announce(RecordingText.muted(in: session.recording), .high) }
+        muting = Task { [previous = muting, recorder = session.recorder] in
+            await previous?.value
+            if mutes { await recorder.mute() } else { await recorder.unmute() }
+        }
     }
 
     func stopForQuitting() {
@@ -129,6 +149,9 @@ public final class RecordingModel {
         for await status in statuses {
             recording.show(status)
             if case .stopped(let reason) = status.phase { showStopped(recording, reason) }
+            if recording.voiceCameBack(in: status) {
+                meetings.announce(localized("Your voice is being recorded again"), .high)
+            }
             for alert in episodes.starting(in: recording.alerts, at: status.duration) { tell(alert, of: recording) }
         }
     }

@@ -19,8 +19,9 @@ enum RecordingText {
         return recording.isOpening ? localized("Starting…") : localized("Recording in progress")
     }
 
-    static func voice(_ voice: OngoingRecording.Voice, call: OngoingRecording.Call) -> (name: String, source: String) {
-        switch voice {
+    @MainActor
+    static func voice(in recording: OngoingRecording) -> (name: String, source: String) {
+        switch recording.voice {
         case .opening:
             return (localized("Your voice"), localized("Opening the microphone…"))
         case .heard(let name, let since):
@@ -28,11 +29,28 @@ enum RecordingText {
             let microphone = since.map { localized("\(name) since \(Wording.clock($0))") } ?? name
             return (
                 localized("Your voice"),
-                call == .none ? microphone : localized("\(microphone), even if you’re muted in the call")
+                recording.call == .none ? microphone : localized("\(microphone), even if you’re muted in the call")
             )
         case .lost(let since):
             return (localized("No microphone"), localized("Since \(Wording.clock(since))"))
+        case .muted(let since):
+            let since = Wording.clock(since)
+            let source =
+                !recording.isCallRecorded
+                ? localized("Since \(since)")
+                : recording.call == .none
+                    ? localized("Since \(since). Mac audio is still being recorded.")
+                    : localized("Since \(since). The call is still being recorded.")
+            return (localized("Your voice is muted"), source)
         }
+    }
+
+    @MainActor
+    static func muted(in recording: OngoingRecording) -> String {
+        guard recording.isCallRecorded else { return localized("Your voice is muted") }
+        return recording.call == .none
+            ? localized("Your voice is muted. Mac audio is still being recorded.")
+            : localized("Your voice is muted. The call is still being recorded.")
     }
 
     static func call(

@@ -98,9 +98,7 @@ struct CallUploadsTests {
 
     @Test func aSecondMicrophoneIsHeardOverItsOwnNoise() async throws {
         func microphone(_ seconds: Int, voice: Float, noise: Float) -> [Float] {
-            let hiss = Sound.roomNoise(seconds: seconds)
-            let gain = powf(10, (noise - level(hiss, 0..<Double(seconds))) / 20)
-            var samples = vDSP.multiply(gain, hiss)
+            var samples = hiss(seconds, at: noise)
             let word = 4 * Sound.rate..<6 * Sound.rate
             samples.replaceSubrange(
                 word, with: Sound.mix(Sound.tone(2, at: voice, rate: Sound.rate), Array(samples[word])))
@@ -118,6 +116,43 @@ struct CallUploadsTests {
         #expect(abs(voice.map.passages[0].callStart - 3.5) < 0.1)
         #expect(abs(voice.map.passages[1].callStart - 103.5) < 0.1)
         #expect(abs(voice.map.uploadDuration - 6) < 0.2)
+    }
+
+    private func hiss(_ seconds: Int, at decibels: Float) -> [Float] {
+        let noise = Sound.roomNoise(seconds: seconds)
+        return vDSP.multiply(powf(10, (decibels - level(noise, 0..<Double(seconds))) / 20), noise)
+    }
+
+    private func mutedAfter(_ microphone: [Float], call: [Float]) async throws -> [CallUpload] {
+        let muted = Double(microphone.count) / Double(Sound.rate)
+        let end = Double(call.count) / Double(Sound.rate)
+        let recorded = try await RecordedCall.start()
+        try await recorded.record(.microphone, at: 0, microphone, rate: Sound.rate)
+        try await recorded.store.updateRecording(recorded.id) { try $0.openGap(.microphone, .muted, at: muted) }
+        try await recorded.record(.system, at: 0, call, rate: Sound.rate)
+        try await recorded.stop(at: end)
+        try await RecordingAssembler(store: recorded.store).assemble(recorded.id)
+        return try await prepare(recorded)
+    }
+
+    @Test func mutingDoesNotLetTheNoiseBeforeItThrough() async throws {
+        let spoken = Sound.mix(track(34, (10, 2, 440), (22, 2, 440)), hiss(34, at: -65))
+
+        let uploads = try await mutedAfter(spoken, call: track(64, (40, 4, 880)))
+
+        let voice = try #require(uploads.first { $0.track == .microphone })
+        #expect(voice.map.passages.count == 2)
+        #expect(abs(voice.map.uploadDuration - 6) < 0.2)
+    }
+
+    @Test func mutingDoesNotLetTheEchoBeforeItThrough() async throws {
+        let call = Sound.speech(seconds: 30, seed: 1)
+        let echo = Array(Sound.mix(Sound.echo(of: call), Sound.roomNoise(seconds: 30)).prefix(6 * Sound.rate))
+
+        let uploads = try await mutedAfter(echo, call: call)
+
+        #expect(uploads.first { $0.track == .microphone }?.map.uploadDuration ?? 0 < 2)
+        #expect(uploads.contains { $0.track == .system })
     }
 
     @Test func aTrackLargerThanTheLimitIsCutInItsQuietPlaces() async throws {

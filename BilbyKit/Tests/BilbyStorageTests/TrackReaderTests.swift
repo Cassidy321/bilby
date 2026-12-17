@@ -75,12 +75,12 @@ struct TrackReaderTests {
     }
 
     @Test func eachSliceStartsWithASegmentOnAWholeFrame() {
-        let slices = VoiceCleaner.slices(of: 100_000, startingAt: [0.42, 0, 3.1234, 3.1235, 900])
+        let slices = VoiceCleaner.slices(of: 100_000, cutAt: [0.42, 0, 3.1234, 3.1235, 900])
 
         #expect(slices == [0..<6_720, 6_720..<49_920, 49_920..<100_000])
         #expect(slices.allSatisfy { $0.lowerBound % PowerMeter.frame == 0 })
-        #expect(VoiceCleaner.slices(of: 10, startingAt: []) == [0..<10])
-        #expect(VoiceCleaner.slices(of: 10, startingAt: [1e300, -1e300, .infinity]) == [0..<10])
+        #expect(VoiceCleaner.slices(of: 10, cutAt: []) == [0..<10])
+        #expect(VoiceCleaner.slices(of: 10, cutAt: [1e300, -1e300, .infinity]) == [0..<10])
     }
 
     @Test func theCleanedVoiceIsTheSameLengthWhateverTheSlices() async throws {
@@ -148,7 +148,7 @@ extension AudioWork {
         _ microphone: [TrackSegment], cutAt starts: [TimeInterval], count: Int
     ) throws -> ([Float], EchoLevels) {
         let voice = try cleanVoice(
-            microphone: microphone, call: [], slices: VoiceCleaner.slices(of: count, startingAt: starts),
+            microphone: microphone, call: [], slices: VoiceCleaner.slices(of: count, cutAt: starts),
             in: Scratch.folder
         ) { _ in }
         return (try voice.samples.samples(in: 0..<voice.samples.count), voice.levels)

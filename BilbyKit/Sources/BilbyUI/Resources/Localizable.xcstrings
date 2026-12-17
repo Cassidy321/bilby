@@ -2587,6 +2587,46 @@
         }
       }
     },
+    "Mute My Voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couper ma voix"
+          }
+        }
+      }
+    },
+    "Mute my voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couper ma voix"
+          }
+        }
+      }
+    },
+    "Mute my voice (⇧⌘M)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couper ma voix (⇧⌘M)"
+          }
+        }
+      }
+    },
+    "muted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "coupée"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "fr" : {
@@ -3637,6 +3677,26 @@
         }
       }
     },
+    "Since %@. Mac audio is still being recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis %@. Le son du Mac reste enregistré."
+          }
+        }
+      }
+    },
+    "Since %@. The call is still being recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis %@. L’appel reste enregistré."
+          }
+        }
+      }
+    },
     "So Bilby can’t tell your voice from the call." : {
       "localizations" : {
         "fr" : {
@@ -4397,6 +4457,36 @@
         }
       }
     },
+    "Unmute My Voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réactiver ma voix"
+          }
+        }
+      }
+    },
+    "Unmute my voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réactiver ma voix"
+          }
+        }
+      }
+    },
+    "Unmute my voice (⇧⌘M)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réactiver ma voix (⇧⌘M)"
+          }
+        }
+      }
+    },
     "unreadable" : {
       "localizations" : {
         "fr" : {
@@ -4777,6 +4867,16 @@
         }
       }
     },
+    "Your voice is being recorded again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix est de nouveau enregistrée"
+          }
+        }
+      }
+    },
     "Your voice is being recorded again, after a %@ gap." : {
       "localizations" : {
         "fr" : {
@@ -4813,6 +4913,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix manque %@ : aucun micro."
+          }
+        }
+      }
+    },
+    "Your voice is muted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix est coupée"
+          }
+        }
+      }
+    },
+    "Your voice is muted. Mac audio is still being recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix est coupée. Le son du Mac reste enregistré."
+          }
+        }
+      }
+    },
+    "Your voice is muted. The call is still being recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix est coupée. L’appel reste enregistré."
           }
         }
       }

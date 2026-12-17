@@ -55,6 +55,8 @@ struct StringTests {
             "Recording stopped: there wasn’t enough space left. The audio is kept.",
             "Enregistrement arrêté\u{00A0}: il ne restait plus assez de place. L’audio est gardé."
         ),
+        ("Since %@. The call is still being recorded.", "Depuis %@. L’appel reste enregistré."),
+        ("muted", "coupée"),
         ("source missing", "source absente"),
         ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l’appel\u{00A0}: %2$@"),
         ("Recently Deleted", "Suppressions récentes"),

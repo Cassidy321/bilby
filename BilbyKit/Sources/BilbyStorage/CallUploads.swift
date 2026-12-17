@@ -35,8 +35,8 @@ public enum CallUploads {
         _ id: UUID, from store: MeetingStore, limit: Int?, in folder: URL,
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> [CallUpload] {
-        let segments = (try? await store.recording(for: id))?.segments ?? []
-        let sound = try await AudioWork().sound(of: id, in: store, segments: segments)
+        let recording = try? await store.recording(for: id)
+        let sound = try await AudioWork().sound(of: id, in: store, recording: recording)
         let output = UploadOutput(folder: folder, limit: limit)
         let shared = SharedProgress<PreparationPart>(report: progress)
         let uploads = try await withThrowingTaskGroup(of: CallUpload?.self) { group in
@@ -69,8 +69,8 @@ enum PreparationPart: WeightedPart {
 struct CallSound: Sendable {
     let microphone: TrackSegment?
     let call: TrackSegment?
-    let starts: [TimeInterval]
-    let microphoneStarts: [TimeInterval]
+    let cuts: [TimeInterval]
+    let microphoneCuts: [TimeInterval]
 
     var count: Int {
         let duration = [microphone, call].compactMap { $0?.duration }.max() ?? 0
@@ -84,7 +84,7 @@ struct UploadOutput: Sendable {
 }
 
 extension AudioWork {
-    func sound(of id: UUID, in store: MeetingStore, segments: [Recording.Segment]) throws -> CallSound {
+    func sound(of id: UUID, in store: MeetingStore, recording: Recording?) throws -> CallSound {
         func track(_ track: Recording.Track) throws -> TrackSegment? {
             let file = store.url(of: track, for: id)
             guard FileManager.default.fileExists(atPath: file.path) else { return nil }
@@ -92,8 +92,8 @@ extension AudioWork {
             return segment
         }
         let sound = CallSound(
-            microphone: try track(.microphone), call: try track(.system), starts: segments.map(\.start),
-            microphoneStarts: segments.filter { $0.track == .microphone }.map(\.start))
+            microphone: try track(.microphone), call: try track(.system), cuts: recording?.cuts ?? [],
+            microphoneCuts: recording?.microphoneCuts ?? [])
         guard sound.count > 0 else { throw AudioTranscoderError.noAudioTrack }
         return sound
     }
@@ -104,13 +104,13 @@ extension AudioWork {
         guard let microphone = sound.microphone else { return nil }
         let voice = try cleanVoice(
             microphone: [microphone], call: [sound.call].compactMap { $0 },
-            slices: VoiceCleaner.slices(of: sound.count, startingAt: sound.starts), in: output.folder
+            slices: VoiceCleaner.slices(of: sound.count, cutAt: sound.cuts), in: output.folder
         ) { progress.update(.cleaning, to: $0) }
         let levels = voice.levels
-        let starts = sound.microphoneStarts.map { Int(($0 * Double(SpeechFinder.levelsPerSecond)).rounded()) }
-        guard let speech = SpeechFinder.speech(in: levels.after, beforeEchoRemoval: levels.before, from: starts)
+        let cuts = VoiceCleaner.levelCuts(at: sound.microphoneCuts)
+        guard let speech = SpeechFinder.speech(in: levels.after, beforeEchoRemoval: levels.before, from: cuts)
         else { return nil }
-        let gains = Envelope(values: Leveling.gains(of: levels, from: starts))
+        let gains = Envelope(values: Leveling.gains(of: levels, from: cuts))
         func samples(_ range: Range<Int>) throws -> [Float] {
             vDSP.multiply(try voice.samples.samples(in: range), gains.samples(in: range, rate: EchoRemover.sampleRate))
         }

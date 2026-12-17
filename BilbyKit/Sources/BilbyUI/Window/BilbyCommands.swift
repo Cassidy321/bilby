@@ -125,6 +125,7 @@ private struct MeetingCommands: View {
             Button(action: recording.stop) { Text("Stop Recording", bundle: .module) }
                 .disabled(!navigation.canRecord)
         }
+        MuteCommand(recording: recording)
         ForEach([StatusCard.Action.changeKey, .editEngine], id: \.self) { repair in
             Button {
                 run(repair)
@@ -197,6 +198,21 @@ private struct MeetingCommands: View {
     private func run(_ action: StatusCard.Action?) {
         guard let action, let id = meeting?.id, !NSApp.currentEvent.isKeyRepeat else { return }
         meetings.perform(action, on: id, navigation: navigation)
+    }
+}
+
+private struct MuteCommand: View {
+    let recording: RecordingModel
+
+    var body: some View {
+        Button {
+            if !NSApp.currentEvent.isKeyRepeat { recording.toggleMute() }
+        } label: {
+            recording.current?.isMuted == true
+                ? Text("Unmute My Voice", bundle: .module) : Text("Mute My Voice", bundle: .module)
+        }
+        .keyboardShortcut("m", modifiers: [.command, .shift])
+        .disabled(!recording.canMute)
     }
 }
 

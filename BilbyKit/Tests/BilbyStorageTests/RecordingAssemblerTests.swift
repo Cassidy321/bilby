@@ -545,7 +545,7 @@ extension AudioWork {
     ) async throws {
         let count = seconds * EchoRemover.sampleRate
         let voice = try cleanVoice(
-            microphone: microphone, call: call, slices: VoiceCleaner.slices(of: count, startingAt: [0]),
+            microphone: microphone, call: call, slices: VoiceCleaner.slices(of: count, cutAt: [0]),
             in: url.deletingLastPathComponent()
         ) { _ in }
         let writer = try M4AWriter(creating: url, format: .playback)

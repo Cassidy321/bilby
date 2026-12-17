@@ -16,6 +16,8 @@ private final class FakeRecorder: CallRecording {
         var failure: (any Error)?
         var starts: [String] = []
         var stops = 0
+        var mutes: [Bool] = []
+        var muteIsHeld = false
         var meeting: UUID?
         var stopIsHeld = false
         var isStarting = false
@@ -33,14 +35,17 @@ private final class FakeRecorder: CallRecording {
 
     var starts: [String] { state.withLock { $0.starts } }
     var stops: Int { state.withLock { $0.stops } }
+    var mutes: [Bool] { state.withLock { $0.mutes } }
 
     func hold() { state.withLock { $0.isHeld = true } }
     func holdStop() { state.withLock { $0.stopIsHeld = true } }
+    func holdMute() { state.withLock { $0.muteIsHeld = true } }
 
     func release() {
         state.withLock {
             $0.isHeld = false
             $0.stopIsHeld = false
+            $0.muteIsHeld = false
         }
     }
 
@@ -74,6 +79,16 @@ private final class FakeRecorder: CallRecording {
         }
         if let id { try await store.updateRecording(id) { $0.stop(reason, at: 1) } }
         publisher.finish()
+    }
+
+    func mute() async { await changeMute(to: true) }
+    func unmute() async { await changeMute(to: false) }
+
+    private func changeMute(to isMuted: Bool) async {
+        while isMuted, state.withLock({ $0.muteIsHeld }), !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        state.withLock { $0.mutes.append(isMuted) }
     }
 
     func publish(_ change: (inout CallStatus) -> Void = { _ in }) {
@@ -581,6 +596,10 @@ struct RecordingModelTests {
             _ = model.current?.title
             _ = model.isShown
             _ = model.isSettingUp
+            _ = model.canMute
+            _ = recording.voice
+            _ = recording.isOpening
+            _ = recording.isCallRecorded
         } onChange: {
             changes.withLock { $0 += 1 }
         }
@@ -595,6 +614,153 @@ struct RecordingModelTests {
         try await wait { recording.seconds == 3 }
 
         #expect(changes.withLock { $0 } == 0)
+    }
+
+    private var isSaidToBeBack: Bool {
+        said.withLock { $0.contains(localized("Your voice is being recorded again")) }
+    }
+
+    @Test func mutingFlattensTheVoiceAndKeepsTheCallRecording() async throws {
+        await load()
+        let recording = try await startRecording()
+        recorder.publish {
+            $0.duration = 60
+            $0.isInCall = true
+            $0.microphoneLevel = 0.1
+            $0.callLevel = 0.1
+        }
+        try await wait { recording.seconds == 60 }
+        recorder.holdMute()
+
+        model.toggleMute()
+
+        let since = BilbyJSON.wholeSeconds(recording.startedAt).addingTimeInterval(60)
+        #expect(recording.voice == .muted(since: since))
+        #expect(recording.levels.voice == nil)
+        #expect(recording.levels.call != nil)
+        #expect(recorder.mutes.isEmpty)
+        #expect(said.withLock { $0.last } == localized("Your voice is muted. The call is still being recorded."))
+
+        recorder.publish {
+            $0.duration = 61
+            $0.isInCall = true
+            $0.microphoneLevel = 0.1
+            $0.callLevel = 0.2
+        }
+        try await wait { recording.seconds == 61 }
+        #expect(recording.levels.voice == nil)
+        #expect(recording.levels.call == OngoingRecording.Levels.shown(0.2))
+        #expect(!recording.isStopping)
+        #expect(recorder.stops == 0)
+
+        recorder.release()
+        try await wait { recorder.mutes == [true] }
+        model.toggleMute()
+        #expect(recording.voice == .heard(microphone: "Micro", since: nil))
+        #expect(recording.levels.voice == 0)
+        #expect(!isSaidToBeBack)
+        try await wait { recorder.mutes == [true, false] }
+        recorder.publish { $0.duration = 62 }
+        try await wait { isSaidToBeBack }
+        recorder.publish { $0.duration = 63 }
+        try await wait { recording.seconds == 63 }
+        #expect(said.withLock { $0.filter { $0 == localized("Your voice is being recorded again") }.count } == 1)
+    }
+
+    @Test func quickMutesReachTheRecorderInOrder() async throws {
+        await load()
+        _ = try await startRecording()
+        recorder.holdMute()
+        for _ in 0..<7 { model.toggleMute() }
+        #expect(model.current?.isMuted == true)
+
+        recorder.release()
+        try await wait { recorder.mutes.count == 7 }
+        #expect(recorder.mutes == [true, false, true, false, true, false, true])
+    }
+
+    @Test func theVoiceIsOnlyMutedWhileItIsRecorded() async throws {
+        await load()
+        #expect(!model.canMute)
+        model.toggleMute()
+        #expect(recorder.mutes.isEmpty)
+
+        let recording = try await startRecording()
+        #expect(model.canMute)
+        recorder.publish {
+            $0.duration = 60
+            $0.microphone = .lost(since: 50)
+        }
+        try await wait { recording.seconds == 60 }
+        #expect(!model.canMute)
+        model.toggleMute()
+        #expect(!recording.isMuted)
+
+        recorder.publish { $0.duration = 61 }
+        try await wait { recording.seconds == 61 }
+        model.toggleMute()
+        #expect(recording.isMuted)
+        #expect(model.canMute)
+        recorder.holdStop()
+        model.stop()
+        #expect(!model.canMute)
+        recorder.release()
+        try await wait { model.current == nil }
+        #expect(!model.canMute)
+    }
+
+    @Test func theVoiceIsOnlySaidToBeBackOnceAMicrophoneRecordsIt() async throws {
+        await load()
+        let recording = try await startRecording()
+        model.toggleMute()
+        model.toggleMute()
+
+        recorder.publish {
+            $0.duration = 10
+            $0.microphone = .interrupted(since: 9)
+        }
+        recorder.publish {
+            $0.duration = 20
+            $0.microphone = .lost(since: 9)
+        }
+        try await wait { recording.seconds == 20 }
+        #expect(recording.isVoiceLost)
+        #expect(!isSaidToBeBack)
+
+        recorder.publish { $0.duration = 30 }
+        try await wait { isSaidToBeBack }
+    }
+
+    @Test func aVoiceMutedBeforeTheMicrophoneOpensIsNotCalledRecordedAfterwards() async throws {
+        await load()
+        model.record()
+        let recording = try #require(model.current)
+        model.toggleMute()
+        #expect(recording.isOpening)
+
+        recorder.publish {
+            $0.duration = 2
+            $0.microphone = .muted(since: 0)
+            $0.microphoneName = nil
+            $0.microphoneLevel = nil
+        }
+        try await wait { recording.seconds == 2 }
+        #expect(!recording.isOpening)
+        #expect(recording.isMuted)
+
+        model.toggleMute()
+        recorder.publish {
+            $0.duration = 3
+            $0.microphone = .interrupted(since: 2)
+            $0.microphoneName = nil
+        }
+        try await wait { recording.seconds == 3 }
+        #expect(recording.voice == .opening)
+        #expect(!isSaidToBeBack)
+
+        recorder.publish { $0.duration = 4 }
+        try await wait { isSaidToBeBack }
+        #expect(recording.voice == .heard(microphone: "Micro", since: nil))
     }
 
     @Test func anAlertNeverStopsTheRecording() async throws {
@@ -623,7 +789,7 @@ struct RecordingModelTests {
         meetings.notices.tellsTranscriptions = false
         let recording = try await startRecording()
         let alerts: [CallAlert] = [
-            .microphoneChanged(at: 59, interruption: 1, from: "A", to: "B"),
+            .microphoneChanged(at: 59, interruption: 1, from: "A", to: "Micro"),
             .heardNothingFromTheCall, .lowDisk(available: 900_000_000, recordingLeft: 600), .microphoneLost(since: 59),
         ]
 

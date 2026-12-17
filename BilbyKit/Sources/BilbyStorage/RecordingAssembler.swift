@@ -138,7 +138,8 @@ struct RecordingSource: Equatable, Sendable {
     let files: [URL]
     let bytes: Int64
     let tracks: [Recording.Track: [TrackSegment]]
-    let starts: [TimeInterval]
+    let cuts: [TimeInterval]
+    let microphoneCuts: [TimeInterval]
 
     var duration: TimeInterval {
         tracks.values.joined().map(\.end).max() ?? 0
@@ -166,7 +167,9 @@ extension AudioWork {
         let bytes = try files.reduce(Int64(0)) { total, file in
             total + (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int64 ?? 0)
         }
-        return RecordingSource(files: files, bytes: bytes, tracks: tracks, starts: recording.segments.map(\.start))
+        return RecordingSource(
+            files: files, bytes: bytes, tracks: tracks, cuts: recording.cuts,
+            microphoneCuts: recording.microphoneCuts)
     }
 
     private func open(_ segment: Recording.Segment, at file: URL) throws -> TrackSegment? {
@@ -200,11 +203,11 @@ extension AudioWork {
         let call = source.tracks[.system] ?? []
         let voiceCount = Int((source.duration * Double(EchoRemover.sampleRate)).rounded())
         let voice = try cleanVoice(
-            microphone: microphone, call: call, slices: VoiceCleaner.slices(of: voiceCount, startingAt: source.starts),
+            microphone: microphone, call: call, slices: VoiceCleaner.slices(of: voiceCount, cutAt: source.cuts),
             in: url.deletingLastPathComponent()
         ) { progress.update(.voice, to: $0) }
-        let microphoneStarts = microphone.map { Int(($0.start * Double(SpeechFinder.levelsPerSecond)).rounded()) }
-        let voiceGains = Leveling.gains(of: voice.levels, from: microphoneStarts)
+        let voiceGains = Leveling.gains(
+            of: voice.levels, from: VoiceCleaner.levelCuts(at: source.microphoneCuts))
         let callLevels = try levels(of: call, count: voiceCount)
         let callGain = Leveling.gain(after: callLevels, before: callLevels) ?? 1
         let count = Int((source.duration * AudioFormat.playback.sampleRate).rounded())

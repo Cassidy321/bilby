@@ -10,23 +10,28 @@ enum RecordingAlert: Equatable {
 
         var isSerious: Bool { self <= .lowDisk }
 
+        var isAboutTheVoice: Bool {
+            switch self {
+            case .voiceLost, .microphoneChanged: true
+            case .nothingHeard, .lowDisk: false
+            }
+        }
+
         var quietTime: TimeInterval { self == .lowDisk ? 600 : 60 }
     }
 
     static let changeIsShownFor: TimeInterval = 60
 
-    case voiceLost(since: Date, callIsRecorded: Bool)
+    case voiceLost(since: Date)
     case nothingHeard
     case lowDisk(available: Int64, minutesLeft: Int)
     case microphoneChanged(at: Date, interruption: TimeInterval, from: String, to: String)
     case microphoneCut(at: Date, interruption: TimeInterval)
 
-    private init?(_ alert: CallAlert, in status: CallStatus, from start: Date, wasCallHeard: Bool) {
+    private init?(_ alert: CallAlert, in status: CallStatus, from start: Date) {
         switch alert {
         case .microphoneLost(let since):
-            self = .voiceLost(
-                since: start.addingTimeInterval(since),
-                callIsRecorded: wasCallHeard && status.callLevel != nil)
+            self = .voiceLost(since: start.addingTimeInterval(since))
         case .heardNothingFromTheCall:
             self = .nothingHeard
         case .lowDisk(let available, let recordingLeft):
@@ -38,6 +43,7 @@ enum RecordingAlert: Equatable {
                 status.duration < at + interruption + Self.changeIsShownFor
             else { return nil }
             if let new = alert.newMicrophone {
+                guard new.to == status.microphoneName else { return nil }
                 self = .microphoneChanged(
                     at: start.addingTimeInterval(new.since), interruption: interruption, from: new.from, to: new.to)
             } else {
@@ -46,9 +52,8 @@ enum RecordingAlert: Equatable {
         }
     }
 
-    static func worstFirst(in status: CallStatus, from start: Date, wasCallHeard: Bool) -> [RecordingAlert] {
-        status.alerts.compactMap { RecordingAlert($0, in: status, from: start, wasCallHeard: wasCallHeard) }
-            .sorted { $0.kind < $1.kind }
+    static func worstFirst(in status: CallStatus, from start: Date) -> [RecordingAlert] {
+        status.alerts.compactMap { RecordingAlert($0, in: status, from: start) }.sorted { $0.kind < $1.kind }
     }
 
     var kind: Kind {
