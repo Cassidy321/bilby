@@ -79,8 +79,10 @@ private struct BandEars: View {
     let recording: OngoingRecording
 
     var body: some View {
-        Ears(voice: recording.levels.voice, call: recording.levels.call, size: .inline)
-            .accessibilityHidden(true)
+        Ears(
+            voice: recording.levels.voice, call: recording.levels.call, size: .inline, isVoiceMuted: recording.isMuted
+        )
+        .accessibilityHidden(true)
     }
 }
 
@@ -104,6 +106,18 @@ private struct BandLine: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(text), \(recording.title)")
+            } else if recording.isMuted, !recording.isStopping {
+                HStack(spacing: 5) {
+                    Image(systemName: "mic.slash")
+                        .icon(IconSize.small)
+                        .foregroundStyle(Color(.text2))
+                        .frame(width: IconSize.small)
+                    Text("Your voice is muted", bundle: .module)
+                        .textStyle(.smallStrong)
+                        .foregroundStyle(Color(.text))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(localized("Your voice is muted")), \(recording.title)")
             } else {
                 Text(recording.isStopping ? RecordingText.state(of: recording) : recording.title)
                     .textStyle(.small)

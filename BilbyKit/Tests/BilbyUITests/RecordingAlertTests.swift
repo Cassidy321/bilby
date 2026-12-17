@@ -77,17 +77,26 @@ struct RecordingAlertTests {
     }
 
     @Test func aChangeOfMicrophoneGivesTheSameTimeEverywhere() throws {
-        recording.show(Self.status([Self.change(at: 100, interruption: 400)], at: 501))
+        recording.show(Self.status([Self.change(at: 100, interruption: 400)], at: 501, isInCall: false))
 
         let back = Wording.clock(Self.start.addingTimeInterval(500))
         let alert = try #require(recording.alert)
         #expect(RecordingText.title(of: alert) == localized("Microphone changed at \(back)"))
-        #expect(RecordingText.voice(recording.voice, call: .none).source == localized("\("MacBook") since \(back)"))
+        #expect(
+            RecordingText.voice(in: recording).source
+                == localized("\("MacBook") since \(back)"))
     }
 
     @Test func nothingIsCalledBackWhileTheMicrophoneIsGoneAgain() {
         #expect(shown(Self.status([Self.change(at: 60)], at: 100, microphone: .interrupted(since: 90))) == nil)
         #expect(shown(Self.status([Self.change(at: 60)], at: 100)) == .microphoneChanged)
+    }
+
+    @Test func aChangeHiddenByTheMuteDoesNotGiveItsTimeToTheNextMicrophone() {
+        var status = Self.status([Self.change(at: 540)], at: 560)
+        status.microphoneName = "USB"
+        #expect(shown(status) == nil)
+        #expect(recording.voice == .heard(microphone: "USB", since: nil))
     }
 
     @Test func aMicrophoneThatNeverRecordedWasNotCutOff() {
@@ -153,9 +162,42 @@ struct RecordingAlertTests {
         #expect(RecordingText.state(of: recording) == localized("Recording stopped: not enough space"))
     }
 
+    @Test func theAlertsAboutTheVoiceStayQuietWhileItIsMuted() {
+        #expect(shown(Self.status([Self.change()])) == .microphoneChanged)
+
+        recording.mute()
+        #expect(recording.alerts.isEmpty)
+        #expect(shown(Self.status([Self.change(), .microphoneLost(since: 590)])) == nil)
+        #expect(shown(Self.status([Self.change(), Self.lowDisk])) == .lowDisk)
+        #expect(shown(Self.status([Self.change(), Self.lowDisk, .heardNothingFromTheCall])) == .nothingHeard)
+
+        recording.unmute()
+        #expect(shown(Self.status([Self.change()])) == .microphoneChanged)
+    }
+
+    @Test func aMutedVoiceOnlyReassuresAboutACallThatWasHeard() {
+        let clock = Wording.clock(Self.start.addingTimeInterval(600))
+        let source = {
+            RecordingText.voice(in: recording).source
+        }
+        recording.show(Self.status([], callLevel: 0))
+        recording.mute()
+        #expect(source() == localized("Since \(clock)"))
+        #expect(RecordingText.muted(in: recording) == localized("Your voice is muted"))
+
+        recording.show(Self.status([], callLevel: 0.1))
+        #expect(source() == localized("Since \(clock). The call is still being recorded."))
+        #expect(
+            RecordingText.muted(in: recording)
+                == localized("Your voice is muted. The call is still being recorded."))
+
+        recording.show(Self.status([], isInCall: false, callLevel: 0.1))
+        #expect(source() == localized("Since \(clock). Mac audio is still being recorded."))
+    }
+
     @Test func anEpisodeIsToldOnce() {
         var episodes = AlertEpisodes()
-        let lost = RecordingAlert.voiceLost(since: Self.start, callIsRecorded: true)
+        let lost = RecordingAlert.voiceLost(since: Self.start)
         let low = { RecordingAlert.lowDisk(available: $0, minutesLeft: 0) }
 
         #expect(episodes.starting(in: [lost], at: 10) == [lost])
@@ -167,7 +209,7 @@ struct RecordingAlertTests {
 
     @Test func anAlertThatComesAndGoesIsNotRepeatedButOneThatStaysIs() {
         var episodes = AlertEpisodes()
-        let lost = RecordingAlert.voiceLost(since: Self.start, callIsRecorded: true)
+        let lost = RecordingAlert.voiceLost(since: Self.start)
 
         #expect(episodes.starting(in: [lost], at: 10) == [lost])
         #expect(episodes.starting(in: [], at: 20).isEmpty)

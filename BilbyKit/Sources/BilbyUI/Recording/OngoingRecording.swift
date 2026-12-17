@@ -10,6 +10,7 @@ final class OngoingRecording {
         case opening
         case heard(microphone: String?, since: Date?)
         case lost(since: Date)
+        case muted(since: Date)
     }
 
     enum Call: Equatable {
@@ -40,11 +41,15 @@ final class OngoingRecording {
     private(set) var stopReason: Recording.StopReason?
     private(set) var seconds = 0
     private(set) var levels = Levels()
-    private(set) var voice = Voice.opening
+    private(set) var isOpening = true
     private(set) var call = Call.none
     private(set) var disk = Disk()
-    private(set) var alerts: [RecordingAlert] = []
+    private(set) var isCallRecorded = false
+    private var microphone = Voice.opening
+    private var mutedSince: Date?
+    private var reportedAlerts: [RecordingAlert] = []
     @ObservationIgnored private var wasCallHeard = false
+    @ObservationIgnored private var awaitsVoice = false
     @ObservationIgnored private var duration: TimeInterval = 0
 
     init(startedAt: Date) {
@@ -52,9 +57,19 @@ final class OngoingRecording {
         title = RecordingText.title(for: nil, at: startedAt)
     }
 
-    var isOpening: Bool { voice == .opening }
-
     var isStopping: Bool { stopReason != nil }
+
+    var isMuted: Bool { mutedSince != nil }
+
+    var voice: Voice { mutedSince.map(Voice.muted) ?? microphone }
+
+    var isVoiceLost: Bool {
+        if case .lost = voice { true } else { false }
+    }
+
+    var alerts: [RecordingAlert] {
+        isMuted ? reportedAlerts.filter { !$0.kind.isAboutTheVoice } : reportedAlerts
+    }
 
     var alert: RecordingAlert? { alerts.first }
 
@@ -71,34 +86,58 @@ final class OngoingRecording {
     func stop(_ reason: Recording.StopReason) {
         stopReason = reason
         levels = .stopped
-        alerts = []
+        isCallRecorded = false
+        reportedAlerts = []
+    }
+
+    func mute() {
+        mutedSince = clockStart.addingTimeInterval(duration)
+        awaitsVoice = false
+        levels.voice = nil
+    }
+
+    func unmute() {
+        mutedSince = nil
+        awaitsVoice = true
+        levels.voice = 0
     }
 
     func show(_ status: CallStatus) {
         duration = status.duration
         seconds = Int(status.duration)
         guard status.phase == .recording, !isStopping else { return }
-        voice = voice(in: status)
+        microphone = microphone(in: status)
         call = status.callApp.map { .app($0.name) } ?? (status.isInCall ? .unnamed : .none)
         disk = Disk(written: status.bytesWritten, available: status.availableCapacity)
         if let level = status.callLevel, level > 0 { wasCallHeard = true }
-        alerts = RecordingAlert.worstFirst(in: status, from: clockStart, wasCallHeard: wasCallHeard)
-        let voice = if case .lost = voice { Double?.none } else { Levels.shown(status.microphoneLevel) }
-        levels = Levels(voice: voice, call: Levels.shown(status.callLevel))
+        isCallRecorded = wasCallHeard && status.callLevel != nil
+        isOpening = isOpening && (voice == .opening || isMuted && status.callLevel == nil)
+        reportedAlerts = RecordingAlert.worstFirst(in: status, from: clockStart)
+        levels = Levels(
+            voice: isMuted || isVoiceLost ? nil : Levels.shown(status.microphoneLevel),
+            call: Levels.shown(status.callLevel))
+    }
+
+    func voiceCameBack(in status: CallStatus) -> Bool {
+        guard awaitsVoice, status.microphone == .recording else { return false }
+        awaitsVoice = false
+        return true
     }
 
     private var clockStart: Date { BilbyJSON.wholeSeconds(startedAt) }
 
-    private func voice(in status: CallStatus) -> Voice {
+    private func microphone(in status: CallStatus) -> Voice {
         switch status.microphone {
-        case .recording:
-            .heard(
-                microphone: status.microphoneName,
-                since: status.alerts.lazy.compactMap(\.newMicrophone).first.map {
-                    clockStart.addingTimeInterval($0.since)
-                })
+        case .recording: heard(in: status)
+        case .muted: status.microphoneName == nil ? microphone : heard(in: status)
         case .lost(let since): .lost(since: clockStart.addingTimeInterval(since))
-        case .starting, .interrupted, .muted, .stopped: voice
+        case .starting, .interrupted, .stopped: microphone
         }
+    }
+
+    private func heard(in status: CallStatus) -> Voice {
+        let change = status.alerts.lazy.compactMap(\.newMicrophone).first { $0.to == status.microphoneName }
+        return .heard(
+            microphone: status.microphoneName, since: change.map { clockStart.addingTimeInterval($0.since) })
     }
 }

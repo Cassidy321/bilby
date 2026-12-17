@@ -41,14 +41,16 @@ private struct ShortcutRefresher: View {
     private struct Shortcuts: Equatable {
         let isShown: Bool
         let canStop: Bool
+        let canMute: Bool
     }
 
     let recording: RecordingModel
 
     var body: some View {
         Color.clear
-            .onChange(of: Shortcuts(isShown: recording.isShown, canStop: recording.canStop)) {
-                Task { MainMenu.refreshShortcuts() }
-            }
+            .onChange(of: Shortcuts(isShown: recording.isShown, canStop: recording.canStop, canMute: recording.canMute))
+        {
+            Task { MainMenu.refreshShortcuts() }
+        }
     }
 }

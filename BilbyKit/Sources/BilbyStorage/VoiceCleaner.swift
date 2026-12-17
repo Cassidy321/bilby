@@ -1,3 +1,4 @@
+import BilbyCore
 import Foundation
 
 struct CleanedVoice {
@@ -5,13 +6,25 @@ struct CleanedVoice {
     let levels: EchoLevels
 }
 
+extension Recording {
+    var microphoneCuts: [TimeInterval] {
+        segments.filter { $0.track == .microphone }.map(\.start) + gaps.filter { $0.track == .microphone }.map(\.start)
+    }
+
+    var cuts: [TimeInterval] {
+        segments.filter { $0.track == .system }.map(\.start) + microphoneCuts
+    }
+}
+
 enum VoiceCleaner {
-    static func slices(of count: Int, startingAt starts: [TimeInterval]) -> [Range<Int>] {
+    static func levelCuts(at times: [TimeInterval]) -> [Int] {
+        times.map { Int(($0 * Double(SpeechFinder.levelsPerSecond)).rounded()) }
+    }
+
+    static func slices(of count: Int, cutAt times: [TimeInterval]) -> [Range<Int>] {
         let duration = Double(count) / Double(EchoRemover.sampleRate)
-        let cuts = starts.filter { $0 > 0 && $0 < duration }.map { start in
-            Int((start * Double(SpeechFinder.levelsPerSecond)).rounded()) * PowerMeter.frame
-        }
-        return (0..<count).split(at: cuts)
+        let cuts = levelCuts(at: times.filter { $0 > 0 && $0 < duration })
+        return (0..<count).split(at: cuts.map { $0 * PowerMeter.frame })
     }
 }
 
