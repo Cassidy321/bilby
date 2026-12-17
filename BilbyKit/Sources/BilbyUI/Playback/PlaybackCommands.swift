@@ -9,8 +9,9 @@ struct PlaybackCommands: View {
             button(.toggle, playback.isPlaying ? Text("Pause", bundle: .module) : Text("Play", bundle: .module))
             button(.back, Text("Back 5 Seconds", bundle: .module))
             button(.forward, Text("Forward 5 Seconds", bundle: .module))
+            button(.previousPassage, Text("Previous Passage", bundle: .module))
+            button(.nextPassage, Text("Next Passage", bundle: .module))
         }
-        .disabled(!playback.canPlay || !navigation.acceptsCommands)
         Divider()
         Picker(selection: playback.speed) {
             ForEach(PlaybackMemory.rates, id: \.self) { Text(Wording.rate($0)).tag($0) }
@@ -26,5 +27,6 @@ struct PlaybackCommands: View {
             label
         }
         .keyboardShortcut(command.shortcut)
+        .disabled(!playback.can(command) || !navigation.acceptsCommands)
     }
 }

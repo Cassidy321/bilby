@@ -3,7 +3,9 @@ import BilbyCore
 import BilbyEngines
 import BilbyTestSupport
 import Foundation
+import SwiftUI
 import Testing
+import os
 
 @testable import BilbyStorage
 @testable import BilbyUI
@@ -68,6 +70,7 @@ private struct Stage {
     let conversions = Conversions()
     let player = FakePlayer()
     let playback: PlaybackModel
+    let said = OSAllocatedUnfairLock(initialState: [String]())
 
     init() throws {
         let folder = Scratch.folder.appending(path: "playback")
@@ -83,7 +86,7 @@ private struct Stage {
                 store: store, client: EngineClient(session: StubProtocol.session()),
                 workFolder: folder.appending(path: "upload"), convert: conversions.convert),
             notices: try .fake(), defaults: try Scratch.defaults()
-        ) { _, _ in }
+        ) { [said] text, _ in said.withLock { $0.append(text) } }
         playback = PlaybackModel(meetings: meetings, player: player)
         Scratch.beforeCleanup { await engines.waitForSaves() }
     }
@@ -104,6 +107,19 @@ private struct Stage {
     func openReady(_ id: UUID) async throws {
         show(id)
         try await wait { playback.audio == .ready }
+    }
+
+    func readMeeting(_ segments: [Segment], timing: Timing = .segment, hasAudio: Bool = true) async throws -> UUID {
+        let length = (segments.compactMap(\.end).max() ?? 0) + 30
+        let id = try await addMeeting("Read", length: length, hasAudio: hasAudio)
+        let engine = EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m")
+        try await store.saveTranscript(
+            Transcript(createdAt: .now, engine: engine, timing: timing, segments: segments), responses: [], for: id)
+        await meetings.load()
+        show(id)
+        if hasAudio { try await wait { playback.audio == .ready } }
+        await meetings.read(try #require(meetings.meeting(id)))
+        return id
     }
 
     func oneMeeting(length: TimeInterval = 200) async throws -> UUID {
@@ -176,6 +192,60 @@ struct PlaybackTests {
         playback.play(from: 60)
         #expect(!playback.isPlaying)
         #expect(playback.position == 12)
+    }
+
+    private let passages = [
+        Segment(start: 10, end: 14, speaker: "a", text: "On commence."),
+        Segment(start: 20, end: 24, speaker: "b", text: "D’accord."),
+        Segment(start: 40, end: 44, speaker: "a", text: "Ensuite, le budget."),
+    ]
+
+    @Test func theArrowsWithOptionGoFromPassageToPassage() async throws {
+        _ = try await stage.readMeeting(passages)
+        #expect(playback.can(.nextPassage))
+        playback.perform(.nextPassage)
+        #expect(playback.position == 10)
+        playback.perform(.nextPassage)
+        playback.perform(.nextPassage)
+        #expect(playback.position == 40)
+        playback.perform(.nextPassage)
+        #expect(playback.position == 40)
+
+        playback.move(to: 42)
+        playback.perform(.previousPassage)
+        #expect(playback.position == 40)
+        playback.move(to: 41)
+        playback.perform(.previousPassage)
+        #expect(playback.position == 20)
+        #expect(stage.said.withLock { $0.last } == "\(localized("Voice \(2)")), \(Wording.spokenLength(20)): D’accord.")
+
+        playback.play()
+        let said = stage.said.withLock { $0.count }
+        playback.perform(.nextPassage)
+        #expect(player.plays.last == .play(40, 1))
+        #expect(stage.said.withLock { $0.count } == said)
+    }
+
+    @Test func thePassagesCanBeWalkedWithoutSound() async throws {
+        _ = try await stage.readMeeting(passages, hasAudio: false)
+        try await wait { playback.audio == .missing }
+        #expect(!playback.can(.toggle))
+        #expect(playback.can(.nextPassage))
+        playback.perform(.nextPassage)
+        #expect(playback.position == 10)
+
+        meetings.startsRecording(UUID())
+        playback.perform(.nextPassage)
+        #expect(playback.position == 20)
+        #expect(player.plays.isEmpty)
+    }
+
+    @Test func withoutTimesThereIsNoPassageToGoTo() async throws {
+        _ = try await stage.readMeeting(passages.map { Segment(text: $0.text) }, timing: .none)
+        #expect(!playback.can(.nextPassage))
+        #expect(!playback.can(.previousPassage))
+        playback.perform(.nextPassage)
+        #expect(playback.position == 0)
     }
 
     @Test func stepsStayInsideTheAudio() async throws {
@@ -614,6 +684,7 @@ struct PlaybackKeysTests {
     private static let tab: UInt16 = 48
     private static let back: UInt16 = 123
     private static let forward: UInt16 = 124
+    private static let down: UInt16 = 125
 
     private let stage: Stage
     private let navigation = AppNavigation()
@@ -636,6 +707,7 @@ struct PlaybackKeysTests {
             case Self.space: (" ", [])
             case Self.back: ("\u{F702}", [.option, .numericPad, .function])
             case Self.forward: ("\u{F703}", [.option, .numericPad, .function])
+            case Self.down: ("\u{F701}", [.option, .numericPad, .function])
             default: ("\t", [])
             }
         return try #require(
@@ -676,8 +748,8 @@ struct PlaybackKeysTests {
         let field = NSTextView(frame: CGRect(x: 0, y: 0, width: 100, height: 20))
         window.contentView?.addSubview(field)
         #expect(window.makeFirstResponder(field))
-        for key in [Self.space, Self.back, Self.forward] { #expect(try press(key)) }
-        #expect(window.received == [Self.space, Self.back, Self.forward])
+        for key in [Self.space, Self.back, Self.forward, Self.down] { #expect(try press(key)) }
+        #expect(window.received == [Self.space, Self.back, Self.forward, Self.down])
         #expect(!playback.isPlaying)
         #expect(playback.position == 50)
 
@@ -754,5 +826,263 @@ struct PlaybackKeysTests {
         ] as [(String, NSEvent.ModifierFlags)])
     func otherKeysAreLeftAlone(characters: String, modifiers: NSEvent.ModifierFlags) {
         #expect(PlaybackCommand(characters: characters, modifiers: modifiers) == nil)
+    }
+}
+
+@MainActor
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
+struct FollowTests {
+    private let stage: Stage
+    private let window = NSWindow(
+        contentRect: CGRect(x: 0, y: 0, width: 700, height: 500), styleMask: [], backing: .buffered, defer: true)
+
+    private var playback: PlaybackModel { stage.playback }
+    private var player: FakePlayer { stage.player }
+
+    init() throws {
+        stage = try Stage()
+        window.isReleasedWhenClosed = false
+    }
+
+    private static func segments(_ count: Int = 60, words: Bool = false) -> [Segment] {
+        (0..<count).map { index in
+            let start = Double(index) * 10
+            let text = "Passage \(index), on reprend le budget de la scène pour samedi."
+            return Segment(
+                start: start, end: start + 6, speaker: "speaker_\(index % 2)", text: text,
+                words: words
+                    ? text.split(separator: " ").enumerated().map {
+                        Word(
+                            start: start + Double($0.offset), end: start + Double($0.offset) + 0.8,
+                            text: String($0.element))
+                    } : nil)
+        }
+    }
+
+    private func reader(
+        _ segments: [Segment], timing: Timing = .segment
+    ) async throws -> (TranscriptFollower, ReaderTextView, ReaderScrollView) {
+        let id = try await stage.readMeeting(segments, timing: timing)
+        let follower = TranscriptFollower(playback: playback, meeting: id)
+        let host = NSHostingView(
+            rootView: ReaderView(
+                header: Color.clear.frame(height: 80), player: Color.clear,
+                layout: stage.meetings.text(of: id)?.layout, play: { playback.play(from: $0) }, follower: follower))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let text = try #require(textView(in: host))
+        let scroll = try #require(text.enclosingScrollView as? ReaderScrollView)
+        return (follower, text, scroll)
+    }
+
+    private func textView(in view: NSView) -> ReaderTextView? {
+        view as? ReaderTextView ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
+    }
+
+    private func shown(_ text: ReaderTextView) -> String? {
+        text.mark.map { mark in mark.ranges.map { (text.string as NSString).substring(with: $0) }.joined(separator: "|")
+        }
+    }
+
+    private func word(_ text: ReaderTextView) -> String? {
+        text.mark?.word.map { (text.string as NSString).substring(with: $0) }
+    }
+
+    @Test func theSentenceBeingSaidIsMarkedAndStaysMarkedInTheSilence() async throws {
+        let (follower, text, _) = try await reader(Self.segments())
+        follower.update()
+        #expect(text.mark == nil)
+
+        playback.play()
+        follower.played()
+        #expect(shown(text)?.hasPrefix("Passage 0,") == true)
+        player.advance(to: 12)
+        follower.update()
+        #expect(shown(text)?.hasPrefix("Passage 1,") == true)
+        #expect(word(text) == nil)
+        player.advance(to: 18)
+        follower.update()
+        #expect(shown(text)?.hasPrefix("Passage 1,") == true)
+        player.advance(to: 20)
+        follower.update()
+        #expect(shown(text)?.hasPrefix("Passage 2,") == true)
+
+        playback.pause()
+        follower.update()
+        #expect(shown(text)?.hasPrefix("Passage 2,") == true)
+    }
+
+    @Test func theWordIsMarkedOnlyWhenTheEngineTimedIt() async throws {
+        let (follower, text, _) = try await reader(Self.segments(words: true), timing: .word)
+        playback.play()
+        player.advance(to: 13.2)
+        follower.update()
+        #expect(word(text) == "reprend")
+        player.advance(to: 19.5)
+        follower.update()
+        #expect(word(text) == "pour")
+    }
+
+    @Test func aWordIsFoundInAParagraphThatDoesNotOpenItsSegment() {
+        let text = " Un.\n  Deux trois."
+        let words = [
+            Word(start: 5, end: 5.4, text: "Un."), Word(start: 6, end: 6.4, text: "Deux"),
+            Word(start: 7, end: 7.4, text: "trois."),
+        ]
+        let layout = TranscriptLayout(
+            Passage.passages(
+                of: Transcript(
+                    createdAt: .now, engine: EngineReference(name: "M", baseURL: URL(filePath: "/"), model: "m"),
+                    timing: .word, segments: [Segment(start: 5, end: 8, text: text, words: words)])))
+        let said = { (time: TimeInterval) in
+            layout.timeline.mark(at: time)?.word.map { (layout.text.string as NSString).substring(with: $0) }
+        }
+        #expect(said(5.1) == "Un")
+        #expect(said(6.1) == "Deux")
+        #expect(said(7.1) == "trois")
+    }
+
+    @Test func overlappingVoicesGiveTheMarkBackToWhoeverStillSpeaks() {
+        let sentences = [
+            Sentence(segment: 0, start: 0, end: 10, ranges: [NSRange(location: 0, length: 5)], words: []),
+            Sentence(segment: 1, start: 3, end: 4, ranges: [NSRange(location: 10, length: 5)], words: []),
+            Sentence(segment: 2, start: 20, end: 20, ranges: [NSRange(location: 20, length: 5)], words: []),
+        ]
+        let timeline = Timeline(sentences)
+        #expect(timeline.mark(at: 1)?.ranges.first?.location == 0)
+        #expect(timeline.mark(at: 3.5)?.ranges.first?.location == 10)
+        #expect(timeline.mark(at: 5)?.ranges.first?.location == 0)
+        #expect(timeline.mark(at: 15)?.ranges.first?.location == 0)
+        #expect(timeline.mark(at: 25)?.ranges.first?.location == 20)
+        #expect(timeline.nextChange(after: 1) == 3)
+        #expect(timeline.nextChange(after: 3.5) == 4)
+        #expect(timeline.nextChange(after: 25) == nil)
+        #expect(Timeline([]).mark(at: 3) == nil)
+    }
+
+    @Test func aSegmentInTwoParagraphsMarksBoth() {
+        let passages = Passage.passages(
+            of: Transcript(
+                createdAt: .now, engine: EngineReference(name: "M", baseURL: URL(filePath: "/"), model: "m"),
+                timing: .segment, segments: [Segment(start: 5, end: 9, text: "Un.\nDeux.")]))
+        let layout = TranscriptLayout(passages)
+        let mark = layout.timeline.mark(at: 6)
+        #expect(mark?.ranges.map { (layout.text.string as NSString).substring(with: $0) } == ["Un.", "Deux."])
+        #expect(layout.places.map(\.canStartHere) == [false, false])
+    }
+
+    @Test func theTextFollowsByStepsAndLetsTheReaderLookElsewhere() async throws {
+        let (follower, text, scroll) = try await reader(Self.segments(200))
+        let top = { scroll.contentView.bounds.minY }
+        playback.play()
+        follower.played()
+        player.advance(to: 11)
+        follower.update()
+        #expect(top() == 0)
+
+        player.advance(to: 151)
+        follower.update()
+        let focus = try #require(text.mark?.focus)
+        let line = try #require(text.frame(of: focus))
+        let height = scroll.contentView.bounds.height - scroll.contentInsets.bottom
+        #expect(abs(line.minY - top() - height * 0.28) < 2)
+        let followed = top()
+        player.advance(to: 161)
+        follower.update()
+        #expect(top() == followed)
+
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 6000))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        #expect(follower.away == .top)
+        player.advance(to: 171)
+        follower.update()
+        #expect(abs(top() - 6000) < 1)
+
+        follower.comeBack()
+        #expect(follower.away == nil)
+        let back = try #require(text.mark?.focus)
+        #expect(abs((text.frame(of: back)?.minY ?? 0) - top() - height * 0.28) < 2)
+    }
+
+    @Test func aSelectionHoldsTheTextAndOffersTheWayBack() async throws {
+        let (follower, text, scroll) = try await reader(Self.segments(200))
+        playback.play()
+        follower.played()
+        text.setSelectedRange(NSRange(location: 40, length: 10))
+        player.advance(to: 801)
+        follower.update()
+        #expect(scroll.contentView.bounds.minY == 0)
+        #expect(follower.away == .bottom)
+
+        follower.comeBack()
+        #expect(text.selectedRange().length == 0)
+        #expect(scroll.contentView.bounds.minY > 0)
+        #expect(follower.away == nil)
+    }
+
+    @Test func aJumpBringsTheTextEvenWhilePaused() async throws {
+        let (follower, text, scroll) = try await reader(Self.segments(200))
+        playback.play(from: 1500)
+        playback.pause()
+        follower.moved()
+        #expect(scroll.contentView.bounds.minY > 0)
+        #expect(shown(text)?.hasPrefix("Passage 150,") == true)
+    }
+
+    @Test func withReducedMotionTheTextJumpsAtOnce() async throws {
+        let (_, _, scroll) = try await reader(Self.segments(200))
+        scroll.glides = { false }
+        scroll.move { 900 }
+        #expect(scroll.contentView.bounds.minY == 900)
+    }
+
+    @Test func playingFromAPassageWorksFromTheMenuTheMarginAndVoiceOver() async throws {
+        let (_, text, _) = try await reader(Self.segments())
+        let body = (text.string as NSString).range(of: "Passage 3,")
+        text.setSelectedRange(NSRange(location: body.location, length: 0))
+        let actions = try #require(text.accessibilityCustomActions())
+        #expect(actions.map(\.name) == [localized("Play from \(Wording.spokenLength(30))")])
+        #expect(actions.first?.handler?() == true)
+        #expect(player.plays.last == .play(30, 1))
+
+        let point = try #require(text.frame(of: body)).origin.applying(.init(translationX: 4, y: 4))
+        let event = try #require(
+            NSEvent.mouseEvent(
+                with: .rightMouseDown, location: text.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        let menu = try #require(text.menu(for: event))
+        #expect(menu.items.first?.title == localized("Play from \(Wording.position(30))"))
+        #expect(menu.items.count > 2)
+
+        let time = (text.string as NSString).range(of: "0:40")
+        let onTime = try #require(text.frame(of: time))
+        let timeEvent = try #require(
+            NSEvent.mouseEvent(
+                with: .rightMouseDown, location: text.convert(CGPoint(x: onTime.midX, y: onTime.midY), to: nil),
+                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1))
+        #expect(text.menu(for: timeEvent)?.items.map(\.title) == [localized("Play from \(Wording.position(40))")])
+
+        text.play = nil
+        #expect(text.accessibilityCustomActions() == nil)
+        #expect(text.menu(for: timeEvent) == nil)
+        #expect(text.menu(for: event)?.items.first?.title != localized("Play from \(Wording.position(30))"))
+    }
+
+    @Test func theMarginOffersToPlayAParagraphWithoutATime() async throws {
+        let segments = [
+            Segment(start: 0, end: 3, speaker: "a", text: "On commence."),
+            Segment(start: 8, end: 12, speaker: "a", text: "Après une pause."),
+        ]
+        let (_, text, _) = try await reader(segments)
+        let later = try #require(text.frame(of: (text.string as NSString).range(of: "Après")))
+        text.pointAt(CGPoint(x: later.midX, y: later.midY))
+        #expect(text.offeredStart == 8)
+        let first = try #require(text.frame(of: (text.string as NSString).range(of: "commence")))
+        text.pointAt(CGPoint(x: first.midX, y: first.midY))
+        #expect(text.offeredStart == nil)
+        text.pointAt(CGPoint(x: later.midX, y: later.midY))
+        text.play = nil
+        #expect(text.offeredStart == nil)
     }
 }

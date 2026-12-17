@@ -8,7 +8,7 @@ struct Turn: Equatable, Sendable {
 struct Place: Equatable, Sendable {
     let range: NSRange
     let start: TimeInterval?
-    let hasTime: Bool
+    let canStartHere: Bool
 }
 
 struct TranscriptLayout {
@@ -22,6 +22,7 @@ struct TranscriptLayout {
     let text: NSAttributedString
     let turns: [Turn]
     let places: [Place]
+    let timeline: Timeline
 
     static var bodyFont: NSFont { .systemFont(ofSize: 14) }
 
@@ -34,6 +35,7 @@ struct TranscriptLayout {
         let text = NSMutableAttributedString()
         var turns: [Turn] = []
         var places: [Place] = []
+        var sentences: [Sentence] = []
         var turnStart = 0
         var turnLabel: String?
         let lastStart = passages.compactMap(\.start).max()
@@ -58,6 +60,7 @@ struct TranscriptLayout {
             if passage.hasHead {
                 text.append(Self.head(of: passage, gap: gap))
             }
+            let bodyStart = text.length
             text.append(
                 Self.body(
                     passage.text, gap: passage.hasHead ? 0 : gap,
@@ -65,7 +68,8 @@ struct TranscriptLayout {
             places.append(
                 Place(
                     range: NSRange(location: start, length: text.length - start), start: passage.start,
-                    hasTime: passage.hasHead))
+                    canStartHere: !passage.hasHead && passage.start != places.last?.start))
+            for piece in passage.pieces { Self.add(piece, at: bodyStart, to: &sentences) }
         }
         closeTurn()
         for (index, sound) in late.enumerated() {
@@ -74,6 +78,21 @@ struct TranscriptLayout {
         self.text = text
         self.turns = turns
         self.places = places
+        timeline = Timeline(sentences)
+    }
+
+    private static func add(_ piece: Piece, at start: Int, to sentences: inout [Sentence]) {
+        let range = NSRange(location: start + piece.range.location, length: piece.range.length)
+        let words = piece.words.map {
+            SpokenWord(start: $0.start, range: NSRange(location: start + $0.range.location, length: $0.range.length))
+        }
+        if let last = sentences.indices.last, sentences[last].segment == piece.segment {
+            sentences[last].ranges.append(range)
+            sentences[last].words += words
+        } else {
+            sentences.append(
+                Sentence(segment: piece.segment, start: piece.start, end: piece.end, ranges: [range], words: words))
+        }
     }
 
     func place(at location: Int) -> Place? {

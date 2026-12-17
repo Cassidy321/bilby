@@ -35,6 +35,8 @@ enum ReaderSize {
     static let noteGap: CGFloat = 18
     static let compactHeader: CGFloat = 470
     static let keptOnPage: CGFloat = 20
+    static let startHere: CGFloat = 20
+    static let startHereGap: CGFloat = 5
 }
 
 enum PlayerSize {
@@ -45,6 +47,7 @@ enum PlayerSize {
     static let room: CGFloat = 84
     static let fade: CGFloat = 46
     static let host: CGFloat = 140
+    static let aboveGap: CGFloat = 10
     static let noticeHeight: CGFloat = 48
     static let button = CGSize(width: 32, height: 30)
     static let speedWidth: CGFloat = 44
@@ -73,6 +76,7 @@ enum RecordingSize {
 enum ControlHeight {
     static let small: CGFloat = 22
     static let regular: CGFloat = 26
+    static let floating: CGFloat = 28
     static let row: CGFloat = 30
     static let large: CGFloat = 32
     static let engineButton: CGFloat = 34

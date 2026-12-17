@@ -1,4 +1,5 @@
 import BilbyCore
+import BilbyEngines
 import Foundation
 
 enum Voice: Hashable, Sendable {
@@ -15,12 +16,21 @@ enum Voice: Hashable, Sendable {
     }
 }
 
+struct Piece: Equatable, Sendable {
+    let segment: Int
+    let start: TimeInterval
+    let end: TimeInterval
+    let range: NSRange
+    let words: [SpokenWord]
+}
+
 struct Passage: Equatable, Sendable {
     var voice: Voice?
     var start: TimeInterval?
     var end: TimeInterval?
     var text: String
     var continues = false
+    var pieces: [Piece] = []
 
     var hasHead: Bool { !continues && (voice != nil || start != nil) }
 
@@ -31,9 +41,9 @@ struct Passage: Equatable, Sendable {
         var numbers: [String: Int] = [:]
         var passages: [Passage] = []
         var previous: (segment: Segment, voice: Voice?)?
-        for segment in transcript.segments {
+        for (number, segment) in transcript.segments.enumerated() {
             let paragraphs = segment.text.split(whereSeparator: \.isNewline)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .map(trimmed)
                 .filter { !$0.isEmpty }
             guard !paragraphs.isEmpty else { continue }
             let voice = voice(of: segment, numbers: &numbers)
@@ -45,6 +55,7 @@ struct Passage: Equatable, Sendable {
                             from: $0.segment, into: segment, paragraph: passages.last?.text ?? "",
                             timing: transcript.timing)
                 } ?? false
+            let words = transcript.timing == .none ? [] : words(of: segment)
             for (index, paragraph) in paragraphs.enumerated() {
                 if index == 0, joins, let last = passages.indices.last {
                     passages[last].text += " " + paragraph
@@ -53,13 +64,43 @@ struct Passage: Equatable, Sendable {
                     passages.append(
                         Passage(
                             voice: voice, start: transcript.timing == .none ? nil : segment.start,
-                            end: transcript.timing == .none ? nil : segment.end, text: paragraph,
+                            end: transcript.timing == .none ? nil : segment.end, text: String(paragraph),
                             continues: sameVoice || index > 0))
                 }
+                guard transcript.timing != .none, let start = segment.start, let last = passages.indices.last else {
+                    continue
+                }
+                let length = paragraph.utf16.count
+                let place = passages[last].text.utf16.count - length
+                passages[last].pieces.append(
+                    Piece(
+                        segment: number, start: start, end: max(start, segment.end ?? start),
+                        range: NSRange(location: place, length: length),
+                        words: words.compactMap { word in
+                            guard paragraph.startIndex <= word.place.lowerBound,
+                                word.place.upperBound <= paragraph.endIndex
+                            else { return nil }
+                            var range = NSRange(word.place, in: paragraph)
+                            range.location += place
+                            return SpokenWord(start: word.start, range: range)
+                        }))
             }
             previous = (segment, voice)
         }
         return passages
+    }
+
+    private static func trimmed(_ paragraph: Substring) -> Substring {
+        var text = paragraph.drop(while: \.isWhitespace)
+        while text.last?.isWhitespace == true { text.removeLast() }
+        return text
+    }
+
+    private static func words(of segment: Segment) -> [(start: TimeInterval, place: Range<String.Index>)] {
+        guard let words = segment.words else { return [] }
+        return zip(words, TimedText(segment.text).places(of: words)).compactMap { word, place in
+            place.map { (word.start, $0) }
+        }
     }
 
     private static func voice(of segment: Segment, numbers: inout [String: Int]) -> Voice? {

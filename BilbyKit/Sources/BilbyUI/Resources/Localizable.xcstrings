@@ -1017,6 +1017,16 @@
         }
       }
     },
+    "Back to Playback" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à la lecture"
+          }
+        }
+      }
+    },
     "Bilby can finish in the background, then close. If you quit now, the audio is kept and Bilby starts again the next time it opens." : {
       "localizations" : {
         "fr" : {
@@ -2747,6 +2757,16 @@
         }
       }
     },
+    "Next Passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage suivant"
+          }
+        }
+      }
+    },
     "No answer" : {
       "localizations" : {
         "fr" : {
@@ -3177,6 +3197,16 @@
         }
       }
     },
+    "Play from %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire depuis %@"
+          }
+        }
+      }
+    },
     "Playback" : {
       "localizations" : {
         "fr" : {
@@ -3233,6 +3263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Préparation de l’envoi"
+          }
+        }
+      }
+    },
+    "Previous Passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage précédent"
           }
         }
       }

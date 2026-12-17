@@ -214,7 +214,7 @@ struct ReaderTests {
         func place(_ words: String) -> Place? { layout.place(at: text.range(of: words).location) }
 
         #expect(layout.places.map(\.start) == [0, 20, 30, 60])
-        #expect(layout.places.map(\.hasTime) == [true, true, false, true])
+        #expect(layout.places.map(\.canStartHere) == [false, false, true, false])
         #expect(place("trois")?.start == 0)
         #expect(place("0:20")?.start == 20)
         #expect(place("entend")?.start == 30)
@@ -283,7 +283,8 @@ struct ReaderTests {
 
     @MainActor
     private func reader(_ layout: TranscriptLayout?) -> some View {
-        ReaderView(header: Color.clear.frame(height: 100), player: Color.clear, layout: layout, play: nil)
+        ReaderView(
+            header: Color.clear.frame(height: 100), player: Color.clear, layout: layout, play: nil, follower: nil)
     }
 
     @MainActor

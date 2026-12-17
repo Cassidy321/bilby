@@ -54,6 +54,19 @@ private struct MeetingPage: View {
     let meeting: Meeting
     let navigation: AppNavigation
     let focusList: () -> Void
+    @State private var follower: TranscriptFollower
+
+    init(
+        meetings: MeetingsModel, playback: PlaybackModel, meeting: Meeting, navigation: AppNavigation,
+        focusList: @escaping () -> Void
+    ) {
+        self.meetings = meetings
+        self.playback = playback
+        self.meeting = meeting
+        self.navigation = navigation
+        self.focusList = focusList
+        _follower = State(initialValue: TranscriptFollower(playback: playback, meeting: meeting.id))
+    }
 
     private var isImporting: Bool { meetings.jobs[meeting.id]?.isImporting == true }
 
@@ -67,8 +80,9 @@ private struct MeetingPage: View {
                 PlayerBar(playback: playback, meetings: meetings, id: meeting.id)
             },
             layout: meetings.text(of: meeting.id)?.layout,
-            play: play
+            play: play, follower: follower
         )
+        .background(FollowPlayback(playback: playback, follower: follower))
         .task(id: ReadKey(reading: meetings.readingKey(of: meeting), isImporting: isImporting)) {
             guard !isImporting else { return }
             await meetings.read(meeting)
@@ -171,6 +185,7 @@ private struct RecordingNotes: View {
         for (link, range) in text.runs[\.link] where link != nil {
             if play == nil {
                 text[range].link = nil
+                text[range].foregroundColor = Color(.text2)
             } else {
                 text[range].foregroundColor = Color(.timeInk)
                 text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Color(.text3))

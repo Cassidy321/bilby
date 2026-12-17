@@ -4,6 +4,7 @@ import SwiftUI
 final class PlayerHost: NSHostingView<AnyView> {
     nonisolated private static let space = "player"
     private var bar = CGRect.zero
+    private var above = CGRect.zero
 
     convenience init() {
         self.init(rootView: AnyView(EmptyView()))
@@ -11,7 +12,7 @@ final class PlayerHost: NSHostingView<AnyView> {
         safeAreaRegions = []
     }
 
-    func show(_ player: some View) {
+    func show(_ player: some View, below above: (some View)?) {
         rootView = AnyView(
             ZStack(alignment: .bottomLeading) {
                 LinearGradient(
@@ -19,21 +20,30 @@ final class PlayerHost: NSHostingView<AnyView> {
                     startPoint: .top, endPoint: .bottom
                 )
                 .frame(height: PlayerSize.fade)
-                player
-                    .frame(maxWidth: PlayerSize.maxWidth)
-                    .onGeometryChange(for: CGRect.self) {
-                        $0.frame(in: .named(Self.space))
-                    } action: { [weak self] in
-                        self?.bar = $0
-                    }
-                    .padding(.horizontal, PlayerSize.side)
-                    .padding(.bottom, PlayerSize.bottom)
+                VStack(spacing: PlayerSize.aboveGap) {
+                    VStack(spacing: 0) { above }
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .named(Self.space))
+                        } action: { [weak self] in
+                            self?.above = $0
+                        }
+                    player
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .named(Self.space))
+                        } action: { [weak self] in
+                            self?.bar = $0
+                        }
+                }
+                .frame(maxWidth: PlayerSize.maxWidth)
+                .padding(.horizontal, PlayerSize.side)
+                .padding(.bottom, PlayerSize.bottom)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .coordinateSpace(.named(Self.space)))
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        bar.contains(convert(point, from: superview)) ? super.hitTest(point) : nil
+        let place = convert(point, from: superview)
+        return bar.contains(place) || above.contains(place) ? super.hitTest(point) : nil
     }
 }

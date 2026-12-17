@@ -5,12 +5,16 @@ enum PlaybackCommand: CaseIterable {
     case toggle
     case back
     case forward
+    case previousPassage
+    case nextPassage
 
     var shortcut: KeyboardShortcut {
         switch self {
         case .toggle: KeyboardShortcut(.space, modifiers: [])
         case .back: KeyboardShortcut(.leftArrow, modifiers: .option)
         case .forward: KeyboardShortcut(.rightArrow, modifiers: .option)
+        case .previousPassage: KeyboardShortcut(.upArrow, modifiers: .option)
+        case .nextPassage: KeyboardShortcut(.downArrow, modifiers: .option)
         }
     }
 
@@ -49,12 +53,12 @@ final class PlaybackKeys {
         return true
     }
 
-    private static func showsAList(_ window: NSWindow) -> Bool {
+    static func showsAList(_ window: NSWindow) -> Bool {
         window is MenuPanel || window.childWindows?.contains { $0 is MenuPanel } == true
     }
 
     private func plays(_ command: PlaybackCommand, in window: NSWindow) -> Bool {
-        guard playback.canPlay, navigation.acceptsCommands else { return false }
+        guard playback.can(command), navigation.acceptsCommands else { return false }
         if (window.firstResponder as? NSText)?.isEditable == true { return false }
         guard command == .toggle else { return true }
         return !(window.firstResponder is NSButton) && !InputModality.shared.isOnPressable
