@@ -1197,6 +1197,16 @@
         }
       }
     },
+    "Bilby has been recording for %@. If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby enregistre depuis %@. Si tu quittes, l’audio est gardé : tu lanceras sa transcription à la prochaine ouverture de Bilby."
+          }
+        }
+      }
+    },
     "Bilby is putting this recording in order. It will need an engine to be transcribed." : {
       "localizations" : {
         "fr" : {
@@ -1493,6 +1503,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connexion pas sûre"
+          }
+        }
+      }
+    },
+    "Continue Recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer l’enregistrement"
           }
         }
       }
@@ -3417,12 +3437,32 @@
         }
       }
     },
+    "Stop and Quit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter et quitter"
+          }
+        }
+      }
+    },
     "Stop Recording" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter l’enregistrement"
+          }
+        }
+      }
+    },
+    "Stop the recording to quit?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’enregistrement pour quitter ?"
           }
         }
       }
@@ -3603,6 +3643,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’appel"
+          }
+        }
+      }
+    },
+    "The call has been recording for %@. If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel est enregistré depuis %@. Si tu quittes, l’audio est gardé : tu lanceras sa transcription à la prochaine ouverture de Bilby."
           }
         }
       }

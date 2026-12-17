@@ -3,8 +3,8 @@ import SwiftUI
 
 struct RecordingView: View {
     let recording: OngoingRecording
+    let model: RecordingModel
     let engines: EnginesModel
-    let stop: () -> Void
 
     var body: some View {
         ScrollView {
@@ -21,7 +21,7 @@ struct RecordingView: View {
                 .monospacedDigit()
                 .foregroundStyle(Color(.text2))
                 VStack(spacing: 26) {
-                    RecordingStage(recording: recording, stop: stop)
+                    RecordingStage(recording: recording, model: model)
                     RecordingFacts(recording: recording, engines: engines)
                 }
                 .frame(maxWidth: .infinity)
@@ -39,7 +39,7 @@ struct RecordingView: View {
 
 private struct RecordingStage: View {
     let recording: OngoingRecording
-    let stop: () -> Void
+    let model: RecordingModel
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -54,17 +54,19 @@ private struct RecordingStage: View {
             .focusable(interactions: .edit)
             .focused($isFocused)
             .focusRing(isFocused, radius: Radius.panel, offset: 8)
-            .onAppear { isFocused = true }
+            .onChange(of: model.awaitsFocus, initial: true) {
+                guard model.awaitsFocus else { return }
+                model.awaitsFocus = false
+                isFocused = true
+            }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(
-                recording.isStopping
-                    ? Text("Recording stopped", bundle: .module) : Text("Recording in progress", bundle: .module))
+            .accessibilityLabel(RecordingText.state(of: recording))
             if recording.isStopping {
                 StoppingNote()
                     .frame(height: ControlHeight.large)
             } else {
                 Button {
-                    if !NSApp.currentEvent.isKeyRepeat { stop() }
+                    if !NSApp.currentEvent.isKeyRepeat { model.stop() }
                 } label: {
                     Text("Stop", bundle: .module)
                         .frame(minWidth: RecordingSize.stopButton - 2 * BilbyButtonStyle.Size.large.padding)
@@ -87,21 +89,29 @@ private struct RecordingState: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Group {
-                if recording.isStopping {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color(.text3))
-                } else {
-                    Circle()
-                        .fill(recording.isOpening ? Color(.text3) : Color(.record))
-                }
-            }
-            .frame(width: RecordingSize.dot, height: RecordingSize.dot)
-            .accessibilityHidden(true)
+            RecordingMark(recording: recording)
+                .accessibilityHidden(true)
             name
                 .textStyle(.strong)
                 .foregroundStyle(Color(.text))
         }
+    }
+}
+
+struct RecordingMark: View {
+    let recording: OngoingRecording
+
+    var body: some View {
+        Group {
+            if recording.isStopping {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color(.text3))
+            } else {
+                Circle()
+                    .fill(recording.isOpening ? Color(.text3) : Color(.record))
+            }
+        }
+        .frame(width: RecordingSize.dot, height: RecordingSize.dot)
     }
 }
 

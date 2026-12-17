@@ -40,7 +40,7 @@ public enum EarsSize: Sendable {
     var flatColor: Color {
         switch self {
         case .recording, .compact: Color(.earFlat)
-        case .inline: Color(.text2).opacity(0.6)
+        case .inline: Color(.text3)
         }
     }
 }

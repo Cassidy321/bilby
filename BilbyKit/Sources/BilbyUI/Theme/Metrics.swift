@@ -20,6 +20,7 @@ enum Radius {
 
 enum RowPadding {
     static let meeting: CGFloat = 9
+    static let band: CGFloat = 8
 }
 
 enum BarHeight {

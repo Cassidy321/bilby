@@ -4,11 +4,13 @@ import SwiftUI
 
 struct DeletedList: View {
     let meetings: MeetingsModel
+    let recording: RecordingModel
     let navigation: AppNavigation
     let focusRequests: Int
 
     var body: some View {
         VStack(spacing: 0) {
+            RecordingBand(model: recording)
             list
             HStack(spacing: Spacing.space2) {
                 Button {

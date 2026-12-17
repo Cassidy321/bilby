@@ -10,6 +10,12 @@ enum RecordingText {
         return app.isBrowser ? localized("Call in \(app.name) at \(time)") : localized("\(app.name) call at \(time)")
     }
 
+    @MainActor
+    static func state(of recording: OngoingRecording) -> String {
+        guard !recording.isStopping else { return localized("Recording stopped") }
+        return recording.isOpening ? localized("Starting…") : localized("Recording in progress")
+    }
+
     static func voice(_ voice: OngoingRecording.Voice, call: OngoingRecording.Call) -> (name: String, source: String) {
         switch voice {
         case .opening:
@@ -62,5 +68,11 @@ enum RecordingText {
         return localized(
             "Your Mac has \(Wording.size(available)) left. Bilby needs at least \(Wording.size(RecordingSpace.neededToStart)) to start: an hour-long call takes about \(Wording.size(hour)) while recording."
         )
+    }
+}
+
+extension RecordingModel {
+    var spoken: String {
+        current.map { "\(RecordingText.state(of: $0)), \($0.title)" } ?? ""
     }
 }

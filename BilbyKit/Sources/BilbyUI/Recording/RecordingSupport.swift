@@ -7,11 +7,11 @@ extension View {
             Color.clear
                 .notEnoughSpaceAlert(recording, isActive: canAlert)
         }
+        .background { ShortcutRefresher(recording: recording) }
         .task { await recording.permissions.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await recording.permissions.refresh() }
         }
-        .onChange(of: recording.isShown) { Task { MainMenu.refreshShortcuts() } }
     }
 
     private func notEnoughSpaceAlert(_ recording: RecordingModel, isActive: Bool) -> some View {
@@ -34,5 +34,21 @@ extension View {
         } message: { available in
             Text(RecordingText.notEnoughSpace(available))
         }
+    }
+}
+
+private struct ShortcutRefresher: View {
+    private struct Shortcuts: Equatable {
+        let isShown: Bool
+        let canStop: Bool
+    }
+
+    let recording: RecordingModel
+
+    var body: some View {
+        Color.clear
+            .onChange(of: Shortcuts(isShown: recording.isShown, canStop: recording.canStop)) {
+                Task { MainMenu.refreshShortcuts() }
+            }
     }
 }

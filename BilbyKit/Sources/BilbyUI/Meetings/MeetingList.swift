@@ -11,7 +11,9 @@ struct MeetingList: View {
     private static let top = "top"
 
     let meetings: MeetingsModel
+    let recording: RecordingModel
     let focusRequests: Int
+    @State private var isFocused = false
 
     private var today: Date { meetings.today }
 
@@ -35,8 +37,13 @@ struct MeetingList: View {
         return days
     }
 
+    private var ids: [UUID] {
+        [meetings.recordingInProgress].compactMap { $0 } + meetings.meetings.map(\.id)
+    }
+
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            RecordingBand(model: recording, listIsFocused: $isFocused, isDimmed: dropped != nil)
             if !meetings.meetings.isEmpty || dropped != nil {
                 list
             } else if meetings.isLoaded {
@@ -54,14 +61,14 @@ struct MeetingList: View {
         ScrollViewReader { scroll in
             ScrollView {
                 SelectionList(
-                    label: localized("Meetings"), ids: meetings.meetings.map(\.id),
+                    label: localized("Meetings"), ids: ids,
                     selection: Binding {
                         meetings.openID
                     } set: {
                         meetings.open($0)
                     },
-                    spoken: { id in meetings.meeting(id).map(meetings.spoken) ?? "" },
-                    focusRequests: focusRequests
+                    spoken: { id in meetings.meeting(id).map(meetings.spoken) ?? recording.spoken },
+                    focusRequests: focusRequests, reportsFocus: $isFocused
                 ) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(days) { day in

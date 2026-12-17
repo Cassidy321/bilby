@@ -25,12 +25,15 @@ public final class AppNavigation {
     private(set) var editedEngine: UUID?
     private(set) var editReason: String?
     var isChoosingFiles = false
+    var isAskingToQuit = false
     private var dialogOpenedSettings = false
     @ObservationIgnored var openMainWindow: (() -> Void)?
 
     public init() {}
 
     var isMainWindowFree: Bool { settings == nil && dialog == nil && !isChoosingFiles }
+
+    var canRecord: Bool { isMainWindowFree && !isAskingToQuit }
 
     public func openSettings(_ tab: SettingsTab? = nil) {
         guard dialog == nil else { return }

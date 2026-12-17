@@ -54,6 +54,13 @@ public final class RecordingModel {
 
     var isSettingUp: Bool { current == nil && meetings.isRecordingInFront }
 
+    var canStop: Bool { current?.isStopping == false }
+
+    var awaitsFocus: Bool {
+        get { meetings.recordingAwaitsFocus }
+        set { meetings.recordingAwaitsFocus = newValue }
+    }
+
     var isShown: Bool { current != nil && meetings.isRecordingInFront }
 
     func record() {
@@ -69,6 +76,10 @@ public final class RecordingModel {
                 record()
             }
         }
+    }
+
+    func open() {
+        meetings.showRecording()
     }
 
     func startFromSetup() {

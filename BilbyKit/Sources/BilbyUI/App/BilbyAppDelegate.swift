@@ -20,7 +20,10 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
         self.meetings = meetings
         self.recording = recording
         self.navigation = navigation
-        departure = Departure(meetings: meetings, recording: recording, host: QuitAlert { Self.bringBack(navigation) })
+        departure = Departure(
+            meetings: meetings, recording: recording,
+            host: QuitAlert(
+                bringBack: { Self.bringBack(navigation) }, isAsking: { navigation.isAskingToQuit = $0 }))
         super.init()
     }
 

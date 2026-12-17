@@ -59,14 +59,14 @@ private struct RecordCommand: View {
 
     var body: some View {
         Button {
-            guard navigation.isMainWindowFree, !NSApp.currentEvent.isKeyRepeat else { return }
+            guard navigation.canRecord, !NSApp.currentEvent.isKeyRepeat else { return }
             openWindow(id: "main")
             recording.record()
         } label: {
             recording.current == nil ? Text("Record", bundle: .module) : Text("Show Recording", bundle: .module)
         }
         .keyboardShortcut("n")
-        .disabled(!navigation.isMainWindowFree)
+        .disabled(!navigation.canRecord)
     }
 }
 
@@ -110,7 +110,7 @@ private struct MeetingCommands: View {
         .keyboardShortcut("r")
         .disabled(start == nil)
         Button {
-            guard navigation.isMainWindowFree, !NSApp.currentEvent.isKeyRepeat else { return }
+            guard navigation.canRecord, !NSApp.currentEvent.isKeyRepeat else { return }
             if recording.isShown { openWindow(id: "main") }
             recording.stop { run(cancel) }
         } label: {
@@ -120,7 +120,11 @@ private struct MeetingCommands: View {
                     ? Text("Cancel Import", bundle: .module) : Text("Cancel Transcription", bundle: .module)
         }
         .keyboardShortcut(".")
-        .disabled(recording.isShown ? !navigation.isMainWindowFree : cancel == nil)
+        .disabled(recording.isShown ? !navigation.canRecord || !recording.canStop : cancel == nil)
+        if recording.canStop, !recording.isShown {
+            Button(action: recording.stop) { Text("Stop Recording", bundle: .module) }
+                .disabled(!navigation.canRecord)
+        }
         ForEach([StatusCard.Action.changeKey, .editEngine], id: \.self) { repair in
             Button {
                 run(repair)

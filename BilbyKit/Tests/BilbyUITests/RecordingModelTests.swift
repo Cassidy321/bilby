@@ -103,6 +103,8 @@ struct RecordingModelTests {
     private let said = OSAllocatedUnfairLock(initialState: [String]())
     private let defaults: UserDefaults
     private let model: RecordingModel
+    private let host = FakeDepartureHost()
+    private let departure: Departure
 
     init() throws {
         let store = MeetingStore(root: folder.appending(path: "Meetings"))
@@ -114,11 +116,9 @@ struct RecordingModelTests {
             registry: EngineRegistry(
                 store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore()),
             tester: EngineTester(client: client, workFolder: folder), defaults: try Scratch.defaults())
-        meetings = MeetingsModel(
-            engines: engines,
-            transcriber: Transcriber(store: store, client: client, workFolder: folder.appending(path: "upload")),
-            notices: try .fake(), defaults: try Scratch.defaults()
-        ) { [said] text, _ in said.withLock { $0.append(text) } }
+        meetings = try Self.makeMeetings(engines: engines, store: store, folder: folder) { [said] text, _ in
+            said.withLock { $0.append(text) }
+        }
         defaults = try Scratch.defaults()
         defaults.set(true, forKey: RecordingPermissions.callAudioAskedKey)
         model = RecordingModel(
@@ -130,7 +130,20 @@ struct RecordingModelTests {
                     return recorder
                 },
                 callApp: { [app] in app.withLock { $0 } }, now: { [clock] in clock.withLock { $0 } }))
+        departure = Departure(meetings: meetings, recording: model, host: host) { [clock] in clock.withLock { $0 } }
         Scratch.beforeCleanup { [engines] in await engines.waitForSaves() }
+    }
+
+    private static func makeMeetings(
+        engines: EnginesModel, store: MeetingStore, folder: URL,
+        announce: @escaping MeetingsModel.Announce = { _, _ in }
+    ) throws -> MeetingsModel {
+        MeetingsModel(
+            engines: engines,
+            transcriber: Transcriber(
+                store: store, client: EngineClient(session: StubProtocol.session()),
+                workFolder: folder.appending(path: "upload")),
+            notices: try .fake(), defaults: try Scratch.defaults(), announce: announce)
     }
 
     private func load() async {
@@ -145,6 +158,13 @@ struct RecordingModelTests {
         let account = Account(name: "Service", baseURL: URL(string: "https://\(host)/v1") ?? URL(filePath: "/"))
         return engines.add(
             Engine(name: "Mini", accountID: account.id, model: "m"), account: account, key: "k", testing: false)
+    }
+
+    private func addHeldEngine() throws -> (engine: Engine, server: String) {
+        let engine = addEngine()
+        let server = try #require(engines.account(for: engine)).host
+        StubProtocol.hold(host: server)
+        return (engine, server)
     }
 
     private func pass(_ duration: Duration) { clock.withLock { $0 += duration } }
@@ -162,6 +182,13 @@ struct RecordingModelTests {
     private func stopRecording() async throws {
         model.stop()
         try await wait { model.current == nil }
+    }
+
+    private func startTranscribing() async throws -> (meeting: UUID, server: String) {
+        let server = try addHeldEngine().server
+        let id = try #require(meetings.importFiles([try audio("a.wav")]).first)
+        try await wait { meetings.jobs[id]?.isImporting == false }
+        return (id, server)
     }
 
     @Test func clickingRecordShowsTheRecordingBeforeAnythingIsOpened() async throws {
@@ -270,7 +297,7 @@ struct RecordingModelTests {
 
     @Test func stoppingHandsTheMeetingToTheTranscription() async throws {
         await load()
-        let engine = addEngine()
+        let (engine, server) = try addHeldEngine()
         let recording = try await startRecording()
 
         try await stopRecording()
@@ -278,6 +305,7 @@ struct RecordingModelTests {
         #expect(meetings.recordingInProgress == nil)
         #expect(meetings.jobs[recording.id]?.engineID == engine.id)
         #expect(meetings.shownMeeting?.id == recording.id)
+        StubProtocol.release(host: server)
         try await wait { meetings.jobs.isEmpty }
         #expect(meetings.meeting(recording.id)?.transcription.state == .done)
     }
@@ -446,17 +474,12 @@ struct RecordingModelTests {
 
     @Test func finishingTheLastTranscriptionNeverQuitsDuringARecording() async throws {
         await load()
-        let host = FakeDepartureHost()
-        let departure = Departure(meetings: meetings, recording: model, host: host)
-        let engine = addEngine()
-        StubProtocol.hold(host: try #require(engines.account(for: engine)).host)
-        let id = try #require(meetings.importFiles([try audio("a.wav")]).first)
-        try await wait { meetings.jobs[id]?.isImporting == false }
+        let server = try await startTranscribing().server
         #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
         host.reply(.quitWhenDone)
         let recording = try await startRecording()
 
-        StubProtocol.release(host: try #require(engines.account(for: engine)).host)
+        StubProtocol.release(host: server)
         try await wait { meetings.jobs.isEmpty }
         #expect(host.terminations == 0)
 
@@ -467,16 +490,10 @@ struct RecordingModelTests {
 
     @Test func quittingWhenDoneNeverLeavesTheMicrophoneOpen() async throws {
         await load()
-        let host = FakeDepartureHost()
-        let departure = Departure(meetings: meetings, recording: model, host: host)
-        let engine = addEngine()
-        let server = try #require(engines.account(for: engine)).host
-        StubProtocol.hold(host: server)
-        let id = try #require(meetings.importFiles([try audio("a.wav")]).first)
-        try await wait { meetings.jobs[id]?.isImporting == false }
+        let server = try await startTranscribing().server
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
         let recording = try await startRecording()
 
-        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
         host.reply(.quitWhenDone)
         try await wait { model.current == nil }
         #expect(recorder.stops == 1)
@@ -489,7 +506,7 @@ struct RecordingModelTests {
 
     @Test func pressingStopAgainRightAfterTheEndKeepsTheTranscription() async throws {
         await load()
-        let engine = addEngine()
+        let engine = try addHeldEngine().engine
         let recording = try await startRecording()
         var cancels = 0
         let press = {
@@ -506,6 +523,229 @@ struct RecordingModelTests {
         pass(.milliseconds(400))
         press()
         #expect(cancels == 1)
+    }
+
+    @Test func theArrowsReachTheRecordingAndKeepTheFocus() async throws {
+        let older = Meeting(title: "Ancienne", createdAt: .now - 3_600, origin: .imported("a.m4a"), duration: 60)
+        try await store.create(older)
+        await load()
+        let recording = try await startRecording()
+        #expect(meetings.openID == recording.id)
+        #expect(model.awaitsFocus)
+        model.awaitsFocus = false
+
+        meetings.open(older.id)
+        #expect(!model.isShown)
+        #expect(meetings.openID == older.id)
+
+        meetings.open(recording.id)
+        #expect(model.isShown)
+        #expect(meetings.openID == recording.id)
+        #expect(!model.awaitsFocus)
+
+        model.record()
+        #expect(model.awaitsFocus)
+    }
+
+    @Test func theLevelsNeverRedrawTheWindow() async throws {
+        await load()
+        let recording = try await startRecording()
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking {
+            _ = model.current?.isStopping
+            _ = model.current?.title
+            _ = model.isShown
+            _ = model.isSettingUp
+        } onChange: {
+            changes.withLock { $0 += 1 }
+        }
+
+        for tick in 1...40 {
+            recorder.publish {
+                $0.duration = 1 + Double(tick) / 20
+                $0.microphoneLevel = Float(tick) / 100
+            }
+        }
+        try await wait { recording.seconds == 3 }
+
+        #expect(changes.withLock { $0 } == 0)
+    }
+
+    @Test func quittingWhileRecordingAsksFirst() async throws {
+        await load()
+        let recording = try await startRecording()
+        recorder.publish {
+            $0.duration = 720
+            $0.isInCall = true
+        }
+        try await wait { recording.seconds == 720 }
+
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
+        #expect(host.questions == [QuitQuestion(recordedFor: 720, isInCall: true)])
+        #expect(host.questions.first?.choices.map(\.answer) == [.stay, .stopAndQuit])
+
+        host.reply(.stay)
+        #expect(departure.state == .idle)
+        #expect(!recording.isStopping)
+        #expect(recorder.stops == 0)
+    }
+
+    @Test func stopAndQuitKeepsTheAudioAndSendsNothing() async throws {
+        await load()
+        let server = try #require(engines.account(for: addEngine())).host
+        let recording = try await startRecording()
+        recorder.holdStop()
+        _ = departure.shouldTerminate(isSystemQuit: false)
+
+        host.reply(.stopAndQuit)
+        #expect(recording.isStopping)
+        #expect(host.terminations == 0)
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
+        recorder.release()
+        try await wait { host.terminations == 1 }
+
+        #expect(host.questions.count == 1)
+        #expect(meetings.jobs.isEmpty)
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateNow)
+        #expect(try await store.recording(for: recording.id).stopReason == .user)
+
+        let next = try Self.makeMeetings(engines: engines, store: store, folder: folder)
+        await next.load()
+        #expect(next.selected?.id == recording.id)
+        try await wait { next.jobs.isEmpty }
+        let meeting = try #require(next.meeting(recording.id))
+        #expect(meeting.duration > 0)
+        #expect(next.card(for: meeting, now: .now)?.actions.contains(.transcribe) == true)
+        #expect(StubProtocol.requests(for: server).isEmpty)
+    }
+
+    @Test func stopAndQuitAsksAboutTheTranscriptionsNext() async throws {
+        await load()
+        let (transcribed, server) = try await startTranscribing()
+        let recording = try await startRecording()
+        _ = departure.shouldTerminate(isSystemQuit: false)
+
+        host.reply(.stopAndQuit)
+        try await wait { host.questions.count == 2 }
+        #expect(host.questions.last == QuitQuestion(jobs: 1, importing: 0))
+        #expect(host.terminations == 0)
+
+        host.reply(.quitWhenDone)
+        StubProtocol.release(host: server)
+        try await wait { host.terminations == 1 }
+        #expect(meetings.meeting(transcribed)?.transcription.state == .done)
+        #expect(meetings.meeting(recording.id)?.transcription.state == TranscriptionStatus.State.none)
+    }
+
+    @Test func quittingRightAfterAStopKeepsTheTranscriptionAndAsks() async throws {
+        await load()
+        let engine = try addHeldEngine().engine
+        let recording = try await startRecording()
+        recorder.holdStop()
+        model.stop()
+
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
+        #expect(host.questions.isEmpty)
+        recorder.release()
+        try await wait { !host.questions.isEmpty }
+
+        #expect(host.questions == [QuitQuestion(jobs: 1, importing: 0)])
+        #expect(meetings.jobs[recording.id]?.engineID == engine.id)
+        #expect(recorder.stops == 1)
+        host.reply(.stay)
+        #expect(meetings.jobs[recording.id]?.engineID == engine.id)
+    }
+
+    @Test func quittingWhenDoneKeepsTheTranscriptionOfARecordingJustStopped() async throws {
+        await load()
+        let (_, server) = try await startTranscribing()
+        _ = departure.shouldTerminate(isSystemQuit: false)
+        let recording = try await startRecording()
+        recorder.holdStop()
+        model.stop()
+
+        host.reply(.quitWhenDone)
+        recorder.release()
+        StubProtocol.release(host: server)
+        try await wait { host.terminations == 1 }
+
+        #expect(meetings.meeting(recording.id)?.transcription.state == .done)
+    }
+
+    @Test func aRecordingThatEndsDuringTheQuestionReplacesIt() async throws {
+        await load()
+        let engine = try addHeldEngine().engine
+        _ = try await startRecording()
+        _ = departure.shouldTerminate(isSystemQuit: false)
+
+        try await recorder.stop(.lowDisk)
+        try await wait { host.questions.count == 2 }
+
+        #expect(host.dismissals == 1)
+        #expect(host.questions.last == QuitQuestion(jobs: 1, importing: 0))
+    }
+
+    @Test func aRecordingThatFailsToStartDuringTheQuestionKeepsBilbyOpen() async throws {
+        await load()
+        recorder.hold()
+        recorder.fail(with: CallRecorder.StartError.notEnoughSpace(available: 0))
+        model.record()
+        _ = departure.shouldTerminate(isSystemQuit: false)
+
+        recorder.release()
+        try await wait { model.spaceLeft != nil }
+        await meetings.notices.waitForPosts()
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(host.dismissals == 1)
+        #expect(host.terminations == 0)
+        #expect(departure.state == .idle)
+    }
+
+    @Test(arguments: [false, true])
+    func filesThatNeverCloseDoNotHoldBilbyOpen(isStopped: Bool) async throws {
+        await load()
+        _ = try await startRecording()
+        recorder.holdStop()
+        if isStopped { model.stop() }
+        _ = departure.shouldTerminate(isSystemQuit: false)
+        if !isStopped { host.reply(.stopAndQuit) }
+
+        pass(.seconds(1))
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateCancel)
+        pass(.seconds(1))
+        #expect(departure.shouldTerminate(isSystemQuit: false) == .terminateNow)
+        recorder.release()
+    }
+
+    @Test func aRecordingThatNeverStartsLetsBilbyQuit() async throws {
+        await load()
+        recorder.hold()
+        recorder.fail(with: CallRecorder.StartError.stopped)
+        model.record()
+        _ = departure.shouldTerminate(isSystemQuit: false)
+
+        host.reply(.stopAndQuit)
+        recorder.release()
+
+        try await wait { host.terminations == 1 }
+        #expect(meetings.meetings.isEmpty)
+    }
+
+    @Test func shuttingDownTheMacIsNeverHeldUp() async throws {
+        await load()
+        _ = try await startRecording()
+        #expect(departure.shouldTerminate(isSystemQuit: true) == .terminateNow)
+        #expect(host.questions.isEmpty)
+
+        _ = departure.shouldTerminate(isSystemQuit: false)
+        #expect(departure.shouldTerminate(isSystemQuit: true) == .terminateNow)
+
+        #expect(host.questions.count == 1)
+        #expect(host.dismissals == 1)
+        #expect(host.terminations == 0)
+        #expect(recorder.stops == 0)
     }
 
     @Test func aStopBeforeTheStartLeavesNothingBehind() async throws {
