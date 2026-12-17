@@ -12,7 +12,7 @@ enum RecordingText {
 
     @MainActor
     static func state(of recording: OngoingRecording) -> String {
-        guard recording.state == .recording else { return localized("Recording stopped") }
+        guard !recording.isStopping else { return localized("Recording stopped") }
         return recording.isOpening ? localized("Starting…") : localized("Recording in progress")
     }
 
@@ -51,15 +51,14 @@ enum RecordingText {
     }
 
     @MainActor
-    static func next(_ engines: EnginesModel, for recording: OngoingRecording) -> String {
-        guard recording.isSent else { return localized("The audio stays in Bilby.") }
+    static func next(_ engines: EnginesModel, call: OngoingRecording.Call) -> String {
         guard engines.isLoaded else { return "" }
         guard let engine = engines.defaultEngine, let account = engines.account(for: engine) else {
             return localized("You’ll need an engine to transcribe. The audio stays in Bilby.")
         }
         let place = AudioRoute.place(of: account)
         if engines.lacksTimes(engine) { return localized("\(engine.name) will transcribe the recording, at \(place).") }
-        return recording.call == .none
+        return call == .none
             ? localized("\(engine.name) will transcribe your voice and the Mac audio separately, at \(place).")
             : localized("\(engine.name) will transcribe your voice and the call separately, at \(place).")
     }
@@ -74,7 +73,6 @@ enum RecordingText {
 
 extension RecordingModel {
     var spoken: String {
-        guard let current else { return "" }
-        return "\(RecordingText.state(of: current)), \(current.title)"
+        current.map { "\(RecordingText.state(of: $0)), \($0.title)" } ?? ""
     }
 }

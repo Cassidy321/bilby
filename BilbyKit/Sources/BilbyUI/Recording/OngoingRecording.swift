@@ -6,12 +6,6 @@ import Observation
 @MainActor
 @Observable
 final class OngoingRecording {
-    enum State {
-        case recording
-        case stopped
-        case closing
-    }
-
     enum Voice: Equatable {
         case opening
         case heard(microphone: String?)
@@ -43,10 +37,8 @@ final class OngoingRecording {
     let id = UUID()
     let startedAt: Date
     private(set) var title: String
-    private(set) var state = State.recording
+    private(set) var isStopping = false
     private(set) var seconds = 0
-    var secondsToResume = 0
-    var isSent = true
     private(set) var levels = Levels()
     private(set) var voice = Voice.opening
     private(set) var call = Call.none
@@ -69,26 +61,14 @@ final class OngoingRecording {
     }
 
     func stop() {
-        state = .stopped
-        levels = .stopped
-    }
-
-    func resume() {
-        state = .recording
-        voice = .opening
-        levels = Levels()
-        secondsToResume = 0
-    }
-
-    func close() {
-        state = .closing
+        isStopping = true
         levels = .stopped
     }
 
     func show(_ status: CallStatus) {
         duration = status.duration
         seconds = Int(status.duration)
-        guard status.phase == .recording, state == .recording else { return }
+        guard status.phase == .recording, !isStopping else { return }
         voice = voice(in: status)
         call = status.callApp.map { .app($0.name) } ?? (status.isInCall ? .unnamed : .none)
         disk = Disk(written: status.bytesWritten, available: status.availableCapacity)

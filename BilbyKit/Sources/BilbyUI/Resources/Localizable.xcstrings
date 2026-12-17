@@ -567,16 +567,6 @@
         }
       }
     },
-    "%lld s left to resume" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encore %lld s"
-          }
-        }
-      }
-    },
     "%lld transcriptions in progress will stop. The audio is kept." : {
       "localizations" : {
         "fr" : {
@@ -1103,16 +1093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’a pas pu renommer « %1$@ » : %2$@"
-          }
-        }
-      }
-    },
-    "Bilby couldn’t resume recording, but kept the audio: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby n’a pas pu reprendre l’enregistrement, mais a gardé l’audio : %@"
           }
         }
       }
@@ -2167,16 +2147,6 @@
         }
       }
     },
-    "Keep Without Transcribing" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Garder sans transcrire"
-          }
-        }
-      }
-    },
     "Kept until %@" : {
       "localizations" : {
         "fr" : {
@@ -3077,26 +3047,6 @@
         }
       }
     },
-    "Recording kept, without a transcript" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrement gardé, sans transcription"
-          }
-        }
-      }
-    },
-    "Recording resumed" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrement repris"
-          }
-        }
-      }
-    },
     "Recording started" : {
       "localizations" : {
         "fr" : {
@@ -3123,16 +3073,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrement arrêté après %@"
-          }
-        }
-      }
-    },
-    "Recording stopped after %@. The transcription starts in %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrement arrêté après %1$@. La transcription part dans %2$@"
           }
         }
       }
@@ -3233,26 +3173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demandé à macOS"
-          }
-        }
-      }
-    },
-    "Resume" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reprendre"
-          }
-        }
-      }
-    },
-    "Resume Recording" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reprendre l’enregistrement"
           }
         }
       }
@@ -3547,26 +3467,6 @@
         }
       }
     },
-    "Stopped · %lld s left to resume" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrêté · encore %lld s pour reprendre"
-          }
-        }
-      }
-    },
-    "Stopped · transcription in %lld s" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrêté · transcription dans %lld s"
-          }
-        }
-      }
-    },
     "Stored in your Mac’s Keychain." : {
       "localizations" : {
         "fr" : {
@@ -3717,16 +3617,6 @@
         }
       }
     },
-    "The audio stays in Bilby." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’audio reste gardé dans Bilby."
-          }
-        }
-      }
-    },
     "The audio will go to %@." : {
       "localizations" : {
         "fr" : {
@@ -3803,16 +3693,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La transcription en cours s’arrêtera, l’audio est gardé."
-          }
-        }
-      }
-    },
-    "The transcription starts in %lld s." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La transcription part dans %lld s."
           }
         }
       }
@@ -4103,16 +3983,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteurs de transcription"
-          }
-        }
-      }
-    },
-    "Transcription in %lld s" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcription dans %lld s"
           }
         }
       }
@@ -4453,16 +4323,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu peux passer à autre chose."
-          }
-        }
-      }
-    },
-    "You can still resume for %lld s." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu peux encore reprendre pendant %lld s."
           }
         }
       }

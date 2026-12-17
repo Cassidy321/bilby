@@ -125,21 +125,6 @@ private struct MeetingCommands: View {
             Button(action: recording.stop) { Text("Stop Recording", bundle: .module) }
                 .disabled(!navigation.canRecord)
         }
-        if recording.canResume {
-            Button {
-                openWindow(id: "main")
-                recording.resume()
-            } label: {
-                Text("Resume Recording", bundle: .module)
-            }
-            .disabled(!navigation.canRecord)
-            Button {
-                recording.keepWithoutTranscribing()
-            } label: {
-                Text("Keep Without Transcribing", bundle: .module)
-            }
-            .disabled(!navigation.canRecord || !recording.canKeepWithoutTranscribing)
-        }
         ForEach([StatusCard.Action.changeKey, .editEngine], id: \.self) { repair in
             Button {
                 run(repair)

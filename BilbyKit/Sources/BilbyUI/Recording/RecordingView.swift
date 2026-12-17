@@ -38,14 +38,9 @@ struct RecordingView: View {
 }
 
 private struct RecordingStage: View {
-    private enum Part {
-        case block
-        case button
-    }
-
     let recording: OngoingRecording
     let model: RecordingModel
-    @FocusState private var focus: Part?
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(spacing: Spacing.space4) {
@@ -57,61 +52,28 @@ private struct RecordingStage: View {
             }
             .contentShape(.rect)
             .focusable(interactions: .edit)
-            .focused($focus, equals: .block)
-            .focusRing(focus == .block, radius: Radius.panel, offset: 8)
+            .focused($isFocused)
+            .focusRing(isFocused, radius: Radius.panel, offset: 8)
+            .onChange(of: model.awaitsFocus, initial: true) {
+                guard model.awaitsFocus else { return }
+                model.awaitsFocus = false
+                isFocused = true
+            }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(RecordingText.state(of: recording))
-            VStack(spacing: Spacing.space3) {
-                button
-                if recording.secondsToResume > 0 {
-                    let note = ResumeNote(recording: recording, model: model)
-                    if recording.state == .stopped { note } else { note.hidden() }
+            if recording.isStopping {
+                StoppingNote()
+                    .frame(height: ControlHeight.large)
+            } else {
+                Button {
+                    if !NSApp.currentEvent.isKeyRepeat { model.stop() }
+                } label: {
+                    Text("Stop", bundle: .module)
+                        .frame(minWidth: RecordingSize.stopButton - 2 * BilbyButtonStyle.Size.large.padding)
                 }
-            }
-        }
-        .followsPointer(recording.state == .stopped) { model.pointer(isOver: $0, .view) }
-        .onChange(of: model.awaitsFocus, initial: true) {
-            guard model.awaitsFocus else { return }
-            model.awaitsFocus = false
-            focus = recording.state == .stopped ? .button : .block
-        }
-        .onChange(of: recording.state) { before, now in
-            if now == .stopped { focus = .button } else if before == .stopped { focus = .block }
-        }
-    }
-
-    @ViewBuilder private var button: some View {
-        if recording.state == .closing {
-            ClosingNote()
-                .frame(height: ControlHeight.large)
-        } else {
-            StopButton(model: model, recording: recording, size: .large, minWidth: RecordingSize.stopButton)
-                .keyboardShortcut(recording.state == .recording ? KeyboardShortcut(".") : .defaultAction)
-                .focused($focus, equals: .button)
-        }
-    }
-}
-
-private struct ResumeNote: View {
-    let recording: OngoingRecording
-    let model: RecordingModel
-
-    var body: some View {
-        VStack(spacing: 3) {
-            Text(
-                model.transcribesAfterwards
-                    ? "The transcription starts in \(recording.secondsToResume) s."
-                    : "You can still resume for \(recording.secondsToResume) s.", bundle: .module
-            )
-            .textStyle(.body)
-            .monospacedDigit()
-            .foregroundStyle(Color(.text2))
-            .accessibilityAddTraits(.updatesFrequently)
-            if model.transcribesAfterwards {
-                Button(action: model.keepWithoutTranscribing) {
-                    Text("Keep Without Transcribing", bundle: .module)
-                }
-                .buttonStyle(.bilbyLink(.inText))
+                .buttonStyle(.bilby(.stop, size: .large))
+                .keyboardShortcut(".")
+                .help(Text("Stop Recording", bundle: .module))
             }
         }
     }
@@ -121,7 +83,7 @@ private struct RecordingState: View {
     let recording: OngoingRecording
 
     private var name: Text {
-        if recording.state != .recording { return Text(RecordingText.state(of: recording)) }
+        if recording.isStopping { return Text("Recording stopped", bundle: .module) }
         return recording.isOpening ? Text("Starting…", bundle: .module) : Text("Recording", bundle: .module)
     }
 
@@ -141,12 +103,12 @@ struct RecordingMark: View {
 
     var body: some View {
         Group {
-            if recording.state == .recording {
-                Circle()
-                    .fill(recording.isOpening ? Color(.text3) : Color(.record))
-            } else {
+            if recording.isStopping {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(Color(.text3))
+            } else {
+                Circle()
+                    .fill(recording.isOpening ? Color(.text3) : Color(.record))
             }
         }
         .frame(width: RecordingSize.dot, height: RecordingSize.dot)
@@ -160,7 +122,7 @@ private struct RecordingCounter: View {
         Text(Wording.counter(recording.seconds))
             .textStyle(.counter)
             .monospacedDigit()
-            .foregroundStyle(recording.state == .recording ? Color(.text) : Color(.text2))
+            .foregroundStyle(recording.isStopping ? Color(.text2) : Color(.text))
             .accessibilityLabel(Text("Length", bundle: .module))
             .accessibilityValue(Wording.spokenLength(Double(recording.seconds)))
             .accessibilityAddTraits(.updatesFrequently)
@@ -170,19 +132,17 @@ private struct RecordingCounter: View {
 private struct RecordingSources: View {
     let recording: OngoingRecording
 
-    private var isStopped: Bool { recording.state != .recording }
-
     var body: some View {
         let voice = RecordingText.voice(recording.voice, call: recording.call)
         let call = RecordingText.call(recording.call, isOpening: recording.isOpening)
         HStack(alignment: .top, spacing: 30) {
             RecordingSource(
                 name: voice.name, source: voice.source, isMissing: isVoiceLost, alignment: .trailing,
-                isDimmed: isStopped)
+                isDimmed: recording.isStopping)
             RecordingEars(recording: recording)
-                .opacity(isStopped ? 0.55 : 1)
+                .opacity(recording.isStopping ? 0.55 : 1)
             RecordingSource(
-                name: call.name, source: call.source, alignment: .leading, isDimmed: isStopped)
+                name: call.name, source: call.source, alignment: .leading, isDimmed: recording.isStopping)
         }
         .frame(minHeight: RecordingSize.sources, alignment: .top)
     }
@@ -200,7 +160,7 @@ private struct RecordingEars: View {
             voice: recording.levels.voice, call: recording.levels.call, size: .recording,
             isInCall: recording.call != .none
         )
-        .accessibilityHidden(recording.state != .recording)
+        .accessibilityHidden(recording.isStopping)
     }
 }
 
@@ -229,7 +189,7 @@ private struct RecordingSource: View {
     }
 }
 
-private struct ClosingNote: View {
+private struct StoppingNote: View {
     @State private var isLong = false
 
     var body: some View {
@@ -256,7 +216,7 @@ private struct RecordingFacts: View {
             Hairline()
             Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 7) {
                 row(Text("On your Mac", bundle: .module), RecordingText.disk(recording.disk))
-                row(Text("Next", bundle: .module), RecordingText.next(engines, for: recording))
+                row(Text("Next", bundle: .module), RecordingText.next(engines, call: recording.call))
             }
         }
         .frame(maxWidth: RecordingSize.facts, alignment: .leading)

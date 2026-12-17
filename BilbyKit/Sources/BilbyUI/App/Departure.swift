@@ -140,9 +140,9 @@ final class Departure {
     }
 
     private func askToStop(_ current: OngoingRecording) {
-        guard current.state == .recording else {
+        guard !current.isStopping else {
             state = .stoppingRecording(quitsAfter: false, since: now())
-            return recording.end(sending: true)
+            return
         }
         state = .askingToStop
         ask(QuitQuestion(recordedFor: Double(current.seconds), isInCall: current.call != .none))
@@ -172,12 +172,12 @@ final class Departure {
             host.terminate()
         case (.asking(let watch), .quitWhenDone):
             state = .leavingWhenDone(watch)
-            recording.end(sending: recording.current?.state != .recording)
+            if recording.canStop { recording.stopForQuitting() }
             host.hide()
             workChanged()
         case (.askingToStop, .stopAndQuit):
             state = .stoppingRecording(quitsAfter: true, since: now())
-            recording.end(sending: false)
+            recording.stopForQuitting()
         default:
             break
         }

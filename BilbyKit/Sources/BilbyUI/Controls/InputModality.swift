@@ -56,8 +56,6 @@ extension NSEvent? {
         guard let self, self.type == .keyDown else { return false }
         return self.isARepeat
     }
-
-    var isRepeated: Bool { isKeyRepeat || isSecondClick }
 }
 
 extension View {

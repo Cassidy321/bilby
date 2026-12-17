@@ -40,14 +40,14 @@ extension View {
 private struct ShortcutRefresher: View {
     private struct Shortcuts: Equatable {
         let isShown: Bool
-        let state: OngoingRecording.State?
+        let canStop: Bool
     }
 
     let recording: RecordingModel
 
     var body: some View {
         Color.clear
-            .onChange(of: Shortcuts(isShown: recording.isShown, state: recording.current?.state)) {
+            .onChange(of: Shortcuts(isShown: recording.isShown, canStop: recording.canStop)) {
                 Task { MainMenu.refreshShortcuts() }
             }
     }

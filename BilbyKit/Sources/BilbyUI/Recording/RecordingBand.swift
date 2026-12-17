@@ -30,20 +30,18 @@ private struct Band: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: Spacing.space2) {
                     RecordingMark(recording: recording)
-                        .accessibilityLabel(recording.state == .recording ? RecordingText.state(of: recording) : "")
+                        .accessibilityLabel(recording.isStopping ? "" : RecordingText.state(of: recording))
                     BandCounter(recording: recording)
-                    if recording.state == .recording { BandEars(recording: recording) }
+                    if !recording.isStopping { BandEars(recording: recording) }
                 }
                 .frame(height: EarsSize.inline.maxHeight)
-                BandLine(model: model, recording: recording)
+                BandLine(recording: recording)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(.default, model.open)
-            if !isOpen, recording.state != .closing {
-                StopButton(model: model, recording: recording, size: .small)
-            }
+            if !isOpen, !recording.isStopping { BandStop(stop: model.stop) }
         }
         .padding(.leading, 10)
         .padding(.trailing, Spacing.space2)
@@ -56,7 +54,6 @@ private struct Band: View {
         }
         .contentShape(.rect)
         .focusRing(isFocused && isOpen, radius: Radius.row, offset: 0)
-        .followsPointer(recording.state == .stopped) { model.pointer(isOver: $0, .band) }
         .onHover { isHovered = $0 }
         .onTapGesture(perform: model.open)
         .help(recording.title)
@@ -87,64 +84,27 @@ private struct BandEars: View {
 }
 
 private struct BandLine: View {
-    let model: RecordingModel
     let recording: OngoingRecording
 
     var body: some View {
-        Group {
-            switch recording.state {
-            case .recording: Text(recording.title)
-            case .stopped: countdown
-            case .closing: Text(RecordingText.state(of: recording))
-            }
-        }
-        .textStyle(.small)
-        .monospacedDigit()
-        .foregroundStyle(Color(.text2))
-        .lineLimit(1)
-    }
-
-    private var countdown: some View {
-        let seconds = recording.secondsToResume
-        return ViewThatFits(in: .horizontal) {
-            if model.transcribesAfterwards {
-                Text("Stopped · transcription in \(seconds) s", bundle: .module)
-                Text("Transcription in \(seconds) s", bundle: .module)
-            } else {
-                Text("Stopped · \(seconds) s left to resume", bundle: .module)
-                Text("\(seconds) s left to resume", bundle: .module)
-            }
-        }
+        Text(recording.isStopping ? RecordingText.state(of: recording) : recording.title)
+            .textStyle(.small)
+            .foregroundStyle(Color(.text2))
+            .lineLimit(1)
     }
 }
 
-struct StopButton: View {
-    let model: RecordingModel
-    let recording: OngoingRecording
-    let size: BilbyButtonStyle.Size
-    var minWidth: CGFloat?
-
-    private var isRecording: Bool { recording.state == .recording }
-
-    private var name: Text {
-        isRecording ? Text("Stop Recording", bundle: .module) : Text("Resume Recording", bundle: .module)
-    }
+private struct BandStop: View {
+    let stop: () -> Void
 
     var body: some View {
         Button {
-            guard !NSApp.currentEvent.isRepeated else { return }
-            if isRecording { model.stop() } else { model.resume() }
+            if !NSApp.currentEvent.isKeyRepeat { stop() }
         } label: {
-            ZStack {
-                Text("Stop", bundle: .module)
-                    .opacity(isRecording ? 1 : 0)
-                Text("Resume", bundle: .module)
-                    .opacity(isRecording ? 0 : 1)
-            }
-            .frame(minWidth: minWidth.map { $0 - 2 * size.padding })
+            Text("Stop", bundle: .module)
         }
-        .buttonStyle(.bilby(isRecording ? .stop : .normal, size: size))
-        .help(name)
-        .accessibilityLabel(name)
+        .buttonStyle(.bilby(.stop, size: .small))
+        .help(Text("Stop Recording", bundle: .module))
+        .accessibilityLabel(Text("Stop Recording", bundle: .module))
     }
 }
