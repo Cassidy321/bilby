@@ -10,11 +10,11 @@ struct TranscriptText: Equatable {
     let engine: EngineReference
     let layout: TranscriptLayout
 
-    init(_ transcript: Transcript) {
+    init(_ transcript: Transcript, missing: [SoundGap] = []) {
         passages = Passage.passages(of: transcript)
         timing = transcript.timing
         engine = transcript.engine
-        layout = TranscriptLayout(passages)
+        layout = TranscriptLayout(passages, missing: missing)
     }
 
     func passage(at time: TimeInterval) -> Passage? {
@@ -71,14 +71,14 @@ extension MeetingsModel {
         if let reading, reading.key == key, reading.content != .loading { return }
         if reading?.key.id != meeting.id { show(Reading(key: key, content: .loading)) }
         await diskWorkDone(for: meeting.id)
-        let (content, heard) = await Self.load(meeting.id, from: store)
         let recording = await recording(of: meeting)
+        let gaps = recording.flatMap { recording in key.length.map { RecordingGaps(in: recording, lasting: $0) } }
+        let (content, heard) = await Self.load(meeting.id, missing: gaps?.named ?? [], from: store)
         guard !Task.isCancelled, reading?.key.id == meeting.id else { return }
         var reading = Reading(key: key, content: content)
-        if let recording, let length = key.length {
-            reading.gaps = RecordingGaps(in: recording, lasting: length)
-            reading.notes = RecordingNote.notes(
-                of: recording, lasting: length, missing: reading.gaps, heard: heard)
+        if let recording, let gaps, let length = key.length {
+            reading.gaps = gaps
+            reading.notes = RecordingNote.notes(of: recording, lasting: length, missing: gaps, heard: heard)
         }
         show(reading)
     }
@@ -116,11 +116,11 @@ extension MeetingsModel {
     }
 
     nonisolated private static func load(
-        _ id: UUID, from store: MeetingStore
+        _ id: UUID, missing: [SoundGap], from store: MeetingStore
     ) async -> sending (ReadingContent, heard: Set<Recording.Track>) {
         do {
             guard let transcript = try await store.transcript(for: id) else { return (.missing, []) }
-            return (.text(TranscriptText(transcript)), transcript.tracks)
+            return (.text(TranscriptText(transcript, missing: missing)), transcript.tracks)
         } catch MeetingStoreError.newerFormat {
             return (.newer, [])
         } catch {

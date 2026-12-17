@@ -178,6 +178,80 @@ struct ReaderTests {
         #expect(layout.turns.last?.label.contains(localized("Voice \(3)")) == true)
     }
 
+    private let spoken = [
+        Segment(start: 0, end: 4, track: .microphone, text: "On reste à trois."),
+        Segment(start: 20, end: 24, track: .system, speaker: "a", text: "Allô ?"),
+        Segment(start: 30, end: 34, track: .system, speaker: "a", text: "On ne t’entend plus."),
+        Segment(start: 60, end: 64, track: .microphone, text: "Me revoilà."),
+    ]
+
+    private func lines(missing: [SoundGap], timing: Timing = .segment) -> [String] {
+        let segments = timing == .none ? spoken.map { Segment(track: $0.track, text: $0.text) } : spoken
+        return TranscriptLayout(Passage.passages(of: transcript(timing, segments)), missing: missing)
+            .text.string.components(separatedBy: "\n")
+    }
+
+    @Test func missingSoundIsSaidAtItsPlaceInTheText() {
+        let voice = localized("Your voice isn’t recorded here · \("0:12") – \("0:55")")
+        let lines = lines(missing: [SoundGap(source: .voice, span: 12...55)])
+        #expect(lines.firstIndex(of: voice) == 2)
+        #expect(lines.count == 8)
+
+        let both = localized("Your voice and the call aren’t recorded here · \("1:10") – \("1:30")")
+        #expect(self.lines(missing: [SoundGap(source: .both, span: 70...90)]).last == both)
+
+        let call = localized("The call isn’t recorded here · \("0:25") – \("0:40")")
+        #expect(self.lines(missing: [SoundGap(source: .call, span: 25...40)]).firstIndex(of: call) == 4)
+        #expect(
+            self.lines(missing: [SoundGap(source: .call, span: 25...40)], timing: .none)
+                == self.lines(missing: [], timing: .none))
+    }
+
+    @Test func aPlaceInTheTextKnowsItsPassage() throws {
+        let missing = [SoundGap(source: .voice, span: 12...55), SoundGap(source: .both, span: 70...90)]
+        let layout = TranscriptLayout(Passage.passages(of: transcript(.segment, spoken)), missing: missing)
+        let text = layout.text.string as NSString
+        func place(_ words: String) -> Place? { layout.place(at: text.range(of: words).location) }
+
+        #expect(layout.places.map(\.start) == [0, 20, 30, 60])
+        #expect(layout.places.map(\.hasTime) == [true, true, false, true])
+        #expect(place("trois")?.start == 0)
+        #expect(place("0:20")?.start == 20)
+        #expect(place("entend")?.start == 30)
+        #expect(place("0:12") == nil)
+        #expect(place("1:10") == nil)
+        #expect(layout.place(at: text.length) == nil)
+        #expect(TranscriptLayout([]).place(at: 0) == nil)
+    }
+
+    @Test func everyTimeInTheTextLeadsToTheAudio() {
+        let missing = [SoundGap(source: .voice, span: 12...55)]
+        let layout = TranscriptLayout(Passage.passages(of: transcript(.segment, spoken)), missing: missing)
+        var times: [String: TimeInterval] = [:]
+        layout.text.enumerateAttribute(.link, in: NSRange(location: 0, length: layout.text.length)) { link, range, _ in
+            guard let time = link.flatMap(TimeLink.time) else { return }
+            times[(layout.text.string as NSString).substring(with: range)] = time
+        }
+        #expect(times == ["0:00": 0, "0:12": 12, "0:55": 55, "0:20": 20, "1:00": 60])
+    }
+
+    @Test @MainActor func aClickOnATimePlaysFromItUnlessTheAudioCannotPlay() throws {
+        let text = ReaderTextView(usingTextLayoutManager: true)
+        text.configure()
+        var played: [TimeInterval] = []
+        text.clicked(onLink: try #require(TimeLink.url(43.5)), at: 0)
+        #expect(text.linkTextAttributes?[.underlineStyle] == nil)
+
+        text.play = { played.append($0) }
+        #expect(text.linkTextAttributes?[.underlineStyle] != nil)
+        text.clicked(onLink: try #require(TimeLink.url(43.5)), at: 0)
+        text.clicked(onLink: try #require(URL(string: "https://example.org")), at: 0)
+        #expect(played == [43.5])
+
+        text.play = nil
+        #expect(text.linkTextAttributes?[.underlineStyle] == nil)
+    }
+
     private func linePitches(of layout: TranscriptLayout, width: CGFloat) -> [CGFloat] {
         let storage = NSTextContentStorage()
         let manager = NSTextLayoutManager()
@@ -209,7 +283,7 @@ struct ReaderTests {
 
     @MainActor
     private func reader(_ layout: TranscriptLayout?) -> some View {
-        ReaderView(header: Color.clear.frame(height: 100), player: Color.clear, layout: layout)
+        ReaderView(header: Color.clear.frame(height: 100), player: Color.clear, layout: layout, play: nil)
     }
 
     @MainActor

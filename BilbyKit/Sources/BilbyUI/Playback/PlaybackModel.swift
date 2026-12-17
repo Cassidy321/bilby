@@ -103,6 +103,11 @@ public final class PlaybackModel {
         startSound()
     }
 
+    func play(from time: TimeInterval) {
+        move(to: time)
+        play()
+    }
+
     func pause() {
         if isPlaying { stop(at: currentPosition) }
     }

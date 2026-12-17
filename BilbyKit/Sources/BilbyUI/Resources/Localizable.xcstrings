@@ -1987,16 +1987,6 @@
         }
       }
     },
-    "for %@ at %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pendant %1$@ à %2$@"
-          }
-        }
-      }
-    },
     "For everyone else’s voices. Bilby doesn’t record your screen or your windows." : {
       "localizations" : {
         "fr" : {
@@ -4177,6 +4167,16 @@
         }
       }
     },
+    "The call isn’t recorded here · %@ – %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel n’est pas enregistré ici · %1$@ – %2$@"
+          }
+        }
+      }
+    },
     "The file may be damaged, or in a format your Mac can’t open. Nothing was imported." : {
       "localizations" : {
         "fr" : {
@@ -5047,6 +5047,16 @@
         }
       }
     },
+    "Your voice and the call aren’t recorded here · %@ – %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix et l’appel ne sont pas enregistrés ici · %1$@ – %2$@"
+          }
+        }
+      }
+    },
     "Your voice hasn’t been recorded since %@" : {
       "localizations" : {
         "fr" : {
@@ -5173,6 +5183,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix n’est plus enregistrée."
+          }
+        }
+      }
+    },
+    "Your voice isn’t recorded here · %@ – %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est pas enregistrée ici · %1$@ – %2$@"
           }
         }
       }

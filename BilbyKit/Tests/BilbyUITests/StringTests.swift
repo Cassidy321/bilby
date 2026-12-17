@@ -50,7 +50,15 @@ struct StringTests {
         ("%@ since %@", "%1$@ depuis %2$@"),
         ("Your voice is missing %@: no microphone.", "Ta voix manque %@\u{00A0}: aucun micro."),
         ("from %@ to %@", "de %1$@ à %2$@"),
-        ("for %@ at %@", "pendant %1$@ à %2$@"),
+        (
+            "Your voice isn’t recorded here · %@ – %@",
+            "Ta voix n’est pas enregistrée ici · %1$@ – %2$@"
+        ),
+        ("The call isn’t recorded here · %@ – %@", "L’appel n’est pas enregistré ici · %1$@ – %2$@"),
+        (
+            "Your voice and the call aren’t recorded here · %@ – %@",
+            "Ta voix et l’appel ne sont pas enregistrés ici · %1$@ – %2$@"
+        ),
         (
             "Recording stopped: there wasn’t enough space left. The audio is kept.",
             "Enregistrement arrêté\u{00A0}: il ne restait plus assez de place. L’audio est gardé."

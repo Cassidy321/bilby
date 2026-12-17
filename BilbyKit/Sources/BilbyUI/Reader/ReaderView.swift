@@ -5,6 +5,7 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
     let header: Header
     let player: Player?
     let layout: TranscriptLayout?
+    let play: ((TimeInterval) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -32,6 +33,7 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
     private func update(_ scrollView: ReaderScrollView, _ coordinator: Coordinator) {
         let textView = coordinator.textView
         scrollView.show(player)
+        textView.play = play
         textView.header.rootView = AnyView(
             header
                 .fixedSize(horizontal: false, vertical: true)
@@ -98,8 +100,23 @@ final class ReaderScrollView: NSScrollView {
 }
 
 final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDelegate {
+    private static let playable: [NSAttributedString.Key: Any] = [
+        .foregroundColor: NSColor(resource: .timeInk), .underlineStyle: NSUnderlineStyle.single.rawValue,
+        .underlineColor: NSColor(resource: .text3), .cursor: NSCursor.pointingHand,
+    ]
+    private static let silent: [NSAttributedString.Key: Any] = [.foregroundColor: NSColor(resource: .text2)]
+
     let header = NSHostingView(rootView: AnyView(EmptyView()))
+    private let drawing = TranscriptDrawing()
     private var turns: [Turn] = []
+
+    var play: ((TimeInterval) -> Void)? {
+        didSet {
+            guard (play == nil) != (oldValue == nil) else { return }
+            linkTextAttributes = play == nil ? Self.silent : Self.playable
+            setNeedsDisplay(visibleRect)
+        }
+    }
 
     var headerHeight: CGFloat = 0 {
         didSet {
@@ -129,6 +146,8 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         isHorizontallyResizable = false
         minSize = .zero
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        linkTextAttributes = Self.silent
+        textLayoutManager?.delegate = drawing
         setAccessibilityLabel(localized("Transcript"))
         header.sizingOptions = []
         header.safeAreaRegions = []
@@ -141,6 +160,10 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         textStorage?.setAttributedString(layout?.text ?? NSAttributedString())
         isSelectable = layout != nil
         if layout == nil, window?.firstResponder === self { window?.makeFirstResponder(nil) }
+    }
+
+    override func clicked(onLink link: Any, at charIndex: Int) {
+        TimeLink.time(of: link).map { play?($0) }
     }
 
     override func setFrameSize(_ newSize: NSSize) {

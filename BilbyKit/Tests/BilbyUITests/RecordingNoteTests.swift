@@ -25,12 +25,8 @@ struct RecordingNoteTests {
             of: recording, lasting: duration, missing: RecordingGaps(in: recording, lasting: duration), heard: heard)
     }
 
-    private func span(_ from: TimeInterval, _ to: TimeInterval) -> DateInterval {
-        DateInterval(start: start.addingTimeInterval(from), end: start.addingTimeInterval(to))
-    }
-
-    private func clock(_ seconds: TimeInterval) -> String {
-        Wording.clock(start.addingTimeInterval(seconds))
+    private func said(_ note: RecordingNote) -> String {
+        String(TimeLink.text(RecordingText.note(note)).characters)
     }
 
     @Test func aShortSwitchOfMicrophoneIsNotAnnounced() throws {
@@ -38,17 +34,17 @@ struct RecordingNoteTests {
         #expect(try notes(of: [(.microphone, .unavailable, 540...550)]).count == 1)
     }
 
-    @Test func aLongGapIsAnnouncedWithClockTimes() throws {
+    @Test func aLongGapIsAnnouncedWithItsPlaceInTheAudio() throws {
         let voice = try notes(of: [(.microphone, .unavailable, 540...960)])
-        #expect(voice == [.voiceMissing([span(540, 960)], isForLackOfMicrophone: true, isCallComplete: true)])
-        let times = localized("from \(clock(540)) to \(clock(960))")
+        #expect(voice == [.voiceMissing([540...960], isForLackOfMicrophone: true, isCallComplete: true)])
+        let times = localized("from \("9:00") to \("16:00")")
         let missing = localized("Your voice is missing \(times): no microphone.")
-        #expect(voice.map(RecordingText.note) == ["\(missing) \(localized("The call is complete."))"])
+        #expect(voice.map(said) == ["\(missing) \(localized("The call is complete."))"])
 
         let call = try notes(of: [(.system, .unavailable, 540...960)])
-        #expect(call == [.callMissing([span(540, 960)], isVoiceComplete: true)])
+        #expect(call == [.callMissing([540...960], isVoiceComplete: true)])
         #expect(
-            call.map(RecordingText.note) == [
+            call.map(said) == [
                 "\(localized("The call is missing \(times).")) \(localized("Your voice is complete."))"
             ])
     }
@@ -61,7 +57,7 @@ struct RecordingNoteTests {
     @Test func gapsCloseToEachOtherAreOne() throws {
         #expect(
             try notes(of: [(.microphone, .unavailable, 60...66), (.microphone, .unavailable, 75...190)]) == [
-                .voiceMissing([span(60, 190)], isForLackOfMicrophone: true, isCallComplete: true)
+                .voiceMissing([60...190], isForLackOfMicrophone: true, isCallComplete: true)
             ])
         #expect(try notes(of: [(.microphone, .unavailable, 60...66), (.microphone, .unavailable, 76...82)]).isEmpty)
     }
@@ -69,36 +65,43 @@ struct RecordingNoteTests {
     @Test func severalGapsMakeOneSentence() throws {
         let gaps = try notes(of: [(.microphone, .unavailable, 60...180), (.microphone, .unavailable, 605...617)])
         #expect(
-            gaps == [.voiceMissing([span(60, 180), span(605, 617)], isForLackOfMicrophone: true, isCallComplete: true)])
-        let text = try #require(gaps.first.map(RecordingText.note))
-        #expect(text.contains(localized("from \(clock(60)) to \(clock(180))")))
-        #expect(text.contains(localized("for \(Wording.audioLength(12)) at \(clock(605))")))
+            gaps == [.voiceMissing([60...180, 605...617], isForLackOfMicrophone: true, isCallComplete: true)])
+        let text = try #require(gaps.first.map(said))
+        #expect(text.contains(localized("from \("1:00") to \("3:00")")))
+        #expect(text.contains(localized("from \("10:05") to \("10:17")")))
+    }
+
+    @Test func theTimesOfAGapLeadToTheAudio() throws {
+        let note = try #require(try notes(of: [(.microphone, .unavailable, 112.4...137.9)]).first)
+        let links = TimeLink.text(RecordingText.note(note)).runs[\.link].compactMap { $0.0 }
+        #expect(links.map(TimeLink.time) == [112.4, 137.9])
+        #expect(TimeLink.time(of: try #require(URL(string: "https://example.org"))) == nil)
     }
 
     @Test func aMacThatSleptIsNotAMissingMicrophone() throws {
         let gaps = try notes(of: [(.microphone, .unavailable, 300...601), (.system, .unavailable, 301...604)])
-        #expect(gaps == [.bothMissing([span(300, 604)])])
+        #expect(gaps == [.bothMissing([300...604])])
     }
 
     @Test func aMicrophoneLateAfterTheSleepIsNotCalledMissing() throws {
         let gaps = try notes(of: [(.microphone, .unavailable, 300...914), (.system, .unavailable, 300...902)])
         #expect(
             gaps == [
-                .voiceMissing([span(300, 914)], isForLackOfMicrophone: false, isCallComplete: false),
-                .callMissing([span(300, 902)], isVoiceComplete: false),
+                .voiceMissing([300...914], isForLackOfMicrophone: false, isCallComplete: false),
+                .callMissing([300...902], isVoiceComplete: false),
             ])
     }
 
     @Test func theOtherSideIsOnlyCalledCompleteWhenItIs() throws {
         let gap: Gap = (.microphone, .unavailable, 60...180)
-        let alone = RecordingNote.voiceMissing([span(60, 180)], isForLackOfMicrophone: true, isCallComplete: false)
+        let alone = RecordingNote.voiceMissing([60...180], isForLackOfMicrophone: true, isCallComplete: false)
         #expect(try notes(of: [gap], heard: []) == [alone])
         #expect(try notes(of: [gap], heard: [.microphone]) == [alone])
         #expect(try notes(of: [gap, (.system, .unavailable, 300...309)]) == [alone])
         #expect(try notes(of: [gap], stopped: .interrupted).last == alone)
         #expect(try notes(of: [gap], stopped: .lowDisk).last == alone)
 
-        let call = RecordingNote.callMissing([span(600, 720)], isVoiceComplete: false)
+        let call = RecordingNote.callMissing([600...720], isVoiceComplete: false)
         #expect(try notes(of: [gap, (.system, .unavailable, 600...720)]) == [alone, call])
         #expect(try notes(of: [(.microphone, .muted, 60...180), (.system, .unavailable, 600...720)]) == [call])
     }

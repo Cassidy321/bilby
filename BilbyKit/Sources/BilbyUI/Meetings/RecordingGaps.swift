@@ -1,7 +1,7 @@
 import BilbyCore
 import Foundation
 
-struct RecordingGaps: Equatable {
+struct RecordingGaps: Equatable, Sendable {
     static let shortest: TimeInterval = 10
 
     var voice: [ClosedRange<TimeInterval>] = []
@@ -10,6 +10,36 @@ struct RecordingGaps: Equatable {
     var all: [ClosedRange<TimeInterval>] {
         Self.merged(voice + call) { $0 <= 0 }
     }
+
+    var named: [SoundGap] {
+        let both = voice.compactMap { mine in
+            call.first { Self.isSame($0, mine) }.map {
+                min($0.lowerBound, mine.lowerBound)...max($0.upperBound, mine.upperBound)
+            }
+        }
+        let onlyVoice = voice.filter { mine in !call.contains { Self.isSame($0, mine) } }
+        let onlyCall = call.filter { other in !voice.contains { Self.isSame($0, other) } }
+        return
+            (both.map { SoundGap(source: .both, span: $0) }
+            + onlyVoice.map { SoundGap(source: .voice, span: $0) }
+            + onlyCall.map { SoundGap(source: .call, span: $0) })
+            .sorted { $0.span.lowerBound < $1.span.lowerBound }
+    }
+
+    private static func isSame(_ one: ClosedRange<TimeInterval>, _ other: ClosedRange<TimeInterval>) -> Bool {
+        abs(one.lowerBound - other.lowerBound) < shortest && abs(one.upperBound - other.upperBound) < shortest
+    }
+}
+
+struct SoundGap: Equatable, Sendable {
+    enum Source {
+        case voice
+        case call
+        case both
+    }
+
+    let source: Source
+    let span: ClosedRange<TimeInterval>
 }
 
 extension RecordingGaps {

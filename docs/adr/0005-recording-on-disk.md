@@ -155,7 +155,9 @@ This adds one field to `transcript.json` (ADR 3). A segment gets an optional `tr
 
 ### Gaps in the transcript
 
-A gap stays in `recording.json`. The transcript opens with the `unavailable` gaps of 10 seconds or more, as clock times from `startedAt`: "Your voice is missing from 10:51 to 10:58: no microphone. The call is complete." Shorter gaps, such as a microphone switch, stay in `recording.json` only.
+A gap stays in `recording.json`. The transcript opens with the `unavailable` gaps of 10 seconds or more, as positions in the audio: "Your voice is missing from 1:52 to 2:17: no microphone. The call is complete." A click on a position plays from there, which a clock time could not promise. Shorter gaps, such as a microphone switch, stay in `recording.json` only.
+
+Each gap is also said at its place in the text, before the first passage that starts after it: "Your voice isn't recorded here · 1:52 – 2:17". A transcript without times has no such place and only opens with the sentence. Copy takes neither of them.
 
 Two gaps less than 10 seconds apart count as one. When both tracks miss the same moment, as when the Mac sleeps, one sentence names both. "No microphone" is only said of a gap that the call does not share, at any point. The other track is called complete only when the user stopped the recording, the transcript has words from that track and it has no gap at all, however short: a denied System Audio Recording permission leaves a silent track without a gap.
 

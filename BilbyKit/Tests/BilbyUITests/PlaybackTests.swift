@@ -164,6 +164,20 @@ struct PlaybackTests {
         #expect(playback.isMoving)
     }
 
+    @Test func playingFromATimeStartsThereWhetherItPlaysOrNot() async throws {
+        _ = try await stage.oneMeeting()
+        playback.play(from: 43)
+        #expect(playback.isPlaying)
+        #expect(player.plays == [.play(43, 1)])
+        playback.play(from: 12)
+        #expect(player.plays == [.play(43, 1), .play(12, 1)])
+
+        meetings.startsRecording(UUID())
+        playback.play(from: 60)
+        #expect(!playback.isPlaying)
+        #expect(playback.position == 12)
+    }
+
     @Test func stepsStayInsideTheAudio() async throws {
         _ = try await stage.oneMeeting(length: 12)
 
