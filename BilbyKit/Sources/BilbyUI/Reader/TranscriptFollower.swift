@@ -11,6 +11,7 @@ final class TranscriptFollower {
     private(set) var away: VerticalEdge?
     @ObservationIgnored weak var reader: ReaderTextView?
     @ObservationIgnored private var follows = true
+    @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var waiting: Task<Void, Never>?
     private let playback: PlaybackModel
     private let meeting: UUID
@@ -27,7 +28,7 @@ final class TranscriptFollower {
         waiting = nil
         guard let reader, playback.meeting?.id == meeting else { return }
         let time = playback.currentPosition + Self.slack
-        let isStarted = playback.isPlaying || playback.position > 0
+        isStarted = isStarted || playback.isPlaying || playback.position > 0
         let mark = isStarted ? reader.timeline?.mark(at: time) : nil
         if mark != reader.mark {
             reader.mark = mark
@@ -43,6 +44,7 @@ final class TranscriptFollower {
     }
 
     func played() {
+        isStarted = true
         follows = true
         update()
         follow()
@@ -50,6 +52,7 @@ final class TranscriptFollower {
     }
 
     func moved() {
+        isStarted = true
         follows = true
         update()
         bringBack()

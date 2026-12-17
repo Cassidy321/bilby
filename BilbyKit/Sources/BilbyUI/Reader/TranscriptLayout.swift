@@ -44,13 +44,17 @@ struct TranscriptLayout {
         func closeTurn() {
             guard let label = turnLabel else { return }
             turns.append(Turn(range: NSRange(location: turnStart, length: text.length - turnStart), label: label))
+            turnLabel = nil
         }
-        for (index, passage) in passages.enumerated() {
-            if !passage.continues { closeTurn() }
+        for (index, said) in passages.enumerated() {
+            var passage = said
             while let next = ahead.first, let start = passage.start, start >= next.span.lowerBound {
+                closeTurn()
                 text.append(Self.line(for: next, gap: text.length == 0 ? 0 : Self.turnGap))
                 ahead.removeFirst()
+                passage.continues = false
             }
+            if !passage.continues { closeTurn() }
             let gap: CGFloat = text.length == 0 ? 0 : passage.continues ? Self.paragraphGap : Self.turnGap
             let start = text.length
             if !passage.continues {

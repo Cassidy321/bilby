@@ -83,6 +83,7 @@ final class ReaderScrollView: NSScrollView {
 
     var scrolledByHand: (() -> Void)?
     var glides: () -> Bool = { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var isSeen: () -> Bool = { false }
     private var player: PlayerHost?
     private var glide: Glide?
     private var top: CGFloat = 0
@@ -90,6 +91,7 @@ final class ReaderScrollView: NSScrollView {
 
     init() {
         super.init(frame: .zero)
+        isSeen = { [weak self] in self?.window?.occlusionState.contains(.visible) == true }
         contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(clipMoved), name: NSView.boundsDidChangeNotification, object: contentView)
@@ -111,7 +113,7 @@ final class ReaderScrollView: NSScrollView {
         guard let end = place() else { return }
         let start = contentView.bounds.minY
         let isNear = abs(end - start) < contentView.bounds.height
-        guard isNear, glides(), window?.occlusionState.contains(.visible) == true else { return settle(at: place) }
+        guard isNear, glides(), isSeen() else { return settle(at: place) }
         let link = displayLink(target: self, selector: #selector(glideOn))
         glide = Glide(start: start, place: place, began: CACurrentMediaTime(), link: link)
         link.add(to: .main, forMode: .common)
@@ -126,6 +128,13 @@ final class ReaderScrollView: NSScrollView {
         }
         let eased = share * share * (3 - 2 * share)
         scroll(to: glide.start + (end - glide.start) * eased)
+    }
+
+    var isGliding: Bool { glide != nil }
+
+    override func viewWillMove(toWindow window: NSWindow?) {
+        if window == nil { stopGliding() }
+        super.viewWillMove(toWindow: window)
     }
 
     private func stopGliding() {

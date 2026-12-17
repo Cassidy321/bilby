@@ -107,7 +107,7 @@ public final class PlaybackModel {
     }
 
     func play(from time: TimeInterval) {
-        move(to: time)
+        move(to: min(time, length - Self.endMargin * 2))
         play()
     }
 
@@ -125,7 +125,12 @@ public final class PlaybackModel {
         case .toggle: toggle()
         case .back: move(by: -Self.step)
         case .forward: move(by: Self.step)
-        case .previousPassage: step { starts, now in starts.last { $0 < now - Self.passageRestart } }
+        case .previousPassage:
+            step { starts, now in
+                let current = starts.last { $0 <= now + Self.endMargin }
+                if let current, now - current > Self.passageRestart { return current }
+                return starts.last { $0 < current ?? now } ?? current
+            }
         case .nextPassage: step { starts, now in starts.first { $0 > now + Self.endMargin } }
         }
     }
@@ -145,7 +150,7 @@ public final class PlaybackModel {
         guard let passages, let start = choose(passages.compactMap(\.start), currentPosition) else { return }
         go(to: start)
         guard !isPlaying, let passage = passages.first(where: { $0.start == start }) else { return }
-        meetings.announce("\(passage.spokenHead): \(passage.text)", .medium)
+        meetings.announce(localized("\(passage.spokenHead): \(passage.text)"), .medium)
     }
 
     func move(by seconds: TimeInterval) {

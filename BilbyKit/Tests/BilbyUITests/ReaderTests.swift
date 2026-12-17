@@ -201,7 +201,9 @@ struct ReaderTests {
         #expect(self.lines(missing: [SoundGap(source: .both, span: 70...90)]).last == both)
 
         let call = localized("The call isn’t recorded here · \("0:25") – \("0:40")")
-        #expect(self.lines(missing: [SoundGap(source: .call, span: 25...40)]).firstIndex(of: call) == 4)
+        let around = self.lines(missing: [SoundGap(source: .call, span: 25...40)])
+        #expect(around.firstIndex(of: call) == 4)
+        #expect(around[5] == "\(localized("Voice \(1)"))\u{00A0}0:30")
         #expect(
             self.lines(missing: [SoundGap(source: .call, span: 25...40)], timing: .none)
                 == self.lines(missing: [], timing: .none))

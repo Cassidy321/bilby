@@ -217,13 +217,37 @@ struct PlaybackTests {
         playback.move(to: 41)
         playback.perform(.previousPassage)
         #expect(playback.position == 20)
-        #expect(stage.said.withLock { $0.last } == "\(localized("Voice \(2)")), \(Wording.spokenLength(20)): D’accord.")
+        #expect(
+            stage.said.withLock { $0.last }
+                == localized("\("\(localized("Voice \(2)")), \(Wording.spokenLength(20))"): \("D’accord.")"))
 
         playback.play()
         let said = stage.said.withLock { $0.count }
         playback.perform(.nextPassage)
         #expect(player.plays.last == .play(40, 1))
         #expect(stage.said.withLock { $0.count } == said)
+    }
+
+    @Test func quickRepliesCanBeWalkedBackOneByOne() async throws {
+        _ = try await stage.readMeeting([
+            Segment(start: 0.4, end: 1, speaker: "a", text: "Oui."),
+            Segment(start: 1.2, end: 2, speaker: "b", text: "Alors ?"),
+            Segment(start: 2.0, end: 3, speaker: "a", text: "Bien."),
+        ])
+        playback.move(to: 2)
+        playback.perform(.previousPassage)
+        #expect(playback.position == 1.2)
+        playback.perform(.previousPassage)
+        #expect(playback.position == 0.4)
+        playback.perform(.previousPassage)
+        #expect(playback.position == 0.4)
+    }
+
+    @Test func playingFromTheVeryEndDoesNotStartOver() async throws {
+        _ = try await stage.oneMeeting()
+        playback.play(from: 200)
+        #expect(playback.position > 199)
+        #expect(playback.isPlaying)
     }
 
     @Test func thePassagesCanBeWalkedWithoutSound() async throws {
@@ -1020,6 +1044,24 @@ struct FollowTests {
         #expect(follower.away == nil)
     }
 
+    @Test func aPassageAtTheVeryStartIsMarkedWhenReachedInPause() async throws {
+        let (follower, text, _) = try await reader(Self.segments())
+        playback.move(to: 5)
+        playback.perform(.previousPassage)
+        follower.moved()
+        #expect(playback.position == 0)
+        #expect(shown(text)?.hasPrefix("Passage 0,") == true)
+    }
+
+    @Test func leavingTheWindowStopsTheGlide() async throws {
+        let (_, _, scroll) = try await reader(Self.segments(200))
+        scroll.isSeen = { true }
+        scroll.move { 300 }
+        #expect(scroll.isGliding)
+        window.contentView = nil
+        #expect(!scroll.isGliding)
+    }
+
     @Test func aJumpBringsTheTextEvenWhilePaused() async throws {
         let (follower, text, scroll) = try await reader(Self.segments(200))
         playback.play(from: 1500)
@@ -1031,9 +1073,26 @@ struct FollowTests {
 
     @Test func withReducedMotionTheTextJumpsAtOnce() async throws {
         let (_, _, scroll) = try await reader(Self.segments(200))
+        scroll.isSeen = { true }
+        scroll.glides = { true }
+        scroll.move { 300 }
+        #expect(scroll.contentView.bounds.minY == 0)
         scroll.glides = { false }
-        scroll.move { 900 }
-        #expect(scroll.contentView.bounds.minY == 900)
+        scroll.move { 300 }
+        #expect(scroll.contentView.bounds.minY == 300)
+    }
+
+    @Test func theArrowPointsToTheSentence() async throws {
+        let (_, text, scroll) = try await reader(Self.segments(200))
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 6000))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        text.textLayoutManager?.textViewportLayoutController.layoutViewport()
+        let early = (text.string as NSString).range(of: "Passage 2,")
+        let late = (text.string as NSString).range(of: "Passage 190,")
+        #expect(text.edge(hiding: early) == .top)
+        #expect(text.edge(hiding: late) == .bottom)
+        let shown = text.characterIndexForInsertion(at: CGPoint(x: 60, y: 6000 + 150))
+        #expect(text.edge(hiding: NSRange(location: shown, length: 1)) == nil)
     }
 
     @Test func playingFromAPassageWorksFromTheMenuTheMarginAndVoiceOver() async throws {
