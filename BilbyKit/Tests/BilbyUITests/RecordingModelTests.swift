@@ -606,7 +606,7 @@ struct RecordingModelTests {
             $0.isInCall = true
             $0.microphone = .lost(since: 3)
             $0.alerts = [
-                .heardNothingFromTheCall, .microphoneLost(since: 3), .builtInSpeakers,
+                .heardNothingFromTheCall, .microphoneLost(since: 3),
                 .lowDisk(available: 900_000_000, recordingLeft: 600),
             ]
         }
@@ -623,7 +623,7 @@ struct RecordingModelTests {
         meetings.notices.tellsTranscriptions = false
         let recording = try await startRecording()
         let alerts: [CallAlert] = [
-            .builtInSpeakers, .microphoneChanged(at: 59, interruption: 1, from: "A", to: "B"),
+            .microphoneChanged(at: 59, interruption: 1, from: "A", to: "B"),
             .heardNothingFromTheCall, .lowDisk(available: 900_000_000, recordingLeft: 600), .microphoneLost(since: 59),
         ]
 

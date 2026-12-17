@@ -13,8 +13,6 @@ extension RecordingText {
             localized("Nothing heard from the call since the start")
         case .lowDisk(let available, _):
             localized("Only \(Wording.size(available)) left on your Mac")
-        case .speakers:
-            localized("The call is playing through your speakers")
         case .microphoneChanged(let at, _, _, _):
             localized("Microphone changed at \(Wording.clock(at))")
         case .microphoneCut(let at, _):
@@ -41,10 +39,6 @@ extension RecordingText {
             return localized(
                 "Enough to record for about \(timeLeft(left)) more. After that, Bilby stops the recording by itself and keeps the audio."
             )
-        case .speakers:
-            return localized(
-                "Your microphone hears it too. Bilby will remove it from your voice after the call, but headphones give a better result."
-            )
         case .microphoneChanged(_, let interruption, let from, let to):
             return localized("\(to) replaces \(from), after a \(Wording.audioLength(interruption)) gap.")
         case .microphoneCut(_, let interruption):
@@ -57,7 +51,7 @@ extension RecordingText {
         case .voiceLost: localized("Your voice isn’t being recorded")
         case .nothingHeard: localized("Nothing heard from the call")
         case .lowDisk: localized("Low on space")
-        case .speakers, .microphoneChanged: nil
+        case .microphoneChanged: nil
         }
     }
 
@@ -65,7 +59,7 @@ extension RecordingText {
         switch alert.kind {
         case .voiceLost: localized("No microphone")
         case .nothingHeard: localized("Call not heard")
-        case .lowDisk, .speakers, .microphoneChanged: short(alert)
+        case .lowDisk, .microphoneChanged: short(alert)
         }
     }
 
@@ -79,7 +73,7 @@ extension RecordingText {
             return localized("Nothing heard from the call since the start. Open Bilby to check.")
         case .lowDisk(_, let left):
             return localized("Low on space: about \(timeLeft(left)) of recording left.")
-        case .speakers, .microphoneChanged, .microphoneCut:
+        case .microphoneChanged, .microphoneCut:
             return nil
         }
     }

@@ -39,26 +39,15 @@ struct RecordingAlertTests {
 
     @Test func theWorstAlertIsShownFirst() {
         var alerts: [CallAlert] = [
-            Self.change(), .builtInSpeakers, Self.lowDisk, .heardNothingFromTheCall, .microphoneLost(since: 590),
+            Self.change(), Self.lowDisk, .heardNothingFromTheCall, .microphoneLost(since: 590),
         ]
         var seen: [RecordingAlert.Kind?] = []
         while !alerts.isEmpty {
             seen.append(shown(Self.status(alerts)))
             alerts.removeLast()
         }
-        #expect(seen == [.voiceLost, .nothingHeard, .lowDisk, .speakers, .microphoneChanged])
+        #expect(seen == [.voiceLost, .nothingHeard, .lowDisk, .microphoneChanged])
         #expect(shown(Self.status([])) == nil)
-    }
-
-    @Test func aDismissedAlertStaysAway() {
-        #expect(shown(Self.status([.builtInSpeakers, Self.change()])) == .speakers)
-
-        recording.dismissSpeakers()
-        #expect(recording.alert?.kind == .microphoneChanged)
-
-        #expect(shown(Self.status([])) == nil)
-        #expect(shown(Self.status([.builtInSpeakers])) == nil)
-        #expect(shown(Self.status([.builtInSpeakers, Self.lowDisk])) == .lowDisk)
     }
 
     @Test func nothingHeardClearsAtTheFirstSound() {
@@ -74,9 +63,9 @@ struct RecordingAlertTests {
         #expect(recording.hasHeardNothing)
     }
 
-    @Test func speakersOnlyMatterDuringACall() {
-        #expect(shown(Self.status([.builtInSpeakers], isInCall: false)) == nil)
-        #expect(shown(Self.status([.builtInSpeakers])) == .speakers)
+    @Test func theSpeakersAreNotAnAlert() {
+        #expect(shown(Self.status([.builtInSpeakers])) == nil)
+        #expect(shown(Self.status([.builtInSpeakers, Self.change()])) == .microphoneChanged)
     }
 
     @Test func aChangeOfMicrophoneFadesAMinuteAfterTheVoiceIsBack() {

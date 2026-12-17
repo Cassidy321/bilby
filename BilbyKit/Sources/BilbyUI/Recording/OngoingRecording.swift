@@ -44,7 +44,6 @@ final class OngoingRecording {
     private(set) var call = Call.none
     private(set) var disk = Disk()
     private(set) var alerts: [RecordingAlert] = []
-    @ObservationIgnored private var areSpeakersAccepted = false
     @ObservationIgnored private var wasCallHeard = false
     @ObservationIgnored private var duration: TimeInterval = 0
 
@@ -75,11 +74,6 @@ final class OngoingRecording {
         alerts = []
     }
 
-    func dismissSpeakers() {
-        areSpeakersAccepted = true
-        alerts.removeAll { $0.kind == .speakers }
-    }
-
     func show(_ status: CallStatus) {
         duration = status.duration
         seconds = Int(status.duration)
@@ -89,7 +83,6 @@ final class OngoingRecording {
         disk = Disk(written: status.bytesWritten, available: status.availableCapacity)
         if let level = status.callLevel, level > 0 { wasCallHeard = true }
         alerts = RecordingAlert.worstFirst(in: status, from: clockStart, wasCallHeard: wasCallHeard)
-            .filter { !areSpeakersAccepted || $0.kind != .speakers }
         let voice = if case .lost = voice { Double?.none } else { Levels.shown(status.microphoneLevel) }
         levels = Levels(voice: voice, call: Levels.shown(status.callLevel))
     }

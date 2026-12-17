@@ -2017,16 +2017,6 @@
         }
       }
     },
-    "Got It" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compris"
-          }
-        }
-      }
-    },
     "Groq" : {
       "localizations" : {
         "fr" : {
@@ -3937,16 +3927,6 @@
         }
       }
     },
-    "The call is playing through your speakers" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le son de l’appel sort des haut-parleurs"
-          }
-        }
-      }
-    },
     "The call is still being recorded." : {
       "localizations" : {
         "fr" : {
@@ -4753,16 +4733,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Micro de ton Mac"
-          }
-        }
-      }
-    },
-    "Your microphone hears it too. Bilby will remove it from your voice after the call, but headphones give a better result." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ton micro l’entend aussi. Bilby le retirera de ta voix après l’appel, mais un casque donne un meilleur résultat."
           }
         }
       }

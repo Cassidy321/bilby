@@ -51,7 +51,6 @@ private struct AlertCard: View {
         switch alert.kind {
         case .nothingHeard: (Text("Open Mac Settings…", bundle: .module), MacSettings.callAudio.open)
         case .lowDisk: (Text("Open Storage…", bundle: .module), MacSettings.storage.open)
-        case .speakers: (Text("Got It", bundle: .module), recording.dismissSpeakers)
         case .voiceLost, .microphoneChanged: nil
         }
     }

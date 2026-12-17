@@ -6,7 +6,6 @@ enum RecordingAlert: Equatable {
         case voiceLost
         case nothingHeard
         case lowDisk
-        case speakers
         case microphoneChanged
 
         var isSerious: Bool { self <= .lowDisk }
@@ -19,7 +18,6 @@ enum RecordingAlert: Equatable {
     case voiceLost(since: Date, callIsRecorded: Bool)
     case nothingHeard
     case lowDisk(available: Int64, minutesLeft: Int)
-    case speakers
     case microphoneChanged(at: Date, interruption: TimeInterval, from: String, to: String)
     case microphoneCut(at: Date, interruption: TimeInterval)
 
@@ -34,8 +32,7 @@ enum RecordingAlert: Equatable {
         case .lowDisk(let available, let recordingLeft):
             self = .lowDisk(available: available, minutesLeft: Int(recordingLeft / 60))
         case .builtInSpeakers:
-            guard status.isInCall else { return nil }
-            self = .speakers
+            return nil
         case .microphoneChanged(let at, let interruption, let from, _):
             guard from != nil, status.microphone == .recording,
                 status.duration < at + interruption + Self.changeIsShownFor
@@ -59,7 +56,6 @@ enum RecordingAlert: Equatable {
         case .voiceLost: .voiceLost
         case .nothingHeard: .nothingHeard
         case .lowDisk: .lowDisk
-        case .speakers: .speakers
         case .microphoneChanged, .microphoneCut: .microphoneChanged
         }
     }
@@ -67,7 +63,7 @@ enum RecordingAlert: Equatable {
     var badge: StatusBadge? {
         switch kind {
         case .voiceLost: .failure
-        case .nothingHeard, .lowDisk, .speakers: .warning
+        case .nothingHeard, .lowDisk: .warning
         case .microphoneChanged: nil
         }
     }
