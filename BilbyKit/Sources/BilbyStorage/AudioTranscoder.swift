@@ -23,13 +23,22 @@ public typealias AudioConversion =
 
 public enum AudioTranscoder {
     public static func duration(of source: URL) async throws -> TimeInterval {
-        let asset = AVURLAsset(url: source)
+        let exact = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let seconds: TimeInterval
+        do {
+            seconds = try await duration(of: exact)
+        } catch  where !(error is AudioTranscoderError || error is CancellationError) {
+            seconds = try await duration(of: AVURLAsset(url: source))
+        }
+        guard seconds.isFinite, seconds > 0 else { throw AudioTranscoderError.unreadable("No duration") }
+        return seconds
+    }
+
+    private static func duration(of asset: AVURLAsset) async throws -> TimeInterval {
         guard try await asset.loadTracks(withMediaType: .audio).first != nil else {
             throw AudioTranscoderError.noAudioTrack
         }
-        let seconds = try await asset.load(.duration).seconds
-        guard seconds.isFinite, seconds > 0 else { throw AudioTranscoderError.unreadable("No duration") }
-        return seconds
+        return try await asset.load(.duration).seconds
     }
 
     public static func partialURL(for destination: URL) -> URL {
@@ -48,6 +57,8 @@ public enum AudioTranscoder {
 }
 
 actor AudioWork {
+    private static let pastAnyEnd: TimeInterval = 1_000_000
+
     private let queue = DispatchSerialQueue(label: "io.github.cassidy321.bilby.audio", qos: .utility)
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -77,7 +88,7 @@ actor AudioWork {
         let reader = try AVAssetReader(asset: asset)
         reader.timeRange = CMTimeRange(
             start: CMTime(seconds: window.lowerBound, preferredTimescale: 600),
-            duration: CMTime(seconds: length, preferredTimescale: 600))
+            duration: CMTime(seconds: range == nil ? Self.pastAnyEnd : length, preferredTimescale: 600))
         let output = AVAssetReaderTrackOutput(
             track: track,
             outputSettings: [
@@ -99,11 +110,14 @@ actor AudioWork {
         }
         let writer = try M4AWriter(creating: partial, format: format, startingAt: reader.timeRange.start)
 
+        var kept: TimeInterval = 0
         var lastReported = -1.0
         do {
             while let buffer = output.copyNextSampleBuffer() {
                 try Task.checkCancellation()
                 try await writer.append(buffer)
+                let end = buffer.presentationTimeStamp + buffer.duration
+                if end.isNumeric { kept = end.seconds - window.lowerBound }
                 let done = (buffer.presentationTimeStamp.seconds - window.lowerBound) / max(length, 0.001)
                 if done - lastReported >= 0.01 {
                     lastReported = done
@@ -127,6 +141,6 @@ actor AudioWork {
             try FileManager.default.moveItem(at: partial, to: destination)
         }
         progress(1)
-        return length
+        return kept
     }
 }
