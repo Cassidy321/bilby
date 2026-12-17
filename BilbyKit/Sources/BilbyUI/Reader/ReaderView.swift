@@ -152,6 +152,12 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         }
     }
 
+    override func layout() {
+        let heightBeforeText = frame.height
+        super.layout()
+        if frame.height != heightBeforeText { super.layout() }
+    }
+
     override func scrollPageDown(_ sender: Any?) {
         turnPage(1)
     }
