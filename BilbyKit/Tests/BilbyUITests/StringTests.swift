@@ -42,6 +42,19 @@ struct StringTests {
             "The call has been recording for %@. If you quit, the audio is kept: you’ll start its transcription the next time you open Bilby.",
             "L’appel est enregistré depuis %@. Si tu quittes, l’audio est gardé\u{00A0}: tu lanceras sa transcription à la prochaine ouverture de Bilby."
         ),
+        (
+            "If someone spoke in the last %@, Bilby probably isn’t allowed to record your Mac’s sound.",
+            "Si quelqu’un a parlé pendant ces %@, Bilby n’a sans doute pas l’autorisation d’enregistrer le son de ton Mac."
+        ),
+        ("%@ replaces %@, after a %@ gap.", "%1$@ remplace %2$@, après %3$@ de coupure."),
+        ("%@ since %@", "%1$@ depuis %2$@"),
+        ("Your voice is missing %@: no microphone.", "Ta voix manque %@\u{00A0}: aucun micro."),
+        ("from %@ to %@", "de %1$@ à %2$@"),
+        ("for %@ at %@", "pendant %1$@ à %2$@"),
+        (
+            "Recording stopped: there wasn’t enough space left. The audio is kept.",
+            "Enregistrement arrêté\u{00A0}: il ne restait plus assez de place. L’audio est gardé."
+        ),
         ("source missing", "source absente"),
         ("your voice: %@, the call: %@", "ta voix\u{00A0}: %1$@, l’appel\u{00A0}: %2$@"),
         ("Recently Deleted", "Suppressions récentes"),

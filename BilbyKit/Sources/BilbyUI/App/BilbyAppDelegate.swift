@@ -65,7 +65,7 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
     nonisolated public func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        []
+        [.banner, .list]
     }
 
     private func open(_ id: UUID?) {

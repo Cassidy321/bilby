@@ -15,8 +15,9 @@ extension MeetingStore {
         return result
     }
 
-    public func recording(for id: UUID) throws -> Recording {
-        let data = try contents(of: Self.recordingFile, for: id)
+    public func recording(for id: UUID, evenIfDeleted: Bool = false) throws -> Recording {
+        let folder = evenIfDeleted ? currentFolder(for: id) : folder(for: id)
+        let data = try contents(of: Self.recordingFile, in: folder, for: id)
         do {
             return try BilbyJSON.decoder().decode(Recording.self, from: data)
         } catch {

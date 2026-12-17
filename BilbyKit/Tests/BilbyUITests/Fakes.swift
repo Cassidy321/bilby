@@ -1,10 +1,11 @@
-import BilbyAudio
+import BilbyCore
 import BilbyStorage
 import BilbyTestSupport
 import Foundation
 import Testing
 import os
 
+@testable import BilbyAudio
 @testable import BilbyUI
 
 @MainActor
@@ -123,17 +124,27 @@ final class FakeAccess: Sendable {
     }
 }
 
+extension CallStatus {
+    static func recording(_ change: (inout CallStatus) -> Void = { _ in }) -> CallStatus {
+        var status = CallStatus(
+            meeting: UUID(), phase: .recording, duration: 1, bytesWritten: 0, microphone: .recording, isMuted: false,
+            microphoneName: "Micro", microphoneLevel: 0, isInCall: false, callLevel: 0, alerts: [])
+        change(&status)
+        return status
+    }
+}
+
 @MainActor
 final class Frontmost {
     var isFrontmost = false
 }
 
-extension TranscriptionNotices {
+extension Notices {
     @MainActor
     static func fake(
         _ center: FakeNoticeCenter = FakeNoticeCenter(), frontmost: Frontmost = Frontmost()
-    ) throws -> TranscriptionNotices {
-        TranscriptionNotices(center: center, defaults: try Scratch.defaults()) { frontmost.isFrontmost }
+    ) throws -> Notices {
+        Notices(center: center, defaults: try Scratch.defaults()) { frontmost.isFrontmost }
     }
 }
 

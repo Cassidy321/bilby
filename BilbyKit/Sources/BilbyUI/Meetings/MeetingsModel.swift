@@ -39,7 +39,9 @@ public final class MeetingsModel {
     private var newerRecordings: Set<UUID> = []
     private(set) var showsRecording = false
     var recordingAwaitsFocus = false
-    private(set) var recordingInProgress: UUID?
+    private(set) var recordingInProgress: UUID? {
+        didSet { notices.isDuringARecording = recordingInProgress != nil }
+    }
     var selectedID: UUID?
     var deletedSelectionID: UUID?
     var hover: FileHover?
@@ -49,7 +51,7 @@ public final class MeetingsModel {
 
     let engines: EnginesModel
     let store: MeetingStore
-    let notices: TranscriptionNotices
+    let notices: Notices
     @ObservationIgnored var workChanged: (() -> Void)?
     private let importer: MeetingImporter
     private let transcriber: Transcriber
@@ -67,7 +69,7 @@ public final class MeetingsModel {
 
     init(
         engines: EnginesModel, transcriber: Transcriber, assemble: RecordingAssembly? = nil,
-        notices: TranscriptionNotices, defaults: UserDefaults = .standard, announce: @escaping Announce
+        notices: Notices, defaults: UserDefaults = .standard, announce: @escaping Announce
     ) {
         self.engines = engines
         self.transcriber = transcriber
@@ -88,7 +90,7 @@ public final class MeetingsModel {
     ) {
         self.init(
             engines: engines, transcriber: Transcriber(store: store),
-            notices: TranscriptionNotices(defaults: defaults), defaults: defaults
+            notices: Notices(defaults: defaults), defaults: defaults
         ) { text, priority in
             VoiceOver.say(text, priority: priority)
         }
@@ -377,6 +379,7 @@ public final class MeetingsModel {
     }
 
     func reveal(_ id: UUID) {
+        if id == recordingInProgress { return showRecording() }
         guard meeting(id) != nil || !isLoaded else { return }
         show(.meetings)
         open(id)
@@ -541,7 +544,7 @@ public final class MeetingsModel {
         forgetCause(of: id)
         transcriber.forgetAnswers(for: id)
         if copiedID == id { copiedID = nil }
-        if reading?.id == id { reading = nil }
+        if reading?.key.id == id { reading = nil }
         listFocusRequests += 1
         registerUndo(undoName, for: id) { $0.putBack(meeting, reimporting: source, undoName: undoName) }
         guard source == nil else {
@@ -624,7 +627,7 @@ public final class MeetingsModel {
         for meeting in erased {
             removeDeleted(meeting.id)
             forgetUndo(of: meeting.id)
-            if reading?.id == meeting.id { reading = nil }
+            if reading?.key.id == meeting.id { reading = nil }
             onDisk(meeting.id) { [store] in
                 do {
                     try await store.erase(meeting.id)
@@ -793,13 +796,15 @@ public final class MeetingsModel {
             case .transcribing:
                 guard let engineID = job.engineID else { continue }
                 job.step = leavesInTwoTracks(job.id, with: engineID) ? .preparingCall(0) : .preparing(0)
-                notices.askIfNeeded()
                 job.task = Task {
                     await previous?.value
                     await runTranscription(job, with: engineID)
                 }
             }
             free[job.work, default: 0] -= 1
+        }
+        if jobs.values.contains(where: { $0.work == .transcribing && $0.task != nil }) {
+            notices.askForTranscriptions()
         }
         stayAwakeWhileBusy()
         workChanged?()
@@ -921,10 +926,7 @@ public final class MeetingsModel {
             replace(done)
             if isCurrent(job), let meeting = self.meeting(job.id) {
                 announce(localized("\(meeting.title): transcript ready"), .medium)
-                notices.tell(
-                    Notice(
-                        meetingID: meeting.id, title: meeting.title,
-                        body: localized("Transcript ready · \(Wording.audioLength(meeting.duration)) of audio")))
+                tell(meeting, localized("Transcript ready · \(Wording.audioLength(meeting.duration)) of audio"))
             }
         } catch {
             fail(job, with: error, endpoint: endpoint)
@@ -997,7 +999,11 @@ public final class MeetingsModel {
     private func tellProblem(of id: UUID) {
         guard let meeting = meeting(id), let problem = problem(of: meeting) else { return }
         announce("\(meeting.title), \(problem.title)", .high)
-        notices.tell(Notice(meetingID: meeting.id, title: meeting.title, body: problem.stopped))
+        tell(meeting, problem.stopped)
+    }
+
+    private func tell(_ meeting: Meeting, _ text: String) {
+        notices.tell(Notice(subject: .transcription, meetingID: meeting.id, title: meeting.title, body: text))
     }
 
     private enum ImportEvent: Sendable {

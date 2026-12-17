@@ -12,7 +12,10 @@ enum RecordingText {
 
     @MainActor
     static func state(of recording: OngoingRecording) -> String {
-        guard !recording.isStopping else { return localized("Recording stopped") }
+        guard !recording.isStopping else {
+            return recording.stopReason == .lowDisk
+                ? localized("Recording stopped: not enough space") : localized("Recording stopped")
+        }
         return recording.isOpening ? localized("Starting…") : localized("Recording in progress")
     }
 
@@ -20,8 +23,9 @@ enum RecordingText {
         switch voice {
         case .opening:
             return (localized("Your voice"), localized("Opening the microphone…"))
-        case .heard(let microphone):
-            let microphone = microphone ?? localized("Your Mac’s microphone")
+        case .heard(let name, let since):
+            let name = name ?? localized("Your Mac’s microphone")
+            let microphone = since.map { localized("\(name) since \(Wording.clock($0))") } ?? name
             return (
                 localized("Your voice"),
                 call == .none ? microphone : localized("\(microphone), even if you’re muted in the call")
@@ -31,8 +35,14 @@ enum RecordingText {
         }
     }
 
-    static func call(_ call: OngoingRecording.Call, isOpening: Bool) -> (name: String, source: String) {
+    static func call(
+        _ call: OngoingRecording.Call, isOpening: Bool, hasHeardNothing: Bool
+    ) -> (name: String, source: String) {
         switch call {
+        case .unnamed where hasHeardNothing:
+            (localized("The call"), localized("Nothing heard since the start"))
+        case .app(let name) where hasHeardNothing:
+            (localized("The call"), localized("\(name), nothing heard since the start"))
         case .none where isOpening:
             (localized("Mac audio"), localized("All the sound on your Mac, except Bilby"))
         case .none:

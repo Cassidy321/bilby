@@ -5,6 +5,7 @@ struct RecordingView: View {
     let recording: OngoingRecording
     let model: RecordingModel
     let engines: EnginesModel
+    @State private var isShort = false
 
     var body: some View {
         ScrollView {
@@ -20,12 +21,15 @@ struct RecordingView: View {
                 .textStyle(.body)
                 .monospacedDigit()
                 .foregroundStyle(Color(.text2))
-                VStack(spacing: 26) {
+                VStack(spacing: isShort ? Spacing.space3 : RecordingSize.blockGap) {
                     RecordingStage(recording: recording, model: model)
+                    RecordingAlertCard(recording: recording) {
+                        if model.isShown { model.awaitsFocus = true }
+                    }
                     RecordingFacts(recording: recording, engines: engines)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, RecordingSize.stageTop)
+                .padding(.top, isShort ? Spacing.space4 : RecordingSize.stageTop)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,6 +38,11 @@ struct RecordingView: View {
             .padding(.bottom, ReaderSize.margin)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.height < RecordingSize.shortWindow
+        } action: {
+            isShort = $0
+        }
     }
 }
 
@@ -83,7 +92,7 @@ private struct RecordingState: View {
     let recording: OngoingRecording
 
     private var name: Text {
-        if recording.isStopping { return Text("Recording stopped", bundle: .module) }
+        if recording.isStopping { return Text(RecordingText.state(of: recording)) }
         return recording.isOpening ? Text("Starting…", bundle: .module) : Text("Recording", bundle: .module)
     }
 
@@ -134,7 +143,8 @@ private struct RecordingSources: View {
 
     var body: some View {
         let voice = RecordingText.voice(recording.voice, call: recording.call)
-        let call = RecordingText.call(recording.call, isOpening: recording.isOpening)
+        let call = RecordingText.call(
+            recording.call, isOpening: recording.isOpening, hasHeardNothing: recording.hasHeardNothing)
         HStack(alignment: .top, spacing: 30) {
             RecordingSource(
                 name: voice.name, source: voice.source, isMissing: isVoiceLost, alignment: .trailing,

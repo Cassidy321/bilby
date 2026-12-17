@@ -35,9 +35,13 @@ public struct Transcript: Codable, Hashable, Sendable {
         try container.encode(segments, forKey: .segments)
     }
 
+    public var tracks: Set<Recording.Track> {
+        Set(segments.compactMap(\.track))
+    }
+
     public var voices: Int? {
+        let tracks = tracks
         let labels = Set(segments.filter { $0.track != .microphone }.compactMap(\.speaker))
-        let tracks = Set(segments.compactMap(\.track))
         let others = tracks.contains(.system) ? max(1, labels.count) : labels.count
         let voices = others + (tracks.contains(.microphone) ? 1 : 0)
         return voices == 0 ? nil : voices

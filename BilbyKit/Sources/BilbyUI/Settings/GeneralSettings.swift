@@ -3,7 +3,7 @@ import SwiftUI
 
 struct GeneralSettings: View {
     let automaticUpdates: Binding<Bool>
-    let notices: TranscriptionNotices
+    let notices: Notices
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .automatic
     @AppStorage("IncludeTestVersions") private var includeTestVersions = false
 
@@ -49,25 +49,25 @@ struct GeneralSettings: View {
 }
 
 private struct NoticesSetting: View {
-    let notices: TranscriptionNotices
+    let notices: Notices
 
     var body: some View {
         Toggle(
             isOn: Binding {
-                notices.isEnabled
+                notices.tellsTranscriptions
             } set: {
-                notices.isEnabled = $0
+                notices.tellsTranscriptions = $0
             }
         ) {
             Text("Notify me when a transcription ends", bundle: .module)
         }
         .accessibilityHint(
-            notices.isEnabled && notices.permission == .denied
+            notices.tellsTranscriptions && notices.permission == .denied
                 ? Text("Bilby’s notifications are turned off on your Mac.", bundle: .module) : Text(verbatim: "")
         )
         .task { await notices.refresh() }
         Group {
-            if notices.isEnabled, notices.permission == .denied {
+            if notices.tellsTranscriptions, notices.permission == .denied {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     StatusIcon(badge: .warning)
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }

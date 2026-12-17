@@ -8,7 +8,7 @@ import Observation
 final class OngoingRecording {
     enum Voice: Equatable {
         case opening
-        case heard(microphone: String?)
+        case heard(microphone: String?, since: Date?)
         case lost(since: Date)
     }
 
@@ -37,12 +37,15 @@ final class OngoingRecording {
     let id = UUID()
     let startedAt: Date
     private(set) var title: String
-    private(set) var isStopping = false
+    private(set) var stopReason: Recording.StopReason?
     private(set) var seconds = 0
     private(set) var levels = Levels()
     private(set) var voice = Voice.opening
     private(set) var call = Call.none
     private(set) var disk = Disk()
+    private(set) var alerts: [RecordingAlert] = []
+    @ObservationIgnored private var areSpeakersAccepted = false
+    @ObservationIgnored private var wasCallHeard = false
     @ObservationIgnored private var duration: TimeInterval = 0
 
     init(startedAt: Date) {
@@ -52,6 +55,12 @@ final class OngoingRecording {
 
     var isOpening: Bool { voice == .opening }
 
+    var isStopping: Bool { stopReason != nil }
+
+    var alert: RecordingAlert? { alerts.first }
+
+    var hasHeardNothing: Bool { alerts.contains(.nothingHeard) }
+
     var meeting: Meeting {
         Meeting(id: id, title: title, createdAt: startedAt, origin: Origin(kind: .recorded), duration: duration)
     }
@@ -60,9 +69,15 @@ final class OngoingRecording {
         title = RecordingText.title(for: app, at: startedAt)
     }
 
-    func stop() {
-        isStopping = true
+    func stop(_ reason: Recording.StopReason) {
+        stopReason = reason
         levels = .stopped
+        alerts = []
+    }
+
+    func dismissSpeakers() {
+        areSpeakersAccepted = true
+        alerts.removeAll { $0.kind == .speakers }
     }
 
     func show(_ status: CallStatus) {
@@ -72,14 +87,24 @@ final class OngoingRecording {
         voice = voice(in: status)
         call = status.callApp.map { .app($0.name) } ?? (status.isInCall ? .unnamed : .none)
         disk = Disk(written: status.bytesWritten, available: status.availableCapacity)
+        if let level = status.callLevel, level > 0 { wasCallHeard = true }
+        alerts = RecordingAlert.worstFirst(in: status, from: clockStart, wasCallHeard: wasCallHeard)
+            .filter { !areSpeakersAccepted || $0.kind != .speakers }
         let voice = if case .lost = voice { Double?.none } else { Levels.shown(status.microphoneLevel) }
         levels = Levels(voice: voice, call: Levels.shown(status.callLevel))
     }
 
+    private var clockStart: Date { BilbyJSON.wholeSeconds(startedAt) }
+
     private func voice(in status: CallStatus) -> Voice {
         switch status.microphone {
-        case .recording: .heard(microphone: status.microphoneName)
-        case .lost(let since): .lost(since: BilbyJSON.wholeSeconds(startedAt).addingTimeInterval(since))
+        case .recording:
+            .heard(
+                microphone: status.microphoneName,
+                since: status.alerts.lazy.compactMap(\.newMicrophone).first.map {
+                    clockStart.addingTimeInterval($0.since)
+                })
+        case .lost(let since): .lost(since: clockStart.addingTimeInterval(since))
         case .starting, .interrupted, .muted, .stopped: voice
         }
     }

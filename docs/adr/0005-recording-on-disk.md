@@ -157,6 +157,10 @@ This adds one field to `transcript.json` (ADR 3). A segment gets an optional `tr
 
 A gap stays in `recording.json`. The transcript opens with the `unavailable` gaps of 10 seconds or more, as clock times from `startedAt`: "Your voice is missing from 10:51 to 10:58: no microphone. The call is complete." Shorter gaps, such as a microphone switch, stay in `recording.json` only.
 
+Two gaps less than 10 seconds apart count as one. When both tracks miss the same moment, as when the Mac sleeps, one sentence names both. "No microphone" is only said of a gap that the call does not share, at any point. The other track is called complete only when the user stopped the recording, the transcript has words from that track and it has no gap at all, however short: a denied System Audio Recording permission leaves a silent track without a gap.
+
+A recording that ended by itself says so first, with the time given by `startedAt` and the duration: "The recording was cut off at 11:04." for `interrupted`, and the missing space for `lowDisk`.
+
 ### Alternatives considered
 
 - **m4a during the call**, or any other compressed format except ADTS: unreadable after `kill -9`.
