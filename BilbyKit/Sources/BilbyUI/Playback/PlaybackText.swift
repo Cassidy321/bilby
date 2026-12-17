@@ -8,13 +8,15 @@ enum PlaybackText {
     static func tip(
         at time: TimeInterval, within reach: TimeInterval = 0, in text: TranscriptText?, gaps: RecordingGaps
     ) -> String {
-        let aimed = max(0, time - reach)...(time + reach)
-        return [Wording.position(time), missing(around: aimed, in: gaps) ?? text?.passage(at: time)?.voiceName]
+        [Wording.position(time), missing(at: time, within: reach, in: gaps) ?? text?.passage(at: time)?.voiceName]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
-    private static func missing(around aimed: ClosedRange<TimeInterval>, in gaps: RecordingGaps) -> String? {
-        switch (gaps.voice.contains { $0.overlaps(aimed) }, gaps.call.contains { $0.overlaps(aimed) }) {
+    static func missing(
+        at time: TimeInterval, within reach: TimeInterval = 0, in gaps: RecordingGaps
+    ) -> String? {
+        let aimed = max(0, time - reach)...(time + reach)
+        return switch (gaps.voice.contains { $0.overlaps(aimed) }, gaps.call.contains { $0.overlaps(aimed) }) {
         case (true, true): localized("your voice and the call are missing")
         case (true, false): localized("your voice is missing")
         case (false, true): localized("the call is missing")

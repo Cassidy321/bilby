@@ -57,6 +57,8 @@ public final class PlaybackModel {
         self.init(meetings: meetings, player: AudioPlayer())
     }
 
+    var shownPosition: TimeInterval { scrubbed ?? position }
+
     var isMoving: Bool { isSounding && scrubbed == nil }
 
     private var isSounding: Bool { isPlaying && audio == .ready }

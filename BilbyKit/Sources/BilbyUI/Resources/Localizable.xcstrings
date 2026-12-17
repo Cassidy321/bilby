@@ -1067,16 +1067,6 @@
         }
       }
     },
-    "Bilby can’t read the audio of this meeting." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby ne peut pas lire l’audio de cette réunion."
-          }
-        }
-      }
-    },
     "Bilby can’t read these files" : {
       "localizations" : {
         "fr" : {
@@ -4023,6 +4013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Test en cours…"
+          }
+        }
+      }
+    },
+    "The audio file can’t be read. It’s probably damaged." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier audio est illisible, sans doute abîmé."
           }
         }
       }

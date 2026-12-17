@@ -478,6 +478,16 @@ struct PlaybackTrackTests {
             ])
     }
 
+    @Test func thePlayerSaysWhatIsMissingWhileItCrossesAGap() {
+        let gaps = RecordingGaps(voice: [112...137], call: [120...160])
+
+        #expect(
+            [0, 111, 112, 130, 150, 161].map { PlaybackText.missing(at: $0, in: gaps) } == [
+                nil, nil, localized("your voice is missing"), localized("your voice and the call are missing"),
+                localized("the call is missing"), nil,
+            ])
+    }
+
     @Test func theTipNamesWhoeverSpeaks() {
         let engine = EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m")
         let text = TranscriptText(

@@ -11,7 +11,7 @@ struct PlayerBar: View {
             case .missing:
                 notice(localized("The audio is no longer in the meeting’s folder."), showsFolder: true)
             case .unreadable:
-                notice(localized("Bilby can’t read the audio of this meeting."), showsFolder: true)
+                notice(localized("The audio file can’t be read. It’s probably damaged."), showsFolder: true)
             case .loading, .ready:
                 if playback.isBlockedByRecording {
                     notice(localized("You can play it after the recording: your microphone would pick it up."))
@@ -76,7 +76,10 @@ private struct PlayerControls: View {
                     .forward, symbol: "goforward.5", label: localized("Forward 5 s"),
                     help: localized("Forward 5 s (⌥→)"))
                 SpeedButton(playback: playback)
-                Spacer(minLength: Spacing.space2)
+                    .fixedSize()
+                Spacer(minLength: Spacing.space1)
+                MissingSound(playback: playback, gaps: gaps)
+                    .layoutPriority(1)
                 PlayerClock(playback: playback)
             }
             .padding(.leading, 10)
@@ -149,12 +152,32 @@ private struct SpeedButton: View {
     }
 }
 
+private struct MissingSound: View {
+    let playback: PlaybackModel
+    let gaps: RecordingGaps
+
+    var body: some View {
+        if let missing = PlaybackText.missing(at: playback.shownPosition, in: gaps) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                StatusIcon(badge: .warning)
+                Text(missing)
+                    .textStyle(.small)
+                    .foregroundStyle(Color(.text))
+                    .lineLimit(1)
+            }
+            .padding(.trailing, Spacing.space2)
+            .help(missing)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 private struct PlayerClock: View {
     let playback: PlaybackModel
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(Wording.position(playback.scrubbed ?? playback.position))
+            Text(Wording.position(playback.shownPosition))
                 .textStyle(.smallStrong)
                 .foregroundStyle(Color(.text))
             Text(verbatim: " / \(Wording.position(playback.length))")
@@ -176,7 +199,7 @@ private struct Scrubber: View {
 
     private var shown: PlayerTrack.Shown {
         PlayerTrack.Shown(
-            position: playback.scrubbed ?? playback.position, length: playback.length,
+            position: playback.shownPosition, length: playback.length,
             rate: playback.isMoving ? playback.rate : 0, gaps: gaps.all)
     }
 
