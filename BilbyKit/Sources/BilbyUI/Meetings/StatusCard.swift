@@ -64,6 +64,8 @@ struct StatusCard: Equatable {
     var isWarning = false
 
     var actions: [Action] { [action, secondary].compactMap { $0 } }
+
+    var badge: StatusBadge? { isFailure ? .failure : isWarning ? .warning : nil }
 }
 
 extension Meeting {

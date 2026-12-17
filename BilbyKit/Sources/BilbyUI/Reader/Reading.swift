@@ -32,16 +32,22 @@ enum ReadingContent: Equatable {
 }
 
 struct Reading: Equatable {
-    let id: UUID
-    let version: TranscriptionResult?
+    struct Key: Equatable {
+        let id: UUID
+        let version: TranscriptionResult?
+        let length: TimeInterval?
+    }
+
+    let key: Key
     let content: ReadingContent
+    var notes: [RecordingNote] = []
 }
 
 extension MeetingsModel {
     nonisolated private static let logger = Logger(subsystem: "io.github.cassidy321.bilby", category: "reading")
 
     func reading(of id: UUID) -> ReadingContent? {
-        reading?.id == id ? reading?.content : nil
+        reading?.key.id == id ? reading?.content : nil
     }
 
     func text(of id: UUID) -> TranscriptText? {
@@ -53,13 +59,31 @@ extension MeetingsModel {
     }
 
     func read(_ meeting: Meeting) async {
-        let version = meeting.transcription.result
-        if let reading, reading.id == meeting.id, reading.version == version, reading.content != .loading { return }
-        if reading?.id != meeting.id { show(Reading(id: meeting.id, version: version, content: .loading)) }
+        let key = readingKey(of: meeting)
+        if let reading, reading.key == key, reading.content != .loading { return }
+        if reading?.key.id != meeting.id { show(Reading(key: key, content: .loading)) }
         await diskWorkDone(for: meeting.id)
-        let content = await Self.load(meeting.id, from: store)
-        guard !Task.isCancelled, reading?.id == meeting.id else { return }
-        show(Reading(id: meeting.id, version: version, content: content))
+        let (content, heard) = await Self.load(meeting.id, from: store)
+        let notes = await notes(of: meeting, lasting: key.length, heard: heard)
+        guard !Task.isCancelled, reading?.key.id == meeting.id else { return }
+        show(Reading(key: key, content: content, notes: notes))
+    }
+
+    func readingKey(of meeting: Meeting) -> Reading.Key {
+        Reading.Key(id: meeting.id, version: meeting.transcription.result, length: length(of: meeting))
+    }
+
+    func notes(of id: UUID) -> [RecordingNote] {
+        reading?.key.id == id ? reading?.notes ?? [] : []
+    }
+
+    private func notes(
+        of meeting: Meeting, lasting length: TimeInterval?, heard: Set<Recording.Track>
+    ) async -> [RecordingNote] {
+        guard meeting.origin.kind == .recorded, let length,
+            let recording = try? await store.recording(for: meeting.id, evenIfDeleted: true)
+        else { return [] }
+        return RecordingNote.notes(of: recording, lasting: length, heard: heard)
     }
 
     func copyTranscript(of id: UUID) {
@@ -77,15 +101,17 @@ extension MeetingsModel {
         }
     }
 
-    nonisolated private static func load(_ id: UUID, from store: MeetingStore) async -> sending ReadingContent {
+    nonisolated private static func load(
+        _ id: UUID, from store: MeetingStore
+    ) async -> sending (ReadingContent, heard: Set<Recording.Track>) {
         do {
-            guard let transcript = try await store.transcript(for: id) else { return .missing }
-            return .text(TranscriptText(transcript))
+            guard let transcript = try await store.transcript(for: id) else { return (.missing, []) }
+            return (.text(TranscriptText(transcript)), transcript.tracks)
         } catch MeetingStoreError.newerFormat {
-            return .newer
+            return (.newer, [])
         } catch {
             logger.error("Transcript unreadable: \(String(describing: type(of: error)), privacy: .public)")
-            return .unreadable
+            return (.unreadable, [])
         }
     }
 }

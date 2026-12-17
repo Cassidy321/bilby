@@ -238,12 +238,12 @@ public actor MeetingStore {
     }
 
     private func load(_ id: UUID) throws -> Meeting {
-        try BilbyJSON.decoder().decode(Meeting.self, from: contents(of: Self.meetingFile, for: id))
+        try BilbyJSON.decoder().decode(Meeting.self, from: contents(of: Self.meetingFile, in: folder(for: id), for: id))
     }
 
-    func contents(of file: String, for id: UUID) throws -> Data {
+    func contents(of file: String, in folder: URL, for id: UUID) throws -> Data {
         do {
-            return try Data(contentsOf: url(of: file, for: id))
+            return try Data(contentsOf: folder.appending(path: file))
         } catch CocoaError.fileReadNoSuchFile {
             throw MeetingStoreError.notFound(id)
         }
@@ -261,7 +261,7 @@ public actor MeetingStore {
             at: parent, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
     }
 
-    private func currentFolder(for id: UUID) -> URL {
+    func currentFolder(for id: UUID) -> URL {
         let folder = folder(for: id)
         return fileManager.fileExists(atPath: folder.path) ? folder : deletedFolder(for: id)
     }

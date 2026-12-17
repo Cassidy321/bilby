@@ -41,7 +41,7 @@ struct MeetingsModelTests {
 
     private static func makeModel(
         engines: EnginesModel, store: MeetingStore, client: EngineClient, folder: URL,
-        said: OSAllocatedUnfairLock<[String]>, convert: @escaping AudioConversion, notices: TranscriptionNotices
+        said: OSAllocatedUnfairLock<[String]>, convert: @escaping AudioConversion, notices: Notices
     ) throws -> MeetingsModel {
         MeetingsModel(
             engines: engines,
@@ -905,7 +905,9 @@ struct MeetingsModelTests {
         let length = Wording.audioLength(meeting.duration)
         #expect(
             center.posted == [
-                Notice(meetingID: meeting.id, title: "Point", body: localized("Transcript ready · \(length) of audio"))
+                Notice(
+                    subject: .transcription, meetingID: meeting.id, title: "Point",
+                    body: localized("Transcript ready · \(length) of audio"))
             ])
     }
 
@@ -927,7 +929,7 @@ struct MeetingsModelTests {
 
     @Test func noticesTurnedOffAreNeitherAskedForNorSentNorPromised() async throws {
         addEngine("Slow", .silent)
-        model.notices.isEnabled = false
+        model.notices.tellsTranscriptions = false
         await model.load()
         let id = model.importFiles([try audio("a.wav")])[0]
         try await waitUntilTranscribing(id)

@@ -49,6 +49,7 @@ private struct Band: View {
         .background {
             let shape = RoundedRectangle(cornerRadius: Radius.row)
             shape.fill(Color(.bgSunken))
+            BandTint(recording: recording, shape: shape)
             if isHovered, !isOpen { shape.fill(Color(.bgHover)) }
             shape.strokeBorder(isOpen ? Color(.selectedLine) : Color(.separator), lineWidth: isOpen ? 1.5 : 1)
         }
@@ -87,10 +88,40 @@ private struct BandLine: View {
     let recording: OngoingRecording
 
     var body: some View {
-        Text(recording.isStopping ? RecordingText.state(of: recording) : recording.title)
-            .textStyle(.small)
-            .foregroundStyle(Color(.text2))
-            .lineLimit(1)
+        Group {
+            if let alert = recording.alert, let text = RecordingText.short(alert) {
+                HStack(spacing: 5) {
+                    if let badge = alert.badge {
+                        StatusIcon(badge: badge)
+                            .frame(width: IconSize.small)
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        Text(text)
+                        Text(RecordingText.shortest(alert) ?? text)
+                    }
+                    .textStyle(.smallStrong)
+                    .foregroundStyle(Color(.text))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(text), \(recording.title)")
+            } else {
+                Text(recording.isStopping ? RecordingText.state(of: recording) : recording.title)
+                    .textStyle(.small)
+                    .foregroundStyle(Color(.text2))
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+private struct BandTint: View {
+    let recording: OngoingRecording
+    let shape: RoundedRectangle
+
+    var body: some View {
+        if let alert = recording.alert, alert.kind.isSerious {
+            shape.fill(alert.badge == .failure ? Color(.dangerInk).opacity(0.1) : Color(.warnInk).opacity(0.12))
+        }
     }
 }
 

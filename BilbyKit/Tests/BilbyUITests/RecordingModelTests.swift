@@ -77,11 +77,7 @@ private final class FakeRecorder: CallRecording {
     }
 
     func publish(_ change: (inout CallStatus) -> Void = { _ in }) {
-        var status = CallStatus(
-            meeting: UUID(), phase: .recording, duration: 1, bytesWritten: 0, microphone: .recording, isMuted: false,
-            microphoneName: "Micro", microphoneLevel: 0, isInCall: false, callLevel: 0, alerts: [])
-        change(&status)
-        publisher.yield(status)
+        publisher.yield(.recording(change))
     }
 }
 
@@ -103,6 +99,8 @@ struct RecordingModelTests {
     private let said = OSAllocatedUnfairLock(initialState: [String]())
     private let defaults: UserDefaults
     private let model: RecordingModel
+    private let center = FakeNoticeCenter()
+    private let frontmost = Frontmost()
     private let host = FakeDepartureHost()
     private let departure: Departure
 
@@ -116,9 +114,9 @@ struct RecordingModelTests {
             registry: EngineRegistry(
                 store: EngineSettingsStore(file: folder.appending(path: "engines.json")), keys: MemoryKeyStore()),
             tester: EngineTester(client: client, workFolder: folder), defaults: try Scratch.defaults())
-        meetings = try Self.makeMeetings(engines: engines, store: store, folder: folder) { [said] text, _ in
-            said.withLock { $0.append(text) }
-        }
+        meetings = try Self.makeMeetings(
+            engines: engines, store: store, folder: folder, notices: try .fake(center, frontmost: frontmost)
+        ) { [said] text, _ in said.withLock { $0.append(text) } }
         defaults = try Scratch.defaults()
         defaults.set(true, forKey: RecordingPermissions.callAudioAskedKey)
         model = RecordingModel(
@@ -135,7 +133,7 @@ struct RecordingModelTests {
     }
 
     private static func makeMeetings(
-        engines: EnginesModel, store: MeetingStore, folder: URL,
+        engines: EnginesModel, store: MeetingStore, folder: URL, notices: Notices? = nil,
         announce: @escaping MeetingsModel.Announce = { _, _ in }
     ) throws -> MeetingsModel {
         MeetingsModel(
@@ -143,7 +141,7 @@ struct RecordingModelTests {
             transcriber: Transcriber(
                 store: store, client: EngineClient(session: StubProtocol.session()),
                 workFolder: folder.appending(path: "upload")),
-            notices: try .fake(), defaults: try Scratch.defaults(), announce: announce)
+            notices: try notices ?? .fake(), defaults: try Scratch.defaults(), announce: announce)
     }
 
     private func load() async {
@@ -380,7 +378,7 @@ struct RecordingModelTests {
         }
         try await wait { recording.isStopping }
         #expect(recording.levels == .stopped)
-        #expect(said.withLock { $0.last } == localized("Recording stopped after \(Wording.spokenLength(61))"))
+        #expect(said.withLock { $0.last } == RecordingText.stoppedForSpace)
 
         let count = said.withLock { $0.count }
         recorder.release()
@@ -547,6 +545,33 @@ struct RecordingModelTests {
         #expect(model.awaitsFocus)
     }
 
+    @Test func lowSpaceOnlyRedrawsWhenItsTextChanges() async throws {
+        let recording = OngoingRecording(startedAt: .now)
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        @Sendable func follow() {
+            MainActor.assumeIsolated {
+                withObservationTracking {
+                    _ = recording.alert
+                } onChange: {
+                    changes.withLock { $0 += 1 }
+                }
+            }
+        }
+        let available: Int64 = 900_000_000
+        for tick in 0..<200 {
+            let before = changes.withLock { $0 }
+            recording.show(
+                .recording {
+                    $0.duration = 600 + Double(tick) / 20
+                    let left = RecordingSpace.recordingLeft(available: available, afterRecording: $0.duration)
+                    $0.alerts = [.lowDisk(available: available, recordingLeft: left)]
+                })
+            if tick == 0 || changes.withLock({ $0 }) != before { follow() }
+        }
+        #expect(recording.alert?.kind == .lowDisk)
+        #expect(changes.withLock { $0 } <= 1)
+    }
+
     @Test func theLevelsNeverRedrawTheWindow() async throws {
         await load()
         let recording = try await startRecording()
@@ -564,11 +589,201 @@ struct RecordingModelTests {
             recorder.publish {
                 $0.duration = 1 + Double(tick) / 20
                 $0.microphoneLevel = Float(tick) / 100
+                $0.alerts = [.lowDisk(available: 900_000_000 - Int64(tick), recordingLeft: 600)]
             }
         }
         try await wait { recording.seconds == 3 }
 
         #expect(changes.withLock { $0 } == 0)
+    }
+
+    @Test func anAlertNeverStopsTheRecording() async throws {
+        await load()
+        let recording = try await startRecording()
+
+        recorder.publish {
+            $0.duration = 60
+            $0.isInCall = true
+            $0.microphone = .lost(since: 3)
+            $0.alerts = [
+                .heardNothingFromTheCall, .microphoneLost(since: 3),
+                .lowDisk(available: 900_000_000, recordingLeft: 600),
+            ]
+        }
+        try await wait { recording.alert?.kind == .voiceLost }
+
+        #expect(!recording.isStopping)
+        #expect(model.canStop)
+        #expect(recorder.stops == 0)
+    }
+
+    @Test func onlyWhatLosesTheCallSendsANotice() async throws {
+        await load()
+        center.set(.allowed)
+        meetings.notices.tellsTranscriptions = false
+        let recording = try await startRecording()
+        let alerts: [CallAlert] = [
+            .microphoneChanged(at: 59, interruption: 1, from: "A", to: "B"),
+            .heardNothingFromTheCall, .lowDisk(available: 900_000_000, recordingLeft: 600), .microphoneLost(since: 59),
+        ]
+
+        for count in 1...alerts.count {
+            for tick in 0..<3 {
+                recorder.publish {
+                    $0.duration = 60 + Double(count) + Double(tick) / 20
+                    $0.isInCall = true
+                    $0.alerts = Array(alerts.prefix(count))
+                }
+            }
+            try await wait { recording.seconds == 60 + count }
+        }
+        try await wait { recording.alerts.count == alerts.count }
+        await meetings.notices.waitForPosts()
+
+        let posted = center.posted
+        #expect(posted.map(\.subject) == [.alert(.nothingHeard), .alert(.lowDisk), .alert(.voiceLost)])
+        #expect(posted.allSatisfy { $0.isSilent && !$0.showsInFront && $0.meetingID == recording.id })
+        #expect(Set(posted.map(\.identifier)).count == 3)
+        #expect(center.requests == 0)
+    }
+
+    @Test func anAlertSeenInBilbySendsNoNotice() async throws {
+        await load()
+        frontmost.isFrontmost = true
+        let recording = try await startRecording()
+
+        recorder.publish {
+            $0.duration = 60
+            $0.alerts = [.microphoneLost(since: 3)]
+        }
+        try await wait { recording.alert?.kind == .voiceLost }
+        frontmost.isFrontmost = false
+        recorder.publish {
+            $0.duration = 200
+            $0.alerts = [.microphoneLost(since: 3)]
+        }
+        try await wait { recording.seconds == 200 }
+        await meetings.notices.waitForPosts()
+
+        #expect(center.posted.isEmpty)
+        let lost = RecordingText.title(of: try #require(recording.alert))
+        #expect(said.withLock { $0.filter { $0 == lost }.count } == 1)
+    }
+
+    @Test func aNoticeLeadsBackToTheRecording() async throws {
+        let older = Meeting(title: "Ancienne", createdAt: .now - 3_600, origin: .imported("a.m4a"), duration: 60)
+        try await store.create(older)
+        await load()
+        let recording = try await startRecording()
+        meetings.open(older.id)
+        #expect(!model.isShown)
+
+        meetings.reveal(recording.id)
+        #expect(model.isShown)
+
+        try await stopRecording()
+        meetings.open(older.id)
+        meetings.reveal(recording.id)
+        #expect(meetings.shownMeeting?.id == recording.id)
+    }
+
+    @Test(arguments: [true, false])
+    func runningOutOfSpaceKeepsTheRecordingAndTranscribesIt(isShown: Bool) async throws {
+        await load()
+        frontmost.isFrontmost = true
+        let engine = addEngine()
+        let recording = try await startRecording()
+        if !isShown { meetings.open(nil) }
+
+        recorder.publish {
+            $0.phase = .stopped(.lowDisk)
+            $0.duration = 61
+        }
+        try await wait { recording.isStopping }
+        try await recorder.stop(.lowDisk)
+        try await wait { model.current == nil }
+        #expect(meetings.jobs[recording.id]?.engineID == engine.id)
+        try await wait { meetings.jobs.isEmpty }
+        await meetings.notices.waitForPosts()
+
+        let meeting = try #require(meetings.meeting(recording.id))
+        #expect(meeting.transcription.state == .done)
+        let notice = Notice(
+            subject: .stoppedForSpace, meetingID: recording.id, title: recording.title,
+            body: RecordingText.stoppedForSpace, showsInFront: true, isSilent: true)
+        #expect(center.posted == (isShown ? [] : [notice]))
+        await meetings.read(meeting)
+        #expect(
+            meetings.notes(of: recording.id) == [
+                .outOfSpace(at: BilbyJSON.wholeSeconds(recording.startedAt).addingTimeInterval(meeting.duration))
+            ])
+    }
+
+    @Test func turningTheSettingOnDuringACallAsksOnceItIsOver() async throws {
+        await load()
+        meetings.notices.tellsTranscriptions = false
+        _ = try await startRecording()
+
+        meetings.notices.tellsTranscriptions = true
+        await meetings.notices.waitForPermission()
+        #expect(center.requests == 0)
+
+        try await stopRecording()
+        await meetings.notices.waitForPermission()
+        #expect(center.requests == 1)
+    }
+
+    @Test func quittingNeverAsksForThePermission() async throws {
+        await load()
+        _ = try await startRecording()
+        _ = departure.shouldTerminate(isSystemQuit: false)
+        host.reply(.stopAndQuit)
+        try await wait { host.terminations == 1 }
+        await meetings.notices.waitForPermission()
+        #expect(center.requests == 0)
+    }
+
+    @Test func alertsAreAllowedEvenWhenTranscriptionsAreNotTold() async throws {
+        await load()
+        meetings.notices.tellsTranscriptions = false
+        _ = try await startRecording()
+        #expect(center.requests == 0)
+
+        try await stopRecording()
+        await meetings.notices.waitForPermission()
+        #expect(center.requests == 1)
+    }
+
+    @Test func theNoticePermissionIsNeverAskedForDuringACall() async throws {
+        await load()
+        let (transcribed, server) = try await startTranscribingDuringARecording()
+
+        try await wait { meetings.jobs[transcribed]?.task != nil }
+        await meetings.notices.waitForPermission()
+        #expect(center.requests == 0)
+
+        try await stopRecording()
+        await meetings.notices.waitForPermission()
+        #expect(center.requests == 1)
+        StubProtocol.release(host: server)
+        try await wait { meetings.jobs.isEmpty }
+    }
+
+    @Test func aTranscriptionThatEndsDuringACallMakesNoSound() async throws {
+        await load()
+        let (transcribed, server) = try await startTranscribingDuringARecording()
+
+        StubProtocol.release(host: server)
+        try await wait { meetings.jobs.isEmpty }
+        await meetings.notices.waitForPosts()
+
+        #expect(center.posted.map(\.meetingID) == [transcribed])
+        #expect(center.posted.first?.isSilent == true)
+    }
+
+    private func startTranscribingDuringARecording() async throws -> (meeting: UUID, server: String) {
+        _ = try await startRecording()
+        return try await startTranscribing()
     }
 
     @Test func quittingWhileRecordingAsksFirst() async throws {

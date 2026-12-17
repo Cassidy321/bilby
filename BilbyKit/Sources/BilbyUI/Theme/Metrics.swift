@@ -32,6 +32,7 @@ enum ReaderSize {
     static let margin: CGFloat = 32
     static let top: CGFloat = 26
     static let textGap: CGFloat = 22
+    static let noteGap: CGFloat = 18
     static let compactHeader: CGFloat = 470
 }
 
@@ -41,6 +42,8 @@ enum RecordingSize {
     static let buttonDot: CGFloat = 8
     static let dot: CGFloat = 9
     static let stageTop: CGFloat = 34
+    static let blockGap: CGFloat = 26
+    static let shortWindow: CGFloat = 620
     static let side: CGFloat = 196
     static let sources: CGFloat = 128
     static let stopButton: CGFloat = 116

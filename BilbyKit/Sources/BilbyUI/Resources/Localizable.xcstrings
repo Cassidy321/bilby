@@ -331,6 +331,26 @@
         }
       }
     },
+    "%@ replaces %@, after a %@ gap." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ remplace %2$@, après %3$@ de coupure."
+          }
+        }
+      }
+    },
+    "%@ since %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ depuis %2$@"
+          }
+        }
+      }
+    },
     "%@ will be ignored." : {
       "localizations" : {
         "fr" : {
@@ -397,6 +417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, même si tu es en muet dans l’appel"
+          }
+        }
+      }
+    },
+    "%@, nothing heard since the start" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, rien entendu depuis le début"
           }
         }
       }
@@ -757,6 +787,16 @@
         }
       }
     },
+    "Alert" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerte"
+          }
+        }
+      }
+    },
     "All the sound on your Mac, except Bilby" : {
       "localizations" : {
         "fr" : {
@@ -963,6 +1003,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby peut les finir en arrière-plan, puis se fermer."
+          }
+        }
+      }
+    },
+    "Bilby can’t find a microphone anymore." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne trouve plus de micro."
           }
         }
       }
@@ -1367,6 +1417,16 @@
         }
       }
     },
+    "Call not heard" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel pas entendu"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "fr" : {
@@ -1473,6 +1533,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer"
+          }
+        }
+      }
+    },
+    "Connect a microphone or a headset, and your voice comes back by itself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branche un micro ou un casque, et ta voix reprend toute seule."
           }
         }
       }
@@ -1817,6 +1887,16 @@
         }
       }
     },
+    "Enough to record for about %@ more. After that, Bilby stops the recording by itself and keeps the audio." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De quoi enregistrer encore environ %@. Ensuite, Bilby arrête l’enregistrement de lui-même et garde l’audio."
+          }
+        }
+      }
+    },
     "Enter the full address, starting with https:// or http://." : {
       "localizations" : {
         "fr" : {
@@ -1867,6 +1947,16 @@
         }
       }
     },
+    "for %@ at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pendant %1$@ à %2$@"
+          }
+        }
+      }
+    },
     "For everyone else’s voices. Bilby doesn’t record your screen or your windows." : {
       "localizations" : {
         "fr" : {
@@ -1883,6 +1973,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pour ta voix."
+          }
+        }
+      }
+    },
+    "from %@ to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de %1$@ à %2$@"
           }
         }
       }
@@ -1957,6 +2057,16 @@
         }
       }
     },
+    "If someone spoke in the last %@, Bilby probably isn’t allowed to record your Mac’s sound." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si quelqu’un a parlé pendant ces %@, Bilby n’a sans doute pas l’autorisation d’enregistrer le son de ton Mac."
+          }
+        }
+      }
+    },
     "If you quit now, the audio is kept and you can start it again." : {
       "localizations" : {
         "fr" : {
@@ -1993,6 +2103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si tu quittes maintenant, les imports en cours seront à refaire."
+          }
+        }
+      }
+    },
+    "If you said no, Bilby will tell you during the call." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu as refusé, Bilby te le dira pendant l’appel."
           }
         }
       }
@@ -2277,6 +2397,26 @@
         }
       }
     },
+    "Low on space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peu de place"
+          }
+        }
+      }
+    },
+    "Low on space: about %@ of recording left." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peu de place : encore environ %@ d’enregistrement."
+          }
+        }
+      }
+    },
     "Mac audio" : {
       "localizations" : {
         "fr" : {
@@ -2383,6 +2523,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Micro autorisé"
+          }
+        }
+      }
+    },
+    "Microphone changed at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro changé à %@"
+          }
+        }
+      }
+    },
+    "Microphone interrupted at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro interrompu à %@"
           }
         }
       }
@@ -2667,6 +2827,56 @@
         }
       }
     },
+    "Nothing heard from the call" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien entendu de l’appel"
+          }
+        }
+      }
+    },
+    "Nothing heard from the call either." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien entendu de l’appel non plus."
+          }
+        }
+      }
+    },
+    "Nothing heard from the call since the start" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien entendu de l’appel depuis le début"
+          }
+        }
+      }
+    },
+    "Nothing heard from the call since the start. Open Bilby to check." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien entendu de l’appel depuis le début. Ouvre Bilby pour vérifier."
+          }
+        }
+      }
+    },
+    "Nothing heard since the start" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien entendu depuis le début"
+          }
+        }
+      }
+    },
     "Nothing to transcribe" : {
       "localizations" : {
         "fr" : {
@@ -2723,6 +2933,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sur ton Mac"
+          }
+        }
+      }
+    },
+    "Only %@ left on your Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reste que %@ sur ton Mac"
           }
         }
       }
@@ -3073,6 +3293,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrement arrêté après %@"
+          }
+        }
+      }
+    },
+    "Recording stopped: not enough space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement arrêté : plus assez de place"
+          }
+        }
+      }
+    },
+    "Recording stopped: there wasn’t enough space left. The audio is kept." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement arrêté : il ne restait plus assez de place. L’audio est gardé."
           }
         }
       }
@@ -3667,12 +3907,72 @@
         }
       }
     },
+    "The call is complete." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel est complet."
+          }
+        }
+      }
+    },
+    "The call is missing %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel manque %@."
+          }
+        }
+      }
+    },
+    "The call is still being recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel, lui, est toujours enregistré."
+          }
+        }
+      }
+    },
     "The file may be damaged, or in a format your Mac can’t open. Nothing was imported." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le fichier est peut-être abîmé, ou dans un format que ton Mac n’ouvre pas. Rien n’a été importé."
+          }
+        }
+      }
+    },
+    "The Mac audio is still being recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le son du Mac, lui, est toujours enregistré."
+          }
+        }
+      }
+    },
+    "The recording stopped at %@: there wasn’t enough space left." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement s’est arrêté à %@ : il ne restait plus assez de place."
+          }
+        }
+      }
+    },
+    "The recording was cut off at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement s’est interrompu à %@."
           }
         }
       }
@@ -4447,12 +4747,92 @@
         }
       }
     },
+    "Your voice and the call are missing %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix et l’appel manquent %@."
+          }
+        }
+      }
+    },
+    "Your voice hasn’t been recorded since %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est plus enregistrée depuis %@"
+          }
+        }
+      }
+    },
     "Your voice is already transcribed: only the call is going to %@." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix est déjà transcrite : seul l’appel part vers %@."
+          }
+        }
+      }
+    },
+    "Your voice is being recorded again, after a %@ gap." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix est de nouveau enregistrée, après %@ de coupure."
+          }
+        }
+      }
+    },
+    "Your voice is complete." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix est complète."
+          }
+        }
+      }
+    },
+    "Your voice is missing %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix manque %@."
+          }
+        }
+      }
+    },
+    "Your voice is missing %@: no microphone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix manque %@ : aucun micro."
+          }
+        }
+      }
+    },
+    "Your voice isn’t being recorded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est plus enregistrée"
+          }
+        }
+      }
+    },
+    "Your voice isn’t being recorded anymore." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est plus enregistrée."
           }
         }
       }

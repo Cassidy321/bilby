@@ -33,9 +33,11 @@ struct RecordingSetup: View {
                 Hairline()
                 PermissionRow(
                     symbol: "speaker.wave.2", title: Text("Call audio", bundle: .module),
-                    note: Text(
-                        "For everyone else’s voices. Bilby doesn’t record your screen or your windows.",
-                        bundle: .module)
+                    note: permissions.hasAskedForCallAudio
+                        ? Text("If you said no, Bilby will tell you during the call.", bundle: .module)
+                        : Text(
+                            "For everyone else’s voices. Bilby doesn’t record your screen or your windows.",
+                            bundle: .module)
                 ) { callAudioAnswer }
                 Hairline()
                 Caption(

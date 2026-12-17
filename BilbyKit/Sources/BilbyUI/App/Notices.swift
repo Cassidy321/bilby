@@ -11,11 +11,22 @@ enum NoticePermission: Equatable, Sendable {
 }
 
 struct Notice: Equatable, Sendable {
+    enum Subject: Hashable, Sendable {
+        case transcription
+        case alert(RecordingAlert.Kind)
+        case stoppedForSpace
+    }
+
     static let meetingKey = "meeting"
 
+    let subject: Subject
     let meetingID: UUID
     let title: String
     let body: String
+    var showsInFront = false
+    var isSilent = false
+
+    var identifier: String { "\(meetingID.uuidString) \(subject)" }
 }
 
 protocol NoticeCenter: Sendable {
@@ -47,10 +58,9 @@ struct SystemNoticeCenter: NoticeCenter {
         let content = UNMutableNotificationContent()
         content.title = notice.title
         content.body = notice.body
-        content.sound = .default
+        content.sound = notice.isSilent ? nil : .default
         content.userInfo = [Notice.meetingKey: notice.meetingID.uuidString]
-        let request = UNNotificationRequest(
-            identifier: notice.meetingID.uuidString, content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: notice.identifier, content: content, trigger: nil)
         do {
             try await UNUserNotificationCenter.current().add(request)
         } catch {
@@ -61,16 +71,17 @@ struct SystemNoticeCenter: NoticeCenter {
 
 @MainActor
 @Observable
-final class TranscriptionNotices {
+final class Notices {
     static let enabledKey = "notifiesWhenTranscriptionEnds"
 
     private(set) var permission = NoticePermission.notAsked
-    var isEnabled: Bool {
+    var tellsTranscriptions: Bool {
         didSet {
-            defaults.set(isEnabled, forKey: Self.enabledKey)
-            if isEnabled { askIfNeeded() }
+            defaults.set(tellsTranscriptions, forKey: Self.enabledKey)
+            askForTranscriptions()
         }
     }
+    @ObservationIgnored var isDuringARecording = false
 
     @ObservationIgnored private let center: any NoticeCenter
     @ObservationIgnored private let defaults: UserDefaults
@@ -81,12 +92,14 @@ final class TranscriptionNotices {
 
     init(
         center: any NoticeCenter = SystemNoticeCenter(), defaults: UserDefaults = .standard,
-        isFrontmost: @escaping @MainActor () -> Bool = { NSApp.isActive }
+        isFrontmost: @escaping @MainActor () -> Bool = {
+            NSApp.isActive && NSApp.windows.contains { $0.isVisible && $0.canBecomeMain }
+        }
     ) {
         self.center = center
         self.defaults = defaults
         self.isFrontmost = isFrontmost
-        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        tellsTranscriptions = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
         activation = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -97,14 +110,18 @@ final class TranscriptionNotices {
         }
     }
 
-    var promisesNotice: Bool { isEnabled && permission != .denied }
+    var promisesNotice: Bool { tellsTranscriptions && permission != .denied }
 
     func refresh() async {
         permission = await center.permission()
     }
 
-    func askIfNeeded() {
-        guard isEnabled, permission == .notAsked, asking == nil else { return }
+    func askForTranscriptions() {
+        if tellsTranscriptions { ask() }
+    }
+
+    func ask() {
+        guard !isDuringARecording, permission == .notAsked, asking == nil else { return }
         asking = Task {
             await refresh()
             if permission == .notAsked {
@@ -116,9 +133,13 @@ final class TranscriptionNotices {
     }
 
     func tell(_ notice: Notice) {
-        guard isEnabled, permission != .denied, !isFrontmost() else { return }
+        guard tellsTranscriptions || notice.subject != .transcription, permission != .denied,
+            notice.showsInFront || !isFrontmost()
+        else { return }
+        var notice = notice
+        notice.isSilent = isDuringARecording
         let previous = posting
-        posting = Task { [center] in
+        posting = Task { [center, notice] in
             await previous?.value
             await center.post(notice)
         }

@@ -106,7 +106,7 @@ public final class RecordingModel {
 
     private func close(_ session: Session) {
         guard !session.recording.isStopping else { return }
-        showStopped(session.recording)
+        showStopped(session.recording, .user)
         Task {
             do {
                 try await session.recorder.stop(.user)
@@ -116,18 +116,37 @@ public final class RecordingModel {
         }
     }
 
-    private func showStopped(_ recording: OngoingRecording) {
+    private func showStopped(_ recording: OngoingRecording, _ reason: Recording.StopReason) {
         guard !recording.isStopping else { return }
-        recording.stop()
+        recording.stop(reason)
         let length = Wording.spokenLength(Double(recording.seconds))
-        meetings.announce(localized("Recording stopped after \(length)"), .high)
+        meetings.announce(
+            reason == .lowDisk ? RecordingText.stoppedForSpace : localized("Recording stopped after \(length)"), .high)
     }
 
     private func follow(_ recording: OngoingRecording, _ statuses: AsyncStream<CallStatus>) async {
+        var episodes = AlertEpisodes()
         for await status in statuses {
             recording.show(status)
-            if case .stopped = status.phase { showStopped(recording) }
+            if case .stopped(let reason) = status.phase { showStopped(recording, reason) }
+            for alert in episodes.starting(in: recording.alerts, at: status.duration) { tell(alert, of: recording) }
         }
+    }
+
+    private func tell(_ alert: RecordingAlert, of recording: OngoingRecording) {
+        meetings.announce(RecordingText.title(of: alert), alert.kind.isSerious ? .high : .medium)
+        if let text = RecordingText.notice(of: alert, in: recording) {
+            notify(text, about: .alert(alert.kind), of: recording)
+        }
+    }
+
+    private func notify(
+        _ text: String, about subject: Notice.Subject, of recording: OngoingRecording, showsInFront: Bool = false
+    ) {
+        meetings.notices.tell(
+            Notice(
+                subject: subject, meetingID: recording.id, title: recording.title, body: text,
+                showsInFront: showsInFront))
     }
 
     private func start() {
@@ -166,10 +185,14 @@ public final class RecordingModel {
 
     private func finish(_ recording: OngoingRecording) {
         let wasInFront = isShown
-        let engine = session?.isSent == true ? meetings.engines.defaultEngine : nil
+        let isQuitting = session?.isSent != true
+        if recording.stopReason == .lowDisk {
+            notify(RecordingText.stoppedForSpace, about: .stoppedForSpace, of: recording, showsInFront: !wasInFront)
+        }
         session = nil
         endedAt = tools.now()
-        meetings.finish(recording.meeting, with: engine?.id)
+        meetings.finish(recording.meeting, with: isQuitting ? nil : meetings.engines.defaultEngine?.id)
+        if !isQuitting, recording.stopReason == .user { meetings.notices.ask() }
         if wasInFront {
             meetings.reveal(recording.id)
         } else if meetings.showsRecording {

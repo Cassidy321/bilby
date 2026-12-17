@@ -42,8 +42,7 @@ struct MeetingDetail: View {
 
 private struct MeetingPage: View {
     private struct ReadKey: Equatable {
-        let id: UUID
-        let version: TranscriptionResult?
+        let reading: Reading.Key
         let isImporting: Bool
     }
 
@@ -59,7 +58,7 @@ private struct MeetingPage: View {
             header: MeetingHeader(meetings: meetings, meeting: meeting, navigation: navigation, focusList: focusList),
             layout: meetings.text(of: meeting.id)?.layout
         )
-        .task(id: ReadKey(id: meeting.id, version: meeting.transcription.result, isImporting: isImporting)) {
+        .task(id: ReadKey(reading: meetings.readingKey(of: meeting), isImporting: isImporting)) {
             guard !isImporting else { return }
             await meetings.read(meeting)
         }
@@ -121,6 +120,7 @@ private struct MeetingHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Spacing.space1)
             }
+            RecordingNotes(notes: meetings.notes(of: meeting.id))
             if meeting.isDeleted {
                 DeletedCard(meetings: meetings, meeting: meeting, navigation: navigation, giveFocusBack: focusList)
                     .padding(.top, ReaderSize.textGap)
@@ -147,6 +147,28 @@ private struct MeetingHeader: View {
 
     private func perform(_ action: StatusCard.Action) {
         meetings.perform(action, on: meeting.id, navigation: navigation)
+    }
+}
+
+private struct RecordingNotes: View {
+    let notes: [RecordingNote]
+
+    var body: some View {
+        if !notes.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(notes, id: \.self) { note in
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        StatusIcon(badge: .warning)
+                        Text(RecordingText.note(note))
+                            .textStyle(.body)
+                            .foregroundStyle(Color(.text))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, ReaderSize.noteGap)
+        }
     }
 }
 

@@ -170,6 +170,48 @@ struct RecordingJobsTests {
         #expect(try files(of: meeting.id) == (Self.assembled + ["transcript.json", "transcript.raw.json"]).sorted())
     }
 
+    @Test func aRecordingCutByACrashSaysWhenItStopped() async throws {
+        let meeting = try await record(stopped: false)
+        await load()
+        try await wait { model.jobs.isEmpty }
+
+        let found = try #require(model.meeting(meeting.id))
+        #expect(found.transcription.state == TranscriptionStatus.State.none)
+        await model.read(found)
+
+        let start = BilbyJSON.wholeSeconds(meeting.createdAt)
+        #expect(model.notes(of: meeting.id) == [.interrupted(at: start.addingTimeInterval(found.duration))])
+        #expect(found.duration > 0)
+    }
+
+    @Test func theNotesFollowTheMeetingIntoTheTrashAndBack() async throws {
+        let meeting = try await record(stopped: false)
+        await load()
+        try await wait { model.jobs.isEmpty }
+
+        model.moveToTrash(meeting.id)
+        await model.read(try #require(model.deletedMeeting(meeting.id)))
+        #expect(model.notes(of: meeting.id).count == 1)
+
+        model.putBack(meeting.id)
+        await model.read(try #require(model.meeting(meeting.id)))
+        #expect(model.notes(of: meeting.id).count == 1)
+    }
+
+    @Test func theNotesWaitForTheLengthOfTheRecording() async throws {
+        let meeting = try await record(stopped: false)
+        assemblies.hold()
+        await load()
+        try await wait { isHalfAssembled(meeting.id) }
+        await model.read(try #require(model.meeting(meeting.id)))
+        #expect(model.notes(of: meeting.id).isEmpty)
+
+        assemblies.release()
+        try await wait { model.jobs.isEmpty }
+        await model.read(try #require(model.meeting(meeting.id)))
+        #expect(model.notes(of: meeting.id).count == 1)
+    }
+
     @Test func aRecordingFinishedBeforeTheListIsReadAppearsOnce() async throws {
         let meeting = try await record()
 

@@ -43,18 +43,7 @@ struct StatusCardView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.space4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if card.isFailure {
-                    StatusIcon(badge: .failure)
-                } else if card.isWarning {
-                    StatusIcon(badge: .warning)
-                }
-                Text(card.title)
-                    .textStyle(.strong)
-                    .foregroundStyle(Color(.text))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            CardTitle(badge: card.badge, title: card.title)
             Spacer(minLength: 0)
             if let number = card.number {
                 Text(number)
@@ -104,6 +93,23 @@ struct StatusCardView: View {
         .buttonStyle(.bilby(style))
         .focused($focusedAction, equals: action)
         .disabled(action == .addEngine && !canAddEngine)
+    }
+}
+
+struct CardTitle: View {
+    let badge: StatusBadge?
+    let title: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let badge { StatusIcon(badge: badge) }
+            Text(title)
+                .textStyle(.strong)
+                .monospacedDigit()
+                .foregroundStyle(Color(.text))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 
