@@ -46,7 +46,8 @@ struct PlayerTrack: NSViewRepresentable {
 
 final class PlayerTrackView: NSView {
     private static let refresh = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 15)
-    private static let visibleStep: CGFloat = 0.5
+    private static let visibleSpeed: CGFloat = 0.5
+    private static let visibleStep: CGFloat = 0.25
 
     private let playback: PlaybackModel
     private let hover: (TimeInterval?) -> Void
@@ -57,6 +58,9 @@ final class PlayerTrackView: NSView {
     private let knob = CALayer()
     private var shown = PlayerTrack.Shown(position: 0, length: 0, rate: 0, gaps: [])
     private var isHovered = false
+    private var following: CADisplayLink?
+
+    var playhead: CGFloat { knob.position.x - PlayerSize.trackInset }
 
     private var width: CGFloat { max(0, bounds.width - PlayerSize.trackInset * 2) }
 
@@ -94,11 +98,13 @@ final class PlayerTrackView: NSView {
             if redrawsGaps { drawGaps() }
             movePlayhead()
         }
+        followSound()
     }
 
     override func layout() {
         super.layout()
         withoutAnimation(draw)
+        followSound()
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -108,7 +114,26 @@ final class PlayerTrackView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        withoutAnimation(movePlayhead)
+        followSound()
+    }
+
+    private func followSound() {
+        let moves = shown.rate > 0 && shown.length > 0 && width * shown.rate / shown.length > Self.visibleSpeed
+        guard window != nil, moves else {
+            following?.invalidate()
+            following = nil
+            return
+        }
+        guard following == nil else { return }
+        let link = displayLink(target: self, selector: #selector(soundMoved))
+        link.preferredFrameRateRange = Self.refresh
+        link.add(to: .main, forMode: .common)
+        following = link
+    }
+
+    @objc func soundMoved() {
+        let x = PlayerTrack.x(of: playback.currentPosition, length: shown.length, width: width)
+        if abs(x - playhead) >= Self.visibleStep { withoutAnimation(movePlayhead) }
     }
 
     private func withoutAnimation(_ change: () -> Void) {
@@ -157,32 +182,12 @@ final class PlayerTrackView: NSView {
     }
 
     private func movePlayhead() {
-        let x = PlayerTrack.x(of: shown.position, length: shown.length, width: width)
-        let left = shown.length - shown.position
-        let moves = shown.rate > 0 && left > 0
-        played.removeAllAnimations()
-        knob.removeAllAnimations()
-        played.isHidden = x == 0 && !moves
+        let position = shown.rate > 0 ? playback.currentPosition : shown.position
+        let x = PlayerTrack.x(of: position, length: shown.length, width: width)
+        played.isHidden = x == 0
         played.position = CGPoint(x: 0, y: bar.bounds.midY)
         played.bounds = CGRect(x: 0, y: 0, width: x, height: bar.bounds.height)
         knob.position = CGPoint(x: PlayerSize.trackInset + x, y: bounds.midY)
-        guard moves, width * shown.rate / shown.length > Self.visibleStep else { return }
-        animate(played, "bounds.size.width", from: x, to: width, lasting: left / shown.rate)
-        animate(
-            knob, "position.x", from: PlayerSize.trackInset + x, to: PlayerSize.trackInset + width,
-            lasting: left / shown.rate)
-    }
-
-    private func animate(
-        _ layer: CALayer, _ key: String, from start: CGFloat, to end: CGFloat, lasting duration: TimeInterval
-    ) {
-        let travel = CABasicAnimation(keyPath: key)
-        travel.fromValue = start
-        travel.toValue = end
-        travel.duration = duration
-        travel.timingFunction = CAMediaTimingFunction(name: .linear)
-        travel.preferredFrameRateRange = Self.refresh
-        layer.add(travel, forKey: key)
     }
 
     private func time(of event: NSEvent) -> TimeInterval {

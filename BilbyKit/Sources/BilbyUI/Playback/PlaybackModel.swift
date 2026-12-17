@@ -144,7 +144,7 @@ public final class PlaybackModel {
         if isSounding { player.change(rate: rate) }
     }
 
-    private var currentPosition: TimeInterval {
+    var currentPosition: TimeInterval {
         isSounding ? min(max(player.position, 0), length) : position
     }
 

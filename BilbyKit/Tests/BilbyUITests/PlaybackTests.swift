@@ -190,6 +190,47 @@ struct PlaybackTests {
         #expect(player.plays.last == .play(30.5, 1))
     }
 
+    @Test func thePlayheadWaitsForTheSoundAndNeverGoesBack() async throws {
+        let stage = try Stage()
+        _ = try await stage.oneMeeting()
+        let playback = stage.playback
+        let track = PlayerTrackView(playback: playback) { _ in }
+        track.frame = CGRect(x: 0, y: 0, width: 400 + PlayerSize.trackInset * 2, height: PlayerSize.scrubber)
+        track.layoutSubtreeIfNeeded()
+        func show() {
+            track.show(
+                PlayerTrack.Shown(
+                    position: playback.shownPosition, length: playback.length,
+                    rate: playback.isMoving ? playback.rate : 0, gaps: []))
+        }
+
+        playback.move(to: 50)
+        playback.play()
+        show()
+        track.soundMoved()
+        #expect(abs(track.playhead - 100) < 0.001)
+
+        stage.player.advance(to: 51)
+        stage.player.position = 51.4
+        show()
+        track.soundMoved()
+        #expect(abs(track.playhead - 102.8) < 0.001)
+
+        playback.change(rate: 2)
+        show()
+        #expect(abs(track.playhead - 102.8) < 0.001)
+
+        playback.perform(.forward)
+        show()
+        track.soundMoved()
+        #expect(abs(track.playhead - 112.8) < 0.001)
+
+        stage.player.position = 57
+        playback.pause()
+        show()
+        #expect(abs(track.playhead - 114) < 0.001)
+    }
+
     @Test func playingAfterTheEndStartsOver() async throws {
         let id = try await stage.oneMeeting()
 
