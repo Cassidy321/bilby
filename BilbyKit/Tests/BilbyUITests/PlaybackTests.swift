@@ -1056,6 +1056,7 @@ struct FollowTests {
     @Test func leavingTheWindowStopsTheGlide() async throws {
         let (_, _, scroll) = try await reader(Self.segments(200))
         scroll.isSeen = { true }
+        scroll.glides = { true }
         scroll.move { 300 }
         #expect(scroll.isGliding)
         window.contentView = nil
