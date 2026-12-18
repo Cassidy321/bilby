@@ -106,8 +106,16 @@ public actor MeetingStore {
 
     public func saveTranscript(_ transcript: Transcript, responses: [EngineResponse], for id: UUID) throws {
         try refuseNewer(Self.transcriptFile, than: Transcript.currentFormatVersion, for: id)
+        let names = try carriedEdits(to: transcript, for: id)
         try write(try Self.rawFile(responses), to: Self.rawTranscriptFile, for: id)
         try write(BilbyJSON.encoder().encode(transcript), to: Self.transcriptFile, for: id)
+        guard let names else { return }
+        do {
+            if names.setsAside { try setEditsAside(of: id) }
+            try write(BilbyJSON.encoder().encode(names.edits), to: Self.editsFile, for: id)
+        } catch {
+            logger.error("Voice names not carried over: \(String(describing: type(of: error)), privacy: .public)")
+        }
     }
 
     public func engineResponses(for id: UUID) throws -> [EngineResponse] {

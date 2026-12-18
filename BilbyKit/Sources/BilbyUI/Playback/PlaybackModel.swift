@@ -30,7 +30,13 @@ public final class PlaybackModel {
         case unreadable
     }
 
+    struct Sample: Equatable {
+        let back: TimeInterval
+        let resumes: Bool
+    }
+
     static let step: TimeInterval = 5
+    static let sampleLength: TimeInterval = 6
     static let volumeStep = 0.1
     private static let endMargin: TimeInterval = 0.05
     private static let passageRestart: TimeInterval = 1.5
@@ -43,6 +49,8 @@ public final class PlaybackModel {
     private(set) var rate: Double = 1
     private(set) var volume: Double
     private(set) var moves = 0
+    private(set) var sample: Sample?
+    @ObservationIgnored private var sampleEnd: Task<Void, Never>?
     var scrubbed: TimeInterval?
     private let meetings: MeetingsModel
     private let player: any AudioPlayback
@@ -87,7 +95,52 @@ public final class PlaybackModel {
         loading = Task { await load(next) }
     }
 
+    func playSample(_ span: ClosedRange<TimeInterval>) {
+        guard canPlay else { return }
+        let back = sample?.back ?? currentPosition
+        let resumes = sample?.resumes ?? isPlaying
+        sampleEnd?.cancel()
+        let end = min(span.upperBound, span.lowerBound + Self.sampleLength, length)
+        sample = Sample(back: back, resumes: resumes)
+        position = min(max(span.lowerBound, 0), length)
+        isPlaying = true
+        startSound()
+        let wait = max(0, end - position) / rate
+        sampleEnd = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            if !Task.isCancelled { self?.endSample() }
+        }
+    }
+
+    func endSample() {
+        guard let sample else { return }
+        dropSample()
+        position = sample.back
+        if sample.resumes {
+            startSound()
+        } else {
+            isPlaying = false
+            player.pause()
+        }
+    }
+
+    private func leaveSample() {
+        guard let sample else { return }
+        dropSample()
+        position = sample.back
+        isPlaying = false
+        player.pause()
+        remember()
+    }
+
+    private func dropSample() {
+        sampleEnd?.cancel()
+        sampleEnd = nil
+        sample = nil
+    }
+
     func close() {
+        leaveSample()
         pause()
         loading?.cancel()
         loading = nil
@@ -117,11 +170,13 @@ public final class PlaybackModel {
     }
 
     func pause() {
+        dropSample()
         if isPlaying { stop(at: currentPosition) }
     }
 
     private func giveWayToRecording() {
         scrubbed = nil
+        leaveSample()
         pause()
     }
 
@@ -147,15 +202,20 @@ public final class PlaybackModel {
         }
     }
 
+    private var text: TranscriptText? {
+        meeting.flatMap { meetings.text(of: $0.id) }
+    }
+
     private var passages: [Passage]? {
-        meeting.flatMap { meetings.text(of: $0.id) }?.passages.filter { $0.start != nil }
+        text?.passages.filter { $0.start != nil }
     }
 
     private func step(to choose: ([TimeInterval], TimeInterval) -> TimeInterval?) {
+        dropSample()
         guard let passages, let start = choose(passages.compactMap(\.start), currentPosition) else { return }
         go(to: start)
         guard !isPlaying, let passage = passages.first(where: { $0.start == start }) else { return }
-        meetings.announce(localized("\(passage.spokenHead): \(passage.text)"), .medium)
+        meetings.announce(localized("\(passage.spokenHead(text?.names ?? VoiceNames())): \(passage.text)"), .medium)
     }
 
     func move(by seconds: TimeInterval) {
@@ -163,6 +223,7 @@ public final class PlaybackModel {
     }
 
     func move(to time: TimeInterval) {
+        dropSample()
         if canPlay { go(to: time) }
     }
 
@@ -180,6 +241,7 @@ public final class PlaybackModel {
 
     func change(rate: Double) {
         guard let id = keptMeeting, rate != self.rate else { return }
+        dropSample()
         position = currentPosition
         self.rate = rate
         meetings.playbackMemory.keep(rate: rate, of: id)
@@ -242,6 +304,8 @@ public final class PlaybackModel {
     private func stopped(_ stop: AudioStop) {
         guard isPlaying else { return }
         switch stop {
+        case .ended where sample != nil:
+            endSample()
         case .ended:
             self.stop(at: length)
         case .failed:

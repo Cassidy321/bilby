@@ -60,24 +60,15 @@ Taking back the last edit leaves two empty lists rather than deleting the file: 
 
 ### Transcribing again
 
-**Corrections are lost, so Bilby asks first.** A corrected text has no safe place in a new one. The question comes up as soon as one segment has a `text` or a `voice`. Names alone do not raise it, since Bilby puts them back.
+**Corrections and names are lost, so Bilby asks first.** A corrected text has no safe place in a new one, and a label can be someone else in the new transcription. The question comes up as soon as one segment has a `text` or a `voice`, or a voice other than the microphone has a name. A name on the microphone alone does not raise it, since Bilby keeps it.
 
-The rule holds for every way to transcribe again: Transcribe Again, Try Again, a lower upload limit, a first engine added. A failed attempt keeps the old text, which can be corrected before the next one, so an earlier yes does not count. A new key restarts every meeting the account refused (ADR 4). That restart skips the corrected ones: they go back to their text, with Transcribe Again.
+The rule holds for every way to transcribe again: Transcribe Again, Try Again, a lower upload limit, a first engine added. A failed attempt keeps the old text, which can be corrected or named before the next one, so an earlier yes does not count. A new key restarts every meeting the account refused (ADR 4). That restart skips the ones that would lose corrections or names: they go back to their text, with Transcribe Again.
 
 From the click, or the yes, to the result, the old text stays on screen and neither the text nor the voices can be changed, even in a meeting without corrections. Otherwise an edit made meanwhile would be lost without a question. A failure or a cancel changes nothing. Cancelling stops being possible just before the first file is written, and once `transcript.json` is replaced the transcription is done: if `edits.json` then fails, it is an unsaved edit like any other.
 
-**Names come back by time, not by label.** When the answer arrives, Bilby reads the old transcript and its edits and adds up, for each new label, the time it shares with each old voice, joined voices and given passages included:
-- the microphone keeps the name it had without any count: it is a track, not a label;
-- another label takes the name of an old voice when that voice covers at least 80 % of the time the label shares with all of them, unnamed ones included, and at least 5 seconds. When both transcripts have tracks, only the same track is compared, so people talking over each other do not blur the count;
-- two labels that find the same name are joined, which puts back together a person split between chunks;
-- a call that was one single voice gives its name back only if the new transcription does not separate it either. Four people would otherwise all be called "Client";
-- a label that finds no name is "Voice 2" again.
+**Only the microphone keeps its name.** This version cannot tell which new label is which person, so every voice but the microphone is "Voice 2" again. The microphone keeps its name without any count: it is a track, not a label. When the new transcription has no times, there is no track and no voice to name, so the microphone's name is lost too, because such an engine receives the two tracks mixed (ADR 5). Bilby then asks first when it knows the engine gives no times.
 
-80 % and 5 seconds are provisional. They are to be measured on real calls before the code that uses them ships, and they are not part of the format.
-
-When the new transcription has no times, there is nothing to compare and no voice to name: every name is lost, the microphone's included, because such an engine receives the two tracks mixed (ADR 5).
-
-**Order.** The names are worked out in memory, then `transcript.raw.json` and `transcript.json` are written, then `edits.json` with the names and no corrections. A crash just before the last write leaves edits that belong to the old transcript: the names have to be typed again, and the corrections were already given up with the yes. A second file written ahead would close this gap, but it is too rare to pay for, and it can be added later without changing this format.
+**Order.** The microphone's name is worked out in memory, then `transcript.raw.json` and `transcript.json` are written, then `edits.json` with that name and no corrections, or with two empty lists. A crash just before the last write leaves edits that belong to the old transcript: the microphone's name has to be typed again, and the rest was already given up with the yes. A second file written ahead would close this gap, but it is too rare to pay for, and it can be added later without changing this format.
 
 Anything else that replaces `transcript.json`, such as reading `transcript.raw.json` again with a better parser, follows these same rules. **Every replacement gets a new `createdAt`**, even when the engine's answer is the same: it is the only link between the two files, and with the old date the corrections would land on other sentences.
 
@@ -103,10 +94,11 @@ Edits are applied whole or not at all: half of them could put the wrong name on 
 - **The original text next to each correction**, to find its place in another transcript. `transcript.json` already has it, and a correction is never carried over.
 - **Carrying corrections over to the new text**: two engines cut and write the same sentence differently. A correction put in the wrong place is worse than one the user knows is gone.
 - **Names matched by label** after a new transcription: they would end up on someone else without a warning.
+- **Names found again by time**: for each new label, add up the time it shares with each old voice, and pass a name on above a share and a length to be measured on real calls. Left for a later version, if people ask for it: the thresholds were never measured, and a wrong name on a sentence is worse than "Voice 2".
 
 ## Consequences
 
 - The folder has two files to read to show a meeting. The list still needs only `meeting.json`.
 - Names suggested from other meetings come from their `edits.json`, read after the list is shown. There is no address book to keep in step.
 - A script that reads `transcript.json` gets the engine's text, not the corrected one. It has to apply `edits.json` itself.
-- A very short voice, under 5 seconds, loses its name in every new transcription.
+- Transcribing again loses every name but the microphone's, after a question.

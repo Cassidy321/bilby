@@ -77,7 +77,7 @@ Each failure is put in one class, with one action in the interface:
 | `timedOut` | connected, but no answer in time | Retry |
 | `server` | HTTP 5xx | Retry |
 | `rateLimited` | HTTP 429 | Retry later, after `Retry-After` when given |
-| `unauthorized` | HTTP 401, 403 | Change the key, which retries every meeting the account refused, except the corrected ones (ADR 6) |
+| `unauthorized` | HTTP 401, 403 | Change the key, which retries every meeting the account refused, except the ones that would lose corrections or names (ADR 6) |
 | `tooLarge` | HTTP 413 | Limit uploads to 25 MB and retry; halve a limit already at 25 MB or less, down to 1 MB |
 | `rejected` | HTTP 400, 404, 415, 422 | Edit the engine (model, parameters), or retry |
 | `unreadable` | 2xx with no text; for a track of a recorded call, 2xx with neither `text` nor `segments` | Edit the engine, or retry |

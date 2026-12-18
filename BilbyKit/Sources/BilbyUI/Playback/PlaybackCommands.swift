@@ -1,8 +1,14 @@
+import BilbyCore
 import SwiftUI
 
 struct PlaybackCommands: View {
     let playback: PlaybackModel
+    let meetings: MeetingsModel
     let navigation: AppNavigation
+
+    private var canName: Bool {
+        meetings.shownMeeting.map { meetings.canName($0.id) } ?? false
+    }
 
     var body: some View {
         Group {
@@ -12,6 +18,14 @@ struct PlaybackCommands: View {
             button(.previousPassage, Text("Previous Passage", bundle: .module))
             button(.nextPassage, Text("Next Passage", bundle: .module))
         }
+        Divider()
+        Button {
+            meetings.voiceNamer?.openAtPlayback()
+        } label: {
+            Text("Name the Voice…", bundle: .module)
+        }
+        .keyboardShortcut("e", modifiers: [.command, .shift])
+        .disabled(!canName || !navigation.acceptsCommands)
         Divider()
         Picker(selection: playback.speed) {
             ForEach(PlaybackMemory.rates, id: \.self) { Text(Wording.rate($0)).tag($0) }

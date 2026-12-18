@@ -28,7 +28,7 @@ struct Timeline: Sendable {
         let sentence: Int
     }
 
-    private let sentences: [Sentence]
+    let sentences: [Sentence]
     private let changes: [Change]
 
     init(_ sentences: [Sentence]) {
@@ -49,6 +49,16 @@ struct Timeline: Sendable {
             }
         }
         self.changes = changes
+    }
+
+    func shifted(by shift: Shift) -> Timeline {
+        Timeline(
+            sentences.map { sentence in
+                var moved = sentence
+                moved.ranges = sentence.ranges.map { shift($0) }
+                moved.words = sentence.words.map { SpokenWord(start: $0.start, range: shift($0.range)) }
+                return moved
+            })
     }
 
     func mark(at time: TimeInterval) -> Mark? {

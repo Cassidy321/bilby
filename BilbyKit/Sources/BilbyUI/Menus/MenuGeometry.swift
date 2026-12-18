@@ -52,6 +52,7 @@ struct MenuPlacement {
     static let speedButton = MenuPlacement(edge: .above, gap: 6, minWidth: 96)
     static let volumeButton = MenuPlacement(edge: .above, gap: 6)
     static let actionsButton = MenuPlacement(edge: .below, gap: 4, fitsContent: true)
+    static let voiceName = MenuPlacement(edge: .below, gap: 5, fitsContent: true)
 
     func frame(anchor: CGRect, contentHeight: CGFloat, contentWidth: CGFloat = 0, screen: CGRect) -> CGRect {
         let roomAbove = screen.maxY - anchor.maxY - gap

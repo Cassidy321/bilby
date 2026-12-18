@@ -37,6 +37,10 @@ enum ReaderSize {
     static let keptOnPage: CGFloat = 20
     static let startHere: CGFloat = 20
     static let startHereGap: CGFloat = 5
+    static let namePanel: CGFloat = 292
+    static let namePanelShift: CGFloat = 6
+    static let nameRow: CGFloat = 27
+    static let nameRowInset: CGFloat = 13
 }
 
 enum PlayerSize {

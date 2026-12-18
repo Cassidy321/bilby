@@ -155,6 +155,7 @@ final class FakeDepartureHost: DepartureHost {
     private(set) var hidings = 0
     private(set) var showings = 0
     private(set) var terminations = 0
+    private(set) var finishedTerminations: [Bool] = []
     private var answer: (@MainActor (Departure.Answer) -> Void)?
 
     func ask(_ question: QuitQuestion, answer: @escaping @MainActor (Departure.Answer) -> Void) {
@@ -179,6 +180,10 @@ final class FakeDepartureHost: DepartureHost {
 
     func show() {
         showings += 1
+    }
+
+    func finishTerminating(_ quits: Bool) {
+        finishedTerminations.append(quits)
     }
 
     func terminate() {

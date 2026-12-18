@@ -8,13 +8,35 @@ struct TranscriptText: Equatable {
     let passages: [Passage]
     let timing: Timing
     let engine: EngineReference
-    let layout: TranscriptLayout
+    let labels: [Voice: VoiceLabel]
+    private(set) var layout: TranscriptLayout
 
-    init(_ transcript: Transcript, missing: [SoundGap] = []) {
+    var names: VoiceNames { layout.names }
+
+    init(_ transcript: Transcript, missing: [SoundGap] = [], edits: Edits? = nil) {
         passages = Passage.passages(of: transcript)
         timing = transcript.timing
         engine = transcript.engine
-        layout = TranscriptLayout(passages, missing: missing)
+        let labels = Passage.labels(of: transcript)
+        self.labels = labels
+        let names = edits.map { VoiceNames($0, labels: labels) } ?? VoiceNames()
+        layout = TranscriptLayout(passages, missing: missing, names: names)
+    }
+
+    func renamed(_ names: VoiceNames) -> TranscriptText {
+        var text = self
+        text.layout = layout.renamed(names)
+        return text
+    }
+
+    func voiceName(at time: TimeInterval) -> String? {
+        passage(at: time)?.voiceName(names)
+    }
+
+    func longestPassage(of voice: Voice) -> ClosedRange<TimeInterval>? {
+        passages.filter { $0.voice == voice }
+            .compactMap { passage in passage.start.map { $0...max($0, passage.end ?? $0) } }
+            .max { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }
     }
 
     func passage(at time: TimeInterval) -> Passage? {
@@ -26,7 +48,8 @@ struct TranscriptText: Equatable {
 
     static func == (lhs: TranscriptText, rhs: TranscriptText) -> Bool {
         lhs.layout.text === rhs.layout.text
-            || (lhs.passages == rhs.passages && lhs.timing == rhs.timing && lhs.engine == rhs.engine)
+            || (lhs.passages == rhs.passages && lhs.timing == rhs.timing && lhs.engine == rhs.engine
+                && lhs.names == rhs.names)
     }
 }
 
@@ -38,6 +61,20 @@ enum ReadingContent: Equatable {
     case newer
 }
 
+enum EditsState: Equatable {
+    case writable
+    case setAside
+    case unreadable
+    case newer
+
+    var isWritable: Bool { self == .writable || self == .setAside }
+}
+
+struct VoiceEditing: Equatable {
+    var edits: Edits
+    var state: EditsState
+}
+
 struct Reading: Equatable {
     struct Key: Equatable {
         let id: UUID
@@ -46,9 +83,10 @@ struct Reading: Equatable {
     }
 
     let key: Key
-    let content: ReadingContent
+    var content: ReadingContent
     var notes: [RecordingNote] = []
     var gaps = RecordingGaps()
+    var voices: VoiceEditing?
 }
 
 extension MeetingsModel {
@@ -73,9 +111,12 @@ extension MeetingsModel {
         await diskWorkDone(for: meeting.id)
         let recording = await recording(of: meeting)
         let gaps = recording.flatMap { recording in key.length.map { RecordingGaps(in: recording, lasting: $0) } }
-        let (content, heard) = await Self.load(meeting.id, missing: gaps?.named ?? [], from: store)
+        let (content, heard, voices) = await Self.load(
+            meeting.id, missing: gaps?.named ?? [], unsaved: unsavedEdits[meeting.id], from: store)
         guard !Task.isCancelled, reading?.key.id == meeting.id else { return }
-        var reading = Reading(key: key, content: content)
+        if voices?.state == .setAside { setsNamesAside.insert(meeting.id) }
+        if let voices, unsavedEdits[meeting.id] == nil { writtenEdits[meeting.id] = Self.written(voices) }
+        var reading = Reading(key: key, content: content, voices: voices)
         if let recording, let gaps, let length = key.length {
             reading.gaps = gaps
             reading.notes = RecordingNote.notes(of: recording, lasting: length, missing: gaps, heard: heard)
@@ -103,7 +144,7 @@ extension MeetingsModel {
     func copyTranscript(of id: UUID) {
         guard let text = text(of: id) else { return }
         pasteboard.clearContents()
-        pasteboard.setString(Passage.plainText(of: text.passages), forType: .string)
+        pasteboard.setString(Passage.plainText(of: text.passages, names: text.names), forType: .string)
         showCopied(id)
         announce(localized("Transcript copied"), .medium)
     }
@@ -116,16 +157,42 @@ extension MeetingsModel {
     }
 
     nonisolated private static func load(
-        _ id: UUID, missing: [SoundGap], from store: MeetingStore
-    ) async -> sending (ReadingContent, heard: Set<Recording.Track>) {
+        _ id: UUID, missing: [SoundGap], unsaved: Edits?, from store: MeetingStore
+    ) async -> sending (ReadingContent, heard: Set<Recording.Track>, voices: VoiceEditing?) {
         do {
-            guard let transcript = try await store.transcript(for: id) else { return (.missing, []) }
-            return (.text(TranscriptText(transcript, missing: missing)), transcript.tracks)
+            guard let transcript = try await store.transcript(for: id) else { return (.missing, [], nil) }
+            let voices = voices(
+                of: transcript, stored: await store.edits(for: id, fitting: transcript), unsaved: unsaved)
+            let text = TranscriptText(transcript, missing: missing, edits: voices.edits)
+            return (.text(text), transcript.tracks, voices)
         } catch MeetingStoreError.newerFormat {
-            return (.newer, [])
+            return (.newer, [], nil)
         } catch {
             logger.error("Transcript unreadable: \(String(describing: type(of: error)), privacy: .public)")
-            return (.unreadable, [])
+            return (.unreadable, [], nil)
         }
+    }
+
+    nonisolated static func written(_ voices: VoiceEditing) -> StoredEdits {
+        switch voices.state {
+        case .writable: .edits(voices.edits)
+        case .setAside: .doesNotFit
+        case .unreadable: .unreadable
+        case .newer: .newer
+        }
+    }
+
+    nonisolated static func voices(of transcript: Transcript, stored: StoredEdits, unsaved: Edits?) -> VoiceEditing {
+        let blank = Edits(transcriptCreatedAt: transcript.createdAt)
+        var voices =
+            switch stored {
+            case .absent: VoiceEditing(edits: blank, state: .writable)
+            case .edits(let edits): VoiceEditing(edits: edits, state: .writable)
+            case .doesNotFit: VoiceEditing(edits: blank, state: .setAside)
+            case .unreadable: VoiceEditing(edits: blank, state: .unreadable)
+            case .newer: VoiceEditing(edits: blank, state: .newer)
+            }
+        if let unsaved, voices.state.isWritable, unsaved.fits(transcript) { voices.edits = unsaved }
+        return voices
     }
 }

@@ -97,7 +97,7 @@ Optional fields, absent from the files written before them, which stay readable 
 
 - Times are seconds from the start of `audio.m4a`, as numbers.
 - `timing` is `word`, `segment` or `none`. The player marks the segment being read, and the word too when the engine timed it. Bilby never guesses the time of a word. With `none`, the transcription is plain text and the app says so.
-- `speaker` is the engine's label, kept as is. The names the user gives ("Camille") live in `edits.json`. A label can be someone else in the next transcription, so a new one finds the names again by time, and can lose some (ADR 6).
+- `speaker` is the engine's label, kept as is. The names the user gives ("Camille") live in `edits.json`. A label can be someone else in the next transcription, so a new one keeps only the microphone's name (ADR 6).
 - `words` is present only when the engine returned word times.
 - `track` is present on the segments of a call sent as two tracks: `microphone` or `system` (ADR 5). The interface names the microphone "Me", whatever label the engine gave it.
 - No API key, no request header, nothing but what the engine answered and which engine it was.

@@ -123,6 +123,8 @@ struct SettingsDialogView: View {
                 }
             case .eraseMeetings(let ids):
                 EraseMeetingsSheet(meetings: meetings, ids: ids, navigation: navigation)
+            case .loseVoiceNames(let id):
+                LoseVoiceNamesSheet(meetings: meetings, id: id, navigation: navigation)
             }
         }
         .background(Color(.bgPanel))
@@ -150,6 +152,7 @@ struct DestructiveConfirmation: View {
     let title: Text
     let message: String
     let confirmTitle: Text
+    var cancelTitle = Text("Cancel", bundle: .module)
     let cancel: () -> Void
     let confirm: () -> Void
 
@@ -163,7 +166,7 @@ struct DestructiveConfirmation: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Spacing.space2) {
                 Button(action: cancel) {
-                    Text("Cancel", bundle: .module)
+                    cancelTitle
                 }
                 .buttonStyle(.bilby(fillsWidth: true))
                 .keyboardShortcut(.cancelAction)

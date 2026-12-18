@@ -147,6 +147,79 @@ struct PlaybackTests {
         stage = try Stage()
     }
 
+    private func sampled() async throws -> ClosedRange<TimeInterval> {
+        let id = try await stage.readMeeting([
+            Segment(start: 0, end: 0.1, speaker: "speaker_1", text: "Oui."),
+            Segment(start: 10, end: 12, speaker: "speaker_2", text: "Une longue réponse."),
+            Segment(start: 20, end: 20.3, speaker: "speaker_1", text: "D’accord, merci."),
+        ])
+        let text = try #require(meetings.text(of: id))
+        #expect(text.longestPassage(of: .number(2)) == 10...12)
+        return try #require(text.longestPassage(of: .number(1)))
+    }
+
+    @Test func aSamplePlaysTheLongestPassageOfAVoiceThenGoesBack() async throws {
+        let span = try await sampled()
+        #expect(span == 20...20.3)
+        playback.move(to: 50)
+
+        playback.playSample(span)
+        #expect(player.plays.last == .play(20, 1))
+        #expect(playback.isPlaying)
+        #expect(playback.sample != nil)
+        player.advance(to: 20.2)
+        try await wait { playback.sample == nil }
+
+        #expect(playback.position == 50)
+        #expect(!playback.isPlaying)
+        #expect(!player.isSounding)
+        #expect(meetings.playbackMemory.position(of: try #require(playback.meeting?.id)) == 50)
+    }
+
+    @Test func aSampleDuringPlaybackPicksUpWhereItWas() async throws {
+        let span = try await sampled()
+        playback.play(from: 30)
+        player.position = 31
+
+        playback.playSample(span)
+        playback.playSample(span)
+        try await wait { playback.sample == nil }
+
+        #expect(playback.isPlaying)
+        #expect(player.plays.last == .play(31, 1))
+    }
+
+    @Test func aRecordingOrAnotherMeetingDuringASampleGoesBackFirst() async throws {
+        let span = try await sampled()
+        playback.move(to: 40)
+        playback.playSample(span)
+
+        meetings.startsRecording(UUID())
+
+        #expect(playback.sample == nil)
+        #expect(playback.position == 40)
+        #expect(!playback.isPlaying)
+        #expect(meetings.playbackMemory.position(of: try #require(playback.meeting?.id)) == 40)
+        meetings.recordingDidNotStart()
+    }
+
+    @Test func stoppingOrAnotherCommandEndsTheSample() async throws {
+        let span = try await sampled()
+        playback.move(to: 50)
+
+        playback.playSample(span)
+        playback.endSample()
+        #expect(playback.position == 50)
+        #expect(!playback.isPlaying)
+
+        playback.playSample(span)
+        player.position = 20.1
+        playback.toggle()
+        #expect(playback.sample == nil)
+        #expect(!playback.isPlaying)
+        #expect(playback.position == 20.1)
+    }
+
     @Test func playingPausingAndPlayingAgainGoesOnFromTheSamePlace() async throws {
         _ = try await stage.oneMeeting()
 
@@ -975,7 +1048,7 @@ struct PlaybackTrackTests {
                     Segment(start: 4, end: 9, track: .system, speaker: "a", text: "par le budget."),
                     Segment(start: 8, end: 12, track: .microphone, text: "D’accord."),
                 ]))
-        let names = [2, 7, 8.5, 12, 20].map { text.passage(at: $0)?.voiceName }
+        let names = [2, 7, 8.5, 12, 20].map { text.voiceName(at: $0) }
         #expect(names == [Voice.number(1).name, Voice.number(1).name, Voice.me.name, Voice.me.name, nil])
         #expect(PlaybackText.tip(at: 2, in: text, gaps: RecordingGaps()) == "0:02 · \(Voice.number(1).name)")
         #expect(
@@ -1158,6 +1231,30 @@ struct PlaybackKeysTests {
         }
         #expect(window.received.isEmpty)
         #expect(playback.position == 50)
+    }
+
+    @Test func theNamePanelKeepsSpaceAndOptionArrowsForItsField() throws {
+        let panel = VoiceNamePanel()
+        let field = NSTextView(frame: CGRect(x: 0, y: 0, width: 100, height: 20))
+        panel.contentView?.addSubview(field)
+        #expect(panel.makeFirstResponder(field))
+        window.addChildWindow(panel, ordered: .above)
+        defer { window.removeChildWindow(panel) }
+
+        for key in [Self.space, Self.back, Self.forward] { #expect(try press(key, in: panel)) }
+        #expect(field.string == " ")
+        let deletion = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, characters: "\u{7F}",
+                charactersIgnoringModifiers: "\u{7F}", isARepeat: false, keyCode: 51))
+        #expect(keys.consumes(deletion, sentTo: panel, main: window))
+        #expect(!keys.consumes(deletion, sentTo: window, main: window))
+
+        #expect(field.string.isEmpty)
+        #expect(!playback.isPlaying)
+        #expect(playback.position == 50)
+        #expect(window.received.isEmpty)
     }
 
     @Test func anOpenVolumeBarSeesTheKeysFirst() throws {
@@ -1496,5 +1593,221 @@ struct FollowTests {
         #expect(text.offeredStart == nil)
         text.pointAt(CGPoint(x: 100, y: bottom - 60))
         #expect(text.offeredStart != nil)
+    }
+}
+
+@MainActor
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
+struct NamingInTheTextTests {
+    private let stage: Stage
+    private let window = NSWindow(
+        contentRect: CGRect(x: 0, y: 0, width: 700, height: 500), styleMask: [], backing: .buffered, defer: true)
+
+    private var meetings: MeetingsModel { stage.meetings }
+    private var playback: PlaybackModel { stage.playback }
+
+    init() throws {
+        stage = try Stage()
+        window.isReleasedWhenClosed = false
+    }
+
+    private func segments(_ count: Int = 40) -> [Segment] {
+        (0..<count).map { index in
+            let start = Double(index) * 10
+            return Segment(
+                start: start, end: start + 6, speaker: "speaker_\(index % 2)",
+                text: "Passage \(index), on reprend le budget de la scène pour samedi.")
+        }
+    }
+
+    private func reader(_ count: Int = 40) async throws -> (UUID, VoiceNamer, ReaderTextView) {
+        let id = try await stage.readMeeting(segments(count))
+        let namer = VoiceNamer(meetings: meetings, playback: playback, meeting: id)
+        let follower = TranscriptFollower(playback: playback, meeting: id)
+        let host = NSHostingView(rootView: view(of: id, namer: namer, follower: follower))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let text = try #require(textView(in: host))
+        return (id, namer, text)
+    }
+
+    private func view(of id: UUID, namer: VoiceNamer, follower: TranscriptFollower) -> some View {
+        ReaderView(
+            header: Color.clear.frame(height: 80), player: Color.clear, layout: meetings.text(of: id)?.layout,
+            play: { playback.play(from: $0) }, follower: follower, namer: namer, canName: meetings.canName(id))
+    }
+
+    private func textView(in view: NSView) -> ReaderTextView? {
+        view as? ReaderTextView ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
+    }
+
+    private func refresh(_ text: ReaderTextView, _ id: UUID) {
+        text.show(meetings.text(of: id)?.layout)
+    }
+
+    private func center(_ rect: CGRect?) throws -> CGPoint {
+        let rect = try #require(rect)
+        return CGPoint(x: rect.midX, y: rect.midY)
+    }
+
+    private func panels() -> [NSWindow] {
+        window.childWindows?.filter { $0 is VoiceNamePanel } ?? []
+    }
+
+    @Test func aNameAndItsHintOpenThePanelAndClosingGivesTheNameBack() async throws {
+        let (_, namer, text) = try await reader()
+        let layout = try #require(text.transcript)
+        let first = layout.heads[0]
+        let third = layout.heads[2]
+
+        #expect(text.head(at: try center(text.nameFrame(of: first))) == first)
+        let line = try #require(text.frame(of: first.line))
+        #expect(text.head(at: CGPoint(x: line.maxX + 20, y: line.midY)) == first)
+        let thirdLine = try #require(text.frame(of: third.line))
+        #expect(text.head(at: CGPoint(x: thirdLine.maxX + 20, y: thirdLine.midY)) == nil)
+        #expect(text.head(at: try center(text.nameFrame(of: third))) == third)
+
+        namer.open(first)
+        #expect(text.drawing.hinted == [layout.heads[1].line.location])
+        #expect(text.drawing.isLitOpen)
+        meetings.finishTyping()
+        #expect(text.drawing.hinted == [first.line.location, layout.heads[1].line.location])
+
+        namer.open(third)
+        #expect(panels().count == 1)
+        #expect(text.namedHead == third)
+        #expect(text.isBusy)
+        meetings.finishTyping()
+        #expect(panels().isEmpty)
+        #expect(text.namedHead == nil)
+        #expect(meetings.endTyping == nil)
+    }
+
+    @Test func aTallPanelOpensAboveTheNameRatherThanOverThePlayer() async throws {
+        let other = try await stage.addMeeting("Autre")
+        let engine = EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m")
+        let created = Date(timeIntervalSince1970: 1_796_982_072)
+        try await stage.store.saveTranscript(
+            Transcript(createdAt: created, engine: engine, timing: .segment, segments: []), responses: [], for: other)
+        var edits = Edits(transcriptCreatedAt: created)
+        for (number, name) in ["Camille", "Idriss", "Lina", "Salomé"].enumerated() {
+            edits = edits.naming(VoiceLabel(track: nil, speaker: "speaker_\(number)"), name)
+        }
+        try await stage.store.save(edits, for: other, settingAside: false)
+        let (_, namer, text) = try await reader()
+        let screen = try #require(NSScreen.main).visibleFrame
+        window.setFrame(CGRect(x: screen.minX, y: screen.minY + 300, width: 700, height: 360), display: false)
+        window.contentView?.layoutSubtreeIfNeeded()
+        let scroll = try #require(text.enclosingScrollView)
+        let clip = scroll.contentView
+        let head = try #require(text.transcript?.heads[10])
+
+        namer.open(head)
+        let panel = try #require(panels().first)
+        try await wait { panel.frame.height > 150 }
+
+        let floor = window.convertToScreen(
+            CGRect(
+                origin: clip.convert(
+                    CGPoint(x: 0, y: clip.bounds.maxY - scroll.contentInsets.bottom), to: nil), size: .zero)
+        ).minY
+        #expect(panel.frame.minY >= floor - 0.5)
+        meetings.finishTyping()
+    }
+
+    @Test func withoutNamingTheNamesAreText() async throws {
+        let (_, _, text) = try await reader()
+        let head = try #require(text.transcript?.heads.first)
+        text.namer = nil
+
+        #expect(text.head(at: try center(text.nameFrame(of: head))) == nil)
+        #expect(text.drawing.hinted.isEmpty)
+    }
+
+    @Test func theHintIsBesideTheFirstTurnOfEachVoiceWithoutAName() async throws {
+        let (id, _, text) = try await reader()
+        let heads = try #require(text.transcript?.heads)
+        #expect(text.drawing.hinted == [heads[0].line.location, heads[1].line.location])
+
+        meetings.name(.number(1), of: id, as: "Camille")
+        refresh(text, id)
+
+        let renamed = try #require(text.transcript?.heads)
+        #expect(text.drawing.hinted == [renamed[1].line.location])
+    }
+
+    @Test func aNameChangesInPlaceAndKeepsTheMarkAndTheScroll() async throws {
+        let (id, _, text) = try await reader()
+        let follower = TranscriptFollower(playback: playback, meeting: id)
+        follower.reader = text
+        playback.play(from: 31)
+        follower.played()
+        let scroll = try #require(text.enclosingScrollView)
+        let top = scroll.contentView.bounds.minY
+        let before = text.textStorage
+
+        meetings.name(.number(2), of: id, as: "Idriss Ben Salah")
+        refresh(text, id)
+
+        #expect(text.textStorage === before)
+        #expect(text.string == meetings.text(of: id)?.layout.text.string)
+        #expect(text.string.contains("Idriss Ben Salah"))
+        let mark = try #require(text.mark)
+        #expect((text.string as NSString).substring(with: mark.ranges[0]).hasPrefix("Passage 3,"))
+        #expect(scroll.contentView.bounds.minY == top)
+    }
+
+    @Test func voiceOverAndTheMenuNameTheVoiceOfThePassage() async throws {
+        let (id, namer, text) = try await reader()
+        let body = (text.string as NSString).range(of: "Passage 3,")
+        text.setSelectedRange(NSRange(location: body.location, length: 0))
+
+        let names = try #require(text.accessibilityCustomActions()).map(\.name)
+        #expect(
+            names == [localized("Play from \(Wording.spokenLength(30))"), localized("Name \(localized("Voice \(2)"))")])
+        let point = try center(text.frame(of: body))
+        let event = try #require(
+            NSEvent.mouseEvent(
+                with: .rightMouseDown, location: text.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        #expect(
+            text.menu(for: event)?.items.prefix(2).map(\.title) == [
+                localized("Play from \(Wording.position(30))"), "\(localized("Name \(localized("Voice \(2)"))"))…",
+            ])
+
+        let action = try #require(text.accessibilityCustomActions()?.last)
+        #expect(action.handler?() == true)
+        #expect(text.namedHead?.voice == .number(2))
+        meetings.finishTyping()
+
+        meetings.name(.number(2), of: id, as: "Idriss")
+        refresh(text, id)
+        #expect(text.accessibilityCustomActions()?.last?.name == localized("Rename \("Idriss")"))
+        _ = namer
+    }
+
+    @Test func aSampleFarAwayDoesNotOfferToGoBackToPlayback() async throws {
+        let (id, namer, text) = try await reader()
+        let follower = TranscriptFollower(playback: playback, meeting: id)
+        follower.reader = text
+        namer.open(try #require(text.transcript?.heads.first))
+
+        playback.playSample(350...356)
+        follower.update()
+
+        #expect(text.mark != nil)
+        #expect(follower.away == nil)
+        meetings.finishTyping()
+    }
+
+    @Test func theMenuCommandNamesTheVoiceBeingPlayed() async throws {
+        let (_, namer, text) = try await reader()
+        playback.move(to: 52)
+
+        namer.openAtPlayback()
+
+        #expect(text.namedHead?.voice == .number(2))
+        #expect(text.namedHead == text.transcript?.heads[5])
+        meetings.finishTyping()
     }
 }

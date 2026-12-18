@@ -131,6 +131,26 @@
         }
       }
     },
+    "%@ is now %@, %lld passages" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ devient %2$@, %3$lld passages"
+          }
+        }
+      }
+    },
+    "%@ is now %@, 1 passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ devient %2$@, 1 passage"
+          }
+        }
+      }
+    },
     "%@ is transcribing %@ of audio" : {
       "localizations" : {
         "fr" : {
@@ -431,6 +451,16 @@
         }
       }
     },
+    "%@, in this meeting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, dans cette réunion"
+          }
+        }
+      }
+    },
     "%@, nothing heard since the start" : {
       "localizations" : {
         "fr" : {
@@ -597,6 +627,16 @@
         }
       }
     },
+    "%lld passages" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld passages"
+          }
+        }
+      }
+    },
     "%lld s" : {
       "localizations" : {
         "fr" : {
@@ -643,6 +683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "encore 1 jour"
+          }
+        }
+      }
+    },
+    "1 passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 passage"
           }
         }
       }
@@ -1077,6 +1127,16 @@
         }
       }
     },
+    "Bilby can’t read the voice names right now, so they can’t be changed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne peut pas lire les noms des voix pour l’instant : ils ne peuvent pas être changés."
+          }
+        }
+      }
+    },
     "Bilby can’t read these files" : {
       "localizations" : {
         "fr" : {
@@ -1113,6 +1173,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’arrive pas à lire « %@ »"
+          }
+        }
+      }
+    },
+    "Bilby can’t tell who is who in a new transcription, so the voices you named go back to “Voice 1”, “Voice 2”…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne sait pas retrouver qui parle dans une nouvelle transcription : les voix que tu as nommées redeviennent « Voix 1 », « Voix 2 »…"
           }
         }
       }
@@ -1213,6 +1283,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’a pas pu commencer l’enregistrement : %@"
+          }
+        }
+      }
+    },
+    "Bilby didn’t quit: the voice names of “%@” couldn’t be saved." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne s’est pas fermé : les noms des voix de « %@ » n’ont pas pu être enregistrés."
           }
         }
       }
@@ -2257,6 +2337,16 @@
         }
       }
     },
+    "in this meeting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dans cette réunion"
+          }
+        }
+      }
+    },
     "It needs audio or video files." : {
       "localizations" : {
         "fr" : {
@@ -2333,6 +2423,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C’est le dernier moteur du compte %@ : sa clé sera retirée du Trousseau."
+          }
+        }
+      }
+    },
+    "Keep Names" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder les noms"
           }
         }
       }
@@ -2703,6 +2803,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom"
+          }
+        }
+      }
+    },
+    "Name %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nommer %@"
+          }
+        }
+      }
+    },
+    "Name (verb)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nommer"
+          }
+        }
+      }
+    },
+    "Name the Voice…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nommer la voix…"
+          }
+        }
+      }
+    },
+    "Name this voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nommer cette voix"
           }
         }
       }
@@ -3207,6 +3353,16 @@
         }
       }
     },
+    "Play a sample" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écouter un extrait"
+          }
+        }
+      }
+    },
     "Play from %@" : {
       "localizations" : {
         "fr" : {
@@ -3617,6 +3773,16 @@
         }
       }
     },
+    "Rename %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer %@"
+          }
+        }
+      }
+    },
     "Request refused" : {
       "localizations" : {
         "fr" : {
@@ -3957,6 +4123,16 @@
         }
       }
     },
+    "Stop the sample" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’extrait"
+          }
+        }
+      }
+    },
     "Stored in your Mac’s Keychain." : {
       "localizations" : {
         "fr" : {
@@ -3973,6 +4149,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rangée dans le Trousseau de ton Mac. Laisse vide si le service n’en demande pas."
+          }
+        }
+      }
+    },
+    "Suggested names" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms proposés"
           }
         }
       }
@@ -4247,6 +4433,16 @@
         }
       }
     },
+    "The names you gave no longer match this transcript: name the voices again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms que tu avais donnés ne correspondent plus à ce texte : renomme les voix."
+          }
+        }
+      }
+    },
     "The recording stopped at %@: there wasn’t enough space left." : {
       "localizations" : {
         "fr" : {
@@ -4303,6 +4499,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les deux pistes partent séparément vers %@, sans les silences."
+          }
+        }
+      }
+    },
+    "The voice names come from a newer Bilby. Update Bilby to see and change them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms des voix viennent d’un Bilby plus récent. Mets Bilby à jour pour les voir et les changer."
           }
         }
       }
@@ -4407,6 +4613,16 @@
         }
       }
     },
+    "This voice’s name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de cette voix"
+          }
+        }
+      }
+    },
     "To get timing, choose another engine in the sidebar, then transcribe again." : {
       "localizations" : {
         "fr" : {
@@ -4473,6 +4689,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retranscrire"
+          }
+        }
+      }
+    },
+    "Transcribe again and lose the voice names?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retranscrire et perdre les noms des voix ?"
           }
         }
       }
@@ -4843,6 +5069,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voix %lld"
+          }
+        }
+      }
+    },
+    "Voice Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de voix"
+          }
+        }
+      }
+    },
+    "Voice names not saved: Bilby can’t write to the meeting’s folder." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms des voix non enregistrés : Bilby ne peut pas écrire dans le dossier de la réunion."
+          }
+        }
+      }
+    },
+    "Voice names not saved: your Mac is out of space." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms des voix non enregistrés : il n’y a plus de place sur ton Mac."
           }
         }
       }
@@ -5253,6 +5509,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix n’est pas enregistrée ici · %1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "Your voice keeps the name “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix garde le nom « %@ »."
           }
         }
       }

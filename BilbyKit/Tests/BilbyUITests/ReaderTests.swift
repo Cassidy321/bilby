@@ -31,7 +31,7 @@ struct ReaderTests {
         #expect(passages.map(\.voice) == [.number(1), .number(1), .number(2), .number(1)])
         #expect(passages.map(\.continues) == [false, true, false, false])
         #expect(passages.map(\.hasHead) == [true, false, true, true])
-        #expect(passages.map(\.voiceName) == [voice(1), voice(1), voice(2), voice(1)])
+        #expect(passages.map { $0.voiceName(VoiceNames()) } == [voice(1), voice(1), voice(2), voice(1)])
     }
 
     @Test func theMicrophoneIsMeWhateverTheEngineCallsIt() {
@@ -48,7 +48,7 @@ struct ReaderTests {
 
         #expect(passages.map(\.text) == ["Salut. Tu m’entends ?", "Très bien.", "Moi aussi.", "Parfait."])
         #expect(passages.map(\.voice) == [.me, .number(1), .number(2), .me])
-        #expect(passages.map(\.voiceName) == [localized("Me"), voice(1), voice(2), localized("Me")])
+        #expect(passages.map { $0.voiceName(VoiceNames()) } == [localized("Me"), voice(1), voice(2), localized("Me")])
         #expect(Passage.plainText(of: passages).hasPrefix("\(localized("Me")) · 0:00\nSalut."))
     }
 
@@ -63,7 +63,10 @@ struct ReaderTests {
                 ]))
 
         #expect(passages.map(\.voice) == [.call, .me, .call])
-        #expect(passages.map(\.voiceName) == [localized("The call"), localized("Me"), localized("The call")])
+        #expect(
+            passages.map { $0.voiceName(VoiceNames()) } == [
+                localized("The call"), localized("Me"), localized("The call"),
+            ])
         #expect(passages.map(\.hasHead) == [true, true, true])
     }
 
@@ -158,8 +161,8 @@ struct ReaderTests {
         let first = (layout.text.string as NSString).substring(with: layout.turns[0].range)
         #expect(first.hasSuffix("Par le budget.\n"))
         #expect(layout.turns[1].range.upperBound == layout.text.length)
-        #expect(layout.turns[1].label.contains(voice(2)))
-        #expect(layout.turns[1].label.contains("D’accord."))
+        #expect(layout.turns[1].label(layout.names).contains(voice(2)))
+        #expect(layout.turns[1].label(layout.names).contains("D’accord."))
     }
 
     @Test func aLongTranscriptIsOneTextWithEveryTurn() {
@@ -175,7 +178,7 @@ struct ReaderTests {
         #expect(
             layout.text.string.hasSuffix(
                 "Passage 1499 : on reprend le point sur le budget, les retours de la bêta et l’export."))
-        #expect(layout.turns.last?.label.contains(localized("Voice \(3)")) == true)
+        #expect(layout.turns.last?.label(layout.names).contains(localized("Voice \(3)")) == true)
     }
 
     private let spoken = [
