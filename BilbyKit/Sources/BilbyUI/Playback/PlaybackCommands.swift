@@ -18,6 +18,7 @@ struct PlaybackCommands: View {
         } label: {
             Text("Speed", bundle: .module)
         }
+        .disabled(playback.meeting == nil)
     }
 
     private func button(_ command: PlaybackCommand, _ label: Text) -> some View {

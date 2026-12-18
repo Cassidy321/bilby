@@ -2,19 +2,15 @@ import Foundation
 
 struct PlaybackMemory {
     static let positionsKey = "playbackPositions"
-    static let rateKey = "playbackRate"
+    static let ratesKey = "playbackRates"
     static let volumeKey = "playbackVolume"
     static let rates: [Double] = [0.75, 1, 1.25, 1.5, 2]
 
     let defaults: UserDefaults
 
-    var rate: Double {
-        let kept = defaults.double(forKey: Self.rateKey)
-        return Self.rates.contains(kept) ? kept : 1
-    }
-
-    func keep(rate: Double) {
-        defaults.set(rate, forKey: Self.rateKey)
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        defaults.removeObject(forKey: "playbackRate")
     }
 
     var volume: Double {
@@ -27,24 +23,39 @@ struct PlaybackMemory {
     }
 
     func position(of id: UUID) -> TimeInterval {
-        positions[id.uuidString] ?? 0
+        kept(Self.positionsKey)[id.uuidString] ?? 0
     }
 
     func keep(_ position: TimeInterval, of id: UUID) {
-        var kept = positions
-        guard position != kept[id.uuidString] ?? 0 else { return }
-        kept[id.uuidString] = position > 0 ? position : nil
-        defaults.set(kept, forKey: Self.positionsKey)
+        keep(position > 0 ? position : nil, of: id, in: Self.positionsKey)
+    }
+
+    func rate(of id: UUID) -> Double {
+        let kept = kept(Self.ratesKey)[id.uuidString] ?? 1
+        return Self.rates.contains(kept) ? kept : 1
+    }
+
+    func keep(rate: Double, of id: UUID) {
+        keep(rate != 1 ? rate : nil, of: id, in: Self.ratesKey)
     }
 
     func forget(_ ids: [UUID]) {
         let erased = Set(ids.map(\.uuidString))
-        let kept = positions
-        guard !erased.isDisjoint(with: kept.keys) else { return }
-        defaults.set(kept.filter { !erased.contains($0.key) }, forKey: Self.positionsKey)
+        for key in [Self.positionsKey, Self.ratesKey] {
+            let kept = kept(key)
+            guard !erased.isDisjoint(with: kept.keys) else { continue }
+            defaults.set(kept.filter { !erased.contains($0.key) }, forKey: key)
+        }
     }
 
-    private var positions: [String: TimeInterval] {
-        defaults.dictionary(forKey: Self.positionsKey) as? [String: TimeInterval] ?? [:]
+    private func keep(_ value: Double?, of id: UUID, in key: String) {
+        var kept = kept(key)
+        guard kept[id.uuidString] != value else { return }
+        kept[id.uuidString] = value
+        defaults.set(kept, forKey: key)
+    }
+
+    private func kept(_ key: String) -> [String: Double] {
+        defaults.dictionary(forKey: key) as? [String: Double] ?? [:]
     }
 }

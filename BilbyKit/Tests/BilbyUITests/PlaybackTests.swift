@@ -383,7 +383,7 @@ struct PlaybackTests {
         #expect(!player.isSounding)
     }
 
-    @Test func theSpeedChangesAtOnceAndIsKeptForTheNextMeeting() async throws {
+    @Test func theSpeedChangesAtOnce() async throws {
         _ = try await stage.oneMeeting()
 
         playback.toggle()
@@ -396,7 +396,55 @@ struct PlaybackTests {
         playback.toggle()
         playback.toggle()
         #expect(player.plays.last == .play(4, 1.5))
-        #expect(PlaybackModel(meetings: meetings, player: FakePlayer()).rate == 1.5)
+    }
+
+    @Test func aMeetingNeverPlayedOpensAtNormalSpeed() async throws {
+        let one = try await stage.addMeeting("One")
+        let two = try await stage.addMeeting("Two")
+        await meetings.load()
+        try await stage.openReady(one)
+        playback.change(rate: 2)
+
+        try await stage.openReady(two)
+        #expect(playback.rate == 1)
+        playback.toggle()
+        #expect(player.plays.last == .play(0, 1))
+    }
+
+    @Test func eachMeetingGetsItsOwnSpeedBack() async throws {
+        let one = try await stage.addMeeting("One")
+        let two = try await stage.addMeeting("Two")
+        await meetings.load()
+        try await stage.openReady(one)
+        playback.speed.wrappedValue = 2
+        try await stage.openReady(two)
+        playback.speed.wrappedValue = 0.75
+
+        try await stage.openReady(one)
+        #expect(playback.speed.wrappedValue == 2)
+        playback.toggle()
+        #expect(player.plays.last == .play(0, 2))
+
+        let relaunched = PlaybackModel(meetings: meetings, player: FakePlayer())
+        #expect(relaunched.rate == 1)
+        relaunched.open(meetings.playable)
+        #expect(relaunched.rate == 2)
+        stage.show(two)
+        relaunched.open(meetings.playable)
+        #expect(relaunched.rate == 0.75)
+    }
+
+    @Test func theSpeedWaitsForAMeeting() async throws {
+        let id = try await stage.addMeeting("One")
+        await meetings.load()
+        playback.change(rate: 2)
+        #expect(playback.rate == 1)
+
+        try await stage.openReady(id)
+        #expect(playback.rate == 1)
+        playback.change(rate: 1.5)
+        stage.show(nil)
+        #expect(playback.rate == 1)
     }
 
     @Test func theVolumeChangesAtOnceAndIsKeptForTheNextMeetingAndLaunch() async throws {
@@ -463,9 +511,18 @@ struct PlaybackTests {
     @Test func anUnknownKeptSpeedIsIgnored() throws {
         let defaults = try Scratch.defaults()
         let memory = PlaybackMemory(defaults: defaults)
-        #expect(memory.rate == 1)
-        defaults.set(7.0, forKey: PlaybackMemory.rateKey)
-        #expect(memory.rate == 1)
+        let id = UUID()
+        #expect(memory.rate(of: id) == 1)
+        defaults.set([id.uuidString: 7.0], forKey: PlaybackMemory.ratesKey)
+        #expect(memory.rate(of: id) == 1)
+    }
+
+    @Test func theOldSharedSpeedIsDropped() throws {
+        let defaults = try Scratch.defaults()
+        defaults.set(2.0, forKey: "playbackRate")
+        let memory = PlaybackMemory(defaults: defaults)
+        #expect(defaults.object(forKey: "playbackRate") == nil)
+        #expect(memory.rate(of: UUID()) == 1)
     }
 
     @Test func openingAnotherMeetingStopsAndKeepsThePlace() async throws {
@@ -602,13 +659,15 @@ struct PlaybackTests {
         #expect(await store.audioToPlay(for: id) == store.deletedFolder(for: id).appending(path: "audio.m4a"))
     }
 
-    @Test func erasingAMeetingForgetsItsPlaceButDeletingDoesNot() async throws {
+    @Test func erasingAMeetingForgetsItsPlaceAndSpeedButDeletingDoesNot() async throws {
         let id = try await stage.oneMeeting()
         playback.toggle()
         player.position = 50
+        playback.change(rate: 1.5)
         meetings.moveToTrash(id)
         playback.open(meetings.playable)
         #expect(meetings.playbackMemory.position(of: id) == 50)
+        #expect(meetings.playbackMemory.rate(of: id) == 1.5)
 
         meetings.show(.recentlyDeleted)
         playback.open(meetings.playable)
@@ -619,6 +678,7 @@ struct PlaybackTests {
         playback.open(meetings.playable)
         #expect(!player.isSounding)
         #expect(meetings.playbackMemory.position(of: id) == 0)
+        #expect(meetings.playbackMemory.rate(of: id) == 1)
     }
 
     @Test func nothingToPlayUntilTheAudioIsInPlace() async throws {
