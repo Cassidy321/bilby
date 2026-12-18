@@ -20,6 +20,10 @@ extension ReaderTextView {
 
     private var shownTop: CGFloat { enclosingScrollView?.contentView.bounds.minY ?? 0 }
 
+    func isShown(_ point: CGPoint) -> Bool {
+        point.y < shownTop + shownHeight
+    }
+
     func bringIn(_ range: NSRange) {
         guard let scrollView = enclosingScrollView as? ReaderScrollView, let frame = frame(of: range) else { return }
         let top = frame.minY - shownTop

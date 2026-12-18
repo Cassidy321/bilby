@@ -310,7 +310,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     }
 
     func pointAt(_ point: CGPoint?) {
-        let place = point.flatMap(place(at:))
+        let place = point.flatMap { isShown($0) ? place(at: $0) : nil }
         guard place != pointedAt else { return }
         pointedAt = place
         showStart()

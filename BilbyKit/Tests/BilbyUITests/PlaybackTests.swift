@@ -1144,4 +1144,16 @@ struct FollowTests {
         text.play = nil
         #expect(text.offeredStart == nil)
     }
+
+    @Test func nothingIsOfferedUnderThePlayer() async throws {
+        let segments = (0..<60).map {
+            Segment(start: Double($0) * 10, end: Double($0) * 10 + 4, speaker: "a", text: "Passage \($0), on reprend.")
+        }
+        let (_, text, scroll) = try await reader(segments)
+        let bottom = scroll.contentView.bounds.maxY - scroll.contentInsets.bottom
+        text.pointAt(CGPoint(x: 100, y: bottom + 30))
+        #expect(text.offeredStart == nil)
+        text.pointAt(CGPoint(x: 100, y: bottom - 60))
+        #expect(text.offeredStart != nil)
+    }
 }
