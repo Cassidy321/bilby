@@ -221,7 +221,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
             color(drawing.mark?.word, isSpoken: false)
             drawing.mark = newValue
             color(newValue?.word, isSpoken: true)
-            setNeedsDisplay(visibleRect)
+            redrawText()
             showStart()
         }
     }
@@ -230,7 +230,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         didSet {
             guard (play == nil) != (oldValue == nil) else { return }
             linkTextAttributes = play == nil ? Self.silent : Self.playable
-            setNeedsDisplay(visibleRect)
+            redrawText()
             showStart()
         }
     }
@@ -287,6 +287,13 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         textStorage?.setAttributedString(layout?.text ?? NSAttributedString())
         isSelectable = layout != nil
         if layout == nil, window?.firstResponder === self { window?.makeFirstResponder(nil) }
+    }
+
+    private func redrawText() {
+        for view in subviews where view !== header && view !== startHere {
+            view.needsDisplay = true
+            for paragraph in view.subviews { paragraph.needsDisplay = true }
+        }
     }
 
     private func color(_ word: NSRange?, isSpoken: Bool) {
