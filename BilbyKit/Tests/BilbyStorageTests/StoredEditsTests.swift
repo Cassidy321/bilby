@@ -168,4 +168,32 @@ struct StoredEditsTests {
         }
         #expect(try await store.transcript(for: id) == transcript())
     }
+
+    @Test func theVoiceCountFollowsJoinsWhenTheMeetingHasOne() async throws {
+        let id = try await meeting()
+        try await store.update(id) {
+            $0.transcription = TranscriptionStatus(
+                state: .done,
+                result: TranscriptionResult(
+                    engine: transcript().engine, timing: .segment, voices: 2, finishedAt: created, elapsed: 1))
+        }
+        let joined = Edits(transcriptCreatedAt: created).joining(.microphone, to: camille)
+
+        let counted = try await store.save(joined, for: id, settingAside: false)
+
+        #expect(counted == 1)
+        #expect(try await store.meeting(id).transcription.result?.voices == 1)
+        #expect(try await store.save(joined, for: id, settingAside: false) == nil)
+    }
+
+    @Test func noVoiceCountIsAddedWhereThereWasNone() async throws {
+        let id = try await meeting()
+
+        let counted = try await store.save(
+            Edits(transcriptCreatedAt: created).joining(.microphone, to: camille), for: id, settingAside: false)
+
+        #expect(counted == nil)
+        #expect(try await store.meeting(id).transcription.result?.voices == nil)
+    }
+
 }

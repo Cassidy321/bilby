@@ -34,7 +34,8 @@ struct TranscriptText: Equatable {
     }
 
     func longestPassage(of voice: Voice) -> ClosedRange<TimeInterval>? {
-        passages.filter { $0.voice == voice }
+        let root = names.root(of: voice)
+        return passages.filter { $0.voice.map(names.root) == root }
             .compactMap { passage in passage.start.map { $0...max($0, passage.end ?? $0) } }
             .max { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }
     }
@@ -125,7 +126,9 @@ extension MeetingsModel {
     }
 
     func readingKey(of meeting: Meeting) -> Reading.Key {
-        Reading.Key(id: meeting.id, version: meeting.transcription.result, length: length(of: meeting))
+        var version = meeting.transcription.result
+        version?.voices = nil
+        return Reading.Key(id: meeting.id, version: version, length: length(of: meeting))
     }
 
     func notes(of id: UUID) -> [RecordingNote] {

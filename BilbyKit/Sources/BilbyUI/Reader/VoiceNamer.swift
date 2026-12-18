@@ -17,7 +17,7 @@ final class NamingDraft {
     init(voice: Voice, names: VoiceNames, passages: Int, sample: ClosedRange<TimeInterval>?) {
         self.voice = voice
         given = names.isNamed(voice) ? names.name(of: voice) : nil
-        placeholder = voice.name
+        placeholder = names.root(of: voice).name
         self.passages = passages
         self.sample = sample
         typed = given ?? ""
@@ -111,6 +111,38 @@ final class VoiceNamer {
             suggestion.isHere ? localized("\(suggestion.name), in this meeting") : suggestion.name, .medium)
     }
 
+    func twin(for draft: NamingDraft) -> Voice? {
+        guard draft.hasChanged else { return nil }
+        return meetings.twin(of: draft.voice, in: meeting, typed: draft.typed)
+    }
+
+    func finishes(_ draft: NamingDraft, among suggestions: [SuggestedName]) -> Bool {
+        guard let index = draft.highlighted, suggestions.indices.contains(index) else { return true }
+        draft.typed = suggestions[index].name
+        draft.highlighted = nil
+        return twin(for: draft) == nil
+    }
+
+    fileprivate func joined(to draft: NamingDraft) -> [Voice] {
+        meetings.joined(to: draft.voice, in: meeting)
+    }
+
+    fileprivate func ownName(of voice: Voice) -> String {
+        meetings.ownName(of: voice, in: meeting)
+    }
+
+    fileprivate func consequence(of draft: NamingDraft, twin: Voice) -> String {
+        let name = meetings.text(of: meeting)?.names.name(of: twin) ?? twin.name
+        return draft.passages == 1
+            ? localized("\(name) is already in this meeting. 1 passage will move to that name.")
+            : localized("\(name) is already in this meeting. \(draft.passages) passages will move to that name.")
+    }
+
+    fileprivate func separate(_ voice: Voice) {
+        session?.end(keeping: false, byKeyboard: true)
+        meetings.separate(voice, of: meeting)
+    }
+
     fileprivate func toggleSample(of draft: NamingDraft) {
         if playback.sample != nil {
             playback.endSample()
@@ -124,7 +156,13 @@ final class VoiceNamer {
         meetings.endTyping = nil
         meetings.isNamingVoice = false
         if playback.sample != nil { playback.endSample() }
-        if keeping, draft.hasChanged { meetings.name(draft.voice, of: meeting, as: draft.typed) }
+        if keeping, draft.hasChanged {
+            if let twin = meetings.twin(of: draft.voice, in: meeting, typed: draft.typed) {
+                meetings.merge(draft.voice, into: twin, of: meeting)
+            } else {
+                meetings.name(draft.voice, of: meeting, as: draft.typed)
+            }
+        }
         guard let reader else { return }
         reader.namedHead = nil
         guard byKeyboard, let head = reader.transcript?.heads[safe: index] else { return }
@@ -257,6 +295,7 @@ private struct VoiceNameView: View {
 
     var body: some View {
         let suggestions = suggestions
+        let twin = namer.twin(for: draft)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Spacing.space2) {
                 TextField(text: $draft.typed, prompt: Text(verbatim: draft.placeholder).foregroundStyle(Color(.text3)))
@@ -275,38 +314,25 @@ private struct VoiceNameView: View {
                 .onChange(of: draft.typed) { draft.highlighted = nil }
                 .accessibilityLabel(Text("This voice’s name", bundle: .module))
                 Button(action: submit) {
-                    Text(draft.verb)
+                    twin == nil ? Text(draft.verb) : Text("Merge", bundle: .module)
                 }
                 .buttonStyle(.bilby(.primary))
                 .disabled(!draft.hasChanged)
             }
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.space3) {
-                Text(draft.passages == 1 ? localized("1 passage") : localized("\(draft.passages) passages"))
-                    .foregroundStyle(Color(.text2))
-                Spacer(minLength: 0)
-                if draft.sample != nil, namer.canSample {
-                    Button {
-                        namer.toggleSample(of: draft)
-                    } label: {
-                        namer.playback.sample == nil
-                            ? Text("Play a sample", bundle: .module) : Text("Stop", bundle: .module)
-                    }
-                    .buttonStyle(.bilbyLink)
-                    .accessibilityLabel(
-                        namer.playback.sample == nil
-                            ? Text("Play a sample", bundle: .module) : Text("Stop the sample", bundle: .module))
-                }
+            if let twin {
+                Text(namer.consequence(of: draft, twin: twin))
+                    .textStyle(.small)
+                    .foregroundStyle(Color(.text))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Spacing.space2)
+            } else {
+                notes
             }
-            .textStyle(.small)
-            .monospacedDigit()
-            .padding(.top, Spacing.space2)
             if !suggestions.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(suggestions.enumerated()), id: \.element) { index, suggestion in
                         SuggestionRow(suggestion: suggestion, isHighlighted: draft.highlighted == index) {
-                            draft.highlighted = nil
-                            draft.typed = suggestion.name
-                            submit()
+                            choose(suggestion)
                         }
                     }
                 }
@@ -326,7 +352,55 @@ private struct VoiceNameView: View {
         } action: {
             resized($0)
         }
+        .onChange(of: twin) { _, twin in
+            if let twin { namer.meetings.announce(namer.consequence(of: draft, twin: twin), .medium) }
+        }
         .onAppear { isFocused = true }
+    }
+
+    @ViewBuilder private var notes: some View {
+        VStack(alignment: .leading, spacing: Spacing.space1) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.space3) {
+                Text(draft.passages == 1 ? localized("1 passage") : localized("\(draft.passages) passages"))
+                    .foregroundStyle(Color(.text2))
+                Spacer(minLength: 0)
+                if draft.sample != nil, namer.canSample {
+                    Button {
+                        namer.toggleSample(of: draft)
+                    } label: {
+                        namer.playback.sample == nil
+                            ? Text("Play a sample", bundle: .module) : Text("Stop", bundle: .module)
+                    }
+                    .buttonStyle(.bilbyLink)
+                    .accessibilityLabel(
+                        namer.playback.sample == nil
+                            ? Text("Play a sample", bundle: .module) : Text("Stop the sample", bundle: .module))
+                }
+            }
+            ForEach(namer.joined(to: draft), id: \.self) { voice in
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.space3) {
+                    Text("Also includes \(namer.ownName(of: voice))", bundle: .module)
+                        .foregroundStyle(Color(.text2))
+                    Spacer(minLength: 0)
+                    Button {
+                        namer.separate(voice)
+                    } label: {
+                        Text("Separate", bundle: .module)
+                    }
+                    .buttonStyle(.bilbyLink)
+                    .accessibilityLabel(Text("Separate \(namer.ownName(of: voice))", bundle: .module))
+                }
+            }
+        }
+        .textStyle(.small)
+        .monospacedDigit()
+        .padding(.top, Spacing.space2)
+    }
+
+    private func choose(_ suggestion: SuggestedName) {
+        draft.highlighted = nil
+        draft.typed = suggestion.name
+        if namer.twin(for: draft) == nil { submit() }
     }
 
     private func move(_ step: Int, among suggestions: [SuggestedName]) -> KeyPress.Result {
@@ -338,11 +412,7 @@ private struct VoiceNameView: View {
     }
 
     private func submit() {
-        let suggestions = suggestions
-        if let index = draft.highlighted, suggestions.indices.contains(index) {
-            draft.typed = suggestions[index].name
-        }
-        finish(true)
+        if namer.finishes(draft, among: suggestions) { finish(true) }
     }
 }
 

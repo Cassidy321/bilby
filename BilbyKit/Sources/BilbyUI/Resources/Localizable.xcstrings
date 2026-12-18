@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ and %@ are now the same voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ et %2$@ sont maintenant la même voix"
+          }
+        }
+      }
+    },
     "%@ answered in an unknown format" : {
       "localizations" : {
         "fr" : {
@@ -117,6 +127,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ a un problème"
+          }
+        }
+      }
+    },
+    "%@ is a separate voice again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est de nouveau une voix à part"
+          }
+        }
+      }
+    },
+    "%@ is already in this meeting. %lld passages will move to that name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ parle déjà dans cette réunion. %2$lld passages passeront à son nom."
+          }
+        }
+      }
+    },
+    "%@ is already in this meeting. 1 passage will move to that name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ parle déjà dans cette réunion. 1 passage passera à son nom."
           }
         }
       }
@@ -933,6 +973,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Déjà en cours"
+          }
+        }
+      }
+    },
+    "Also includes %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunit aussi %@"
           }
         }
       }
@@ -2677,6 +2727,26 @@
         }
       }
     },
+    "Merge" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunir"
+          }
+        }
+      }
+    },
+    "Merge Voices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunir les voix"
+          }
+        }
+      }
+    },
     "Microphone" : {
       "localizations" : {
         "fr" : {
@@ -3869,6 +3939,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sélectionné"
+          }
+        }
+      }
+    },
+    "Separate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparer"
+          }
+        }
+      }
+    },
+    "Separate %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparer %@"
+          }
+        }
+      }
+    },
+    "Separate Voices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparer les voix"
           }
         }
       }

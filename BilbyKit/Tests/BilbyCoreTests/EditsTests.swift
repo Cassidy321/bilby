@@ -203,4 +203,76 @@ struct EditsTests {
             VoiceLabel(of: Segment(speaker: "speaker_2", text: "Oui.")) == VoiceLabel(track: nil, speaker: "speaker_2"))
         #expect(VoiceLabel(of: Segment(text: "Oui.")) == nil)
     }
+
+    private let microphone = VoiceLabel.microphone
+
+    @Test func joiningPointsAVoiceToTheOtherAndKeepsItsOwnName() {
+        let edits = Edits(transcriptCreatedAt: created).naming(camille, "Camille").naming(other, "Lina")
+
+        let joined = edits.joining(other, to: camille)
+
+        #expect(joined.name(of: other) == "Camille")
+        #expect(joined.ownName(of: other) == "Lina")
+        #expect(joined.rootLabel(of: other) == camille)
+        #expect(joined.joinedLabels(to: camille) == [other])
+        #expect(joined.joinedLabels(to: other) == [other])
+        #expect(joined.fits(call()))
+        #expect(joined.names == ["Camille"])
+        #expect(joined.joining(other, to: camille) == joined)
+    }
+
+    @Test func joiningAVoiceOthersAreJoinedToPointsThemAllToTheNewOne() {
+        let fourth = VoiceLabel(track: .system, speaker: "speaker_4")
+        let edits = Edits(transcriptCreatedAt: created).joining(other, to: camille).joining(camille, to: fourth)
+
+        #expect(edits.rootLabel(of: other) == fourth)
+        #expect(edits.rootLabel(of: camille) == fourth)
+        #expect(Set(edits.joinedLabels(to: fourth)) == [camille, other])
+        #expect(
+            edits.voices.allSatisfy { voice in
+                voice.sameAs.map { root in edits.voices.first { $0.id == root }?.sameAs == nil } ?? true
+            })
+    }
+
+    @Test func theMicrophoneStaysTheVoiceOthersJoinAndTakesTheName() {
+        let named = Edits(transcriptCreatedAt: created).naming(camille, "Camille")
+
+        let fromMe = named.joining(microphone, to: camille)
+        let toMe = named.joining(camille, to: microphone)
+
+        #expect(fromMe.rootLabel(of: camille) == microphone)
+        #expect(fromMe.name(of: microphone) == "Camille")
+        #expect(toMe.rootLabel(of: camille) == microphone)
+        #expect(toMe.name(of: camille) == nil)
+    }
+
+    @Test func separatingGivesAVoiceBackItsOwnName() {
+        let edits = Edits(transcriptCreatedAt: created).naming(camille, "Camille").naming(other, "Lina")
+            .joining(other, to: camille)
+
+        let separated = edits.separating(other)
+
+        #expect(separated.name(of: other) == "Lina")
+        #expect(separated.rootLabel(of: other) == other)
+        #expect(separated.joinedLabels(to: camille).isEmpty)
+        #expect(Edits(transcriptCreatedAt: created).joining(other, to: camille).separating(other).voices.isEmpty)
+        #expect(edits.separating(camille) == edits)
+    }
+
+    @Test func aJoinIsLostByANewTranscription() {
+        #expect(Edits(transcriptCreatedAt: created).joining(other, to: camille).losesNamesWhenTranscribedAgain)
+    }
+
+    @Test func joinedVoicesAreCountedOnce() {
+        let transcript = call()
+        #expect(transcript.voices == 3)
+
+        let joined = Edits(transcriptCreatedAt: created).joining(other, to: camille)
+
+        #expect(joined.voiceCount(in: transcript) == 2)
+        #expect(joined.joining(microphone, to: camille).voiceCount(in: transcript) == 1)
+        #expect(joined.separating(other).voiceCount(in: transcript) == 3)
+        #expect(Edits(transcriptCreatedAt: created).voiceCount(in: transcript) == 3)
+    }
+
 }

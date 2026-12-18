@@ -93,7 +93,7 @@ struct VoiceNameTests {
         meeting.transcription = TranscriptionStatus(
             state: .done,
             result: TranscriptionResult(
-                engine: transcript.engine, timing: timing, finishedAt: date, elapsed: 1))
+                engine: transcript.engine, timing: timing, voices: transcript.voices, finishedAt: date, elapsed: 1))
         try await store.create(meeting)
         try await store.saveTranscript(transcript, responses: [], for: meeting.id)
         if let edits { try await store.save(edits, for: meeting.id, settingAside: false) }
@@ -609,6 +609,146 @@ struct VoiceNameTests {
         await model.diskWorkDone(for: id)
 
         #expect(model.risksNames(id, lacksTimes: false) == true)
+    }
+
+    private var idriss: VoiceLabel { VoiceLabel(track: .system, speaker: "speaker_2") }
+
+    @Test func aNameAlreadyUsedInTheMeetingMergesTheTwoVoices() async throws {
+        let id = try await opened(edits: Edits(transcriptCreatedAt: created).naming(camille, "Camille"))
+        let before = model.readingKey(of: try #require(model.meeting(id)))
+
+        #expect(model.twin(of: .number(2), in: id, typed: " camille ") == .number(1))
+        #expect(model.twin(of: .number(2), in: id, typed: localized("Me")) == .me)
+        #expect(model.twin(of: .number(2), in: id, typed: voice(2)) == nil)
+        #expect(model.twin(of: .number(1), in: id, typed: "Camille") == nil)
+        model.merge(.number(2), into: .number(1), of: id)
+
+        #expect(heads(id) == ["Camille", localized("Me"), "Camille", "Camille", "Camille"])
+        #expect(said.withLock { $0 }.last == localized("\(voice(2)) and \("Camille") are now the same voice"))
+        #expect(model.text(of: id)?.layout.turnCount(of: .number(2)) == 4)
+        #expect(model.joined(to: .number(1), in: id) == [.number(2)])
+        #expect(model.joined(to: .number(2), in: id) == [.number(2)])
+        #expect(try await onDisk(id)?.rootLabel(of: idriss) == camille)
+        #expect(model.meeting(id)?.transcription.result?.voices == 2)
+        #expect(try await store.meeting(id).transcription.result?.voices == 2)
+        let after = try #require(model.meeting(id))
+        #expect(model.readingKey(of: after) == before)
+        let shown = model.text(of: id)?.layout.version
+        await model.read(after)
+        #expect(model.text(of: id)?.layout.version == shown)
+    }
+
+    @Test func separatingGivesTheVoiceBackItsNameAndCount() async throws {
+        let id = try await opened(
+            edits: Edits(transcriptCreatedAt: created).naming(camille, "Camille").naming(idriss, "Lina")
+                .joining(idriss, to: camille))
+        #expect(heads(id)[2] == "Camille")
+        #expect(model.ownName(of: .number(2), in: id) == "Lina")
+
+        model.separate(.number(2), of: id)
+
+        #expect(heads(id) == ["Camille", localized("Me"), "Lina", "Camille", "Lina"])
+        #expect(said.withLock { $0 }.last == localized("\("Lina") is a separate voice again"))
+        #expect(try await onDisk(id)?.rootLabel(of: idriss) == idriss)
+        #expect(model.meeting(id)?.transcription.result?.voices == 3)
+    }
+
+    @Test func mergingIntoMeKeepsMeAndUndoSplitsAgain() async throws {
+        model.undoManager = undo
+        let id = try await opened(edits: Edits(transcriptCreatedAt: created).naming(camille, "Camille"))
+
+        undoable { model.merge(.me, into: .number(1), of: id) }
+
+        #expect(heads(id) == ["Camille", "Camille", voice(2), "Camille", voice(2)])
+        #expect(try await onDisk(id)?.rootLabel(of: camille) == .microphone)
+        #expect(undo.undoActionName == localized("Merge Voices"))
+        undo.undo()
+        #expect(heads(id) == ["Camille", localized("Me"), voice(2), "Camille", voice(2)])
+        #expect(try await onDisk(id)?.rootLabel(of: camille) == camille)
+    }
+
+    @Test func aMergedGroupHasOneHintAndSuggestsOnlyNamesOnScreen() async throws {
+        let id = try await opened(edits: Edits(transcriptCreatedAt: created).naming(idriss, "Lina"))
+
+        model.merge(.number(2), into: .number(1), of: id)
+
+        let layout = try #require(model.text(of: id)?.layout)
+        #expect(layout.hintedHeads.map(\.voice) == [.number(1)])
+        #expect(heads(id)[2] == voice(1))
+        #expect(model.suggestedNames(for: .me, of: id, typed: "").filter(\.isHere).isEmpty)
+        model.name(.number(2), of: id, as: "Camille")
+        #expect(heads(id) == ["Camille", localized("Me"), "Camille", "Camille", "Camille"])
+        #expect(model.suggestedNames(for: .me, of: id, typed: "").filter(\.isHere).map(\.name) == ["Camille"])
+        #expect(model.risksNames(id, lacksTimes: false) == true)
+    }
+
+    @Test func aJoinThatCouldNotBeSavedMakesTranscribingAgainAsk() async throws {
+        let id = try await opened()
+        try lockFolder(of: id, true)
+        defer { try? lockFolder(of: id, false) }
+
+        model.merge(.number(2), into: .number(1), of: id)
+        await model.diskWorkDone(for: id)
+
+        #expect(model.namesNotSaved[id] != nil)
+        #expect(model.risksNames(id, lacksTimes: false) == true)
+    }
+
+    @Test func aVoiceCountThatCannotBeWrittenLeavesTheNamesSaved() async throws {
+        let id = try await opened()
+        try Data("abîmé".utf8).write(to: store.url(of: MeetingStore.meetingFile, for: id))
+
+        model.merge(.number(2), into: .number(1), of: id)
+        await model.diskWorkDone(for: id)
+
+        #expect(!model.hasUnsavedNames)
+        #expect(model.namesNotSaved[id] == nil)
+        #expect(try await onDisk(id)?.rootLabel(of: idriss) == camille)
+    }
+
+    @Test func theVoiceCountChangesNothingElseOfTheMeetingOnScreen() async throws {
+        let id = try await opened()
+        try await store.update(id) { $0.transcription.state = .failed }
+
+        model.merge(.number(2), into: .number(1), of: id)
+        await model.diskWorkDone(for: id)
+
+        #expect(model.meeting(id)?.transcription.state == .done)
+        #expect(model.meeting(id)?.transcription.result?.voices == 2)
+    }
+
+    @Test func twoGroupsWithTheSameNameStillOpenAsANormalPanel() async throws {
+        let id = try await opened(
+            edits: Edits(transcriptCreatedAt: created).naming(camille, "Lina").naming(idriss, "Lina"))
+        let text = try #require(model.text(of: id))
+        let namer = VoiceNamer(meetings: model, playback: PlaybackModel(meetings: model), meeting: id)
+        let draft = NamingDraft(voice: .number(2), names: text.names, passages: 2, sample: nil)
+
+        #expect(namer.twin(for: draft) == nil)
+        draft.typed = "lina "
+        #expect(namer.twin(for: draft) == .number(1))
+    }
+
+    @Test func aHighlightedNameThatWouldMergeOnlyFillsTheField() async throws {
+        let id = try await opened(edits: Edits(transcriptCreatedAt: created).naming(camille, "Camille"))
+        let text = try #require(model.text(of: id))
+        let namer = VoiceNamer(meetings: model, playback: PlaybackModel(meetings: model), meeting: id)
+        let draft = NamingDraft(voice: .number(2), names: text.names, passages: 2, sample: nil)
+        let suggestions = model.suggestedNames(for: .number(2), of: id, typed: "")
+        draft.highlighted = try #require(suggestions.firstIndex { $0.name == "Camille" })
+
+        #expect(!namer.finishes(draft, among: suggestions))
+        #expect(draft.typed == "Camille")
+        #expect(draft.highlighted == nil)
+        #expect(namer.finishes(draft, among: suggestions))
+    }
+
+    @Test func myPanelDoesNotMergeWithAVoiceThatHasNoName() async throws {
+        let id = try await opened(edits: Edits(transcriptCreatedAt: created).naming(camille, "Camille"))
+
+        #expect(model.twin(of: .me, in: id, typed: voice(2)) == nil)
+        #expect(model.twin(of: .me, in: id, typed: "Camille") == .number(1))
+        #expect(model.twin(of: .number(2), in: id, typed: localized("Me")) == .me)
     }
 
 }

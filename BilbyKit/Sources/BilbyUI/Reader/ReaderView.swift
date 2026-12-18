@@ -337,10 +337,13 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     }
 
     private func showHints() {
-        let open = namedHead?.voice
+        let open = namedHead.flatMap { head in transcript?.names.root(of: head.voice) }
         let hinted =
             namer == nil
-            ? [] : Set((transcript?.hintedHeads ?? []).filter { $0.voice != open }.map(\.line.location))
+            ? []
+            : Set(
+                (transcript?.hintedHeads ?? []).filter { transcript?.names.root(of: $0.voice) != open }.map(
+                    \.line.location))
         guard hinted != drawing.hinted else { return }
         drawing.hinted = hinted
         redrawText()

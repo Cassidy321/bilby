@@ -38,19 +38,63 @@ extension MeetingsModel {
         else { return }
         let edits = current.naming(label, typed)
         guard edits != current else { return }
-        change(id, from: current, to: edits)
+        change(id, from: current, to: edits, undoName: localized("Voice Name"))
     }
 
-    private func change(_ id: UUID, from previous: Edits, to edits: Edits) {
-        show(edits, of: id)
-        registerUndo(localized("Voice Name"), for: id) { model in
+    func merge(_ voice: Voice, into twin: Voice, of id: UUID) {
+        guard canName(id), let current = voiceEditing(of: id)?.edits, let text = text(of: id),
+            let label = text.labels[voice], let target = text.labels[twin]
+        else { return }
+        let edits = current.joining(label, to: target)
+        guard edits != current else { return }
+        let (old, new) = (text.names.name(of: voice), text.names.name(of: twin))
+        change(
+            id, from: current, to: edits, undoName: localized("Merge Voices"),
+            announcing: localized("\(old) and \(new) are now the same voice"))
+    }
+
+    func separate(_ voice: Voice, of id: UUID) {
+        guard canName(id), let current = voiceEditing(of: id)?.edits, let label = text(of: id)?.labels[voice]
+        else { return }
+        let edits = current.separating(label)
+        guard edits != current else { return }
+        change(
+            id, from: current, to: edits, undoName: localized("Separate Voices"),
+            announcing: localized("\(ownName(of: voice, in: id)) is a separate voice again"))
+    }
+
+    func twin(of voice: Voice, in id: UUID, typed: String) -> Voice? {
+        guard let text = text(of: id), let name = Edits.cleaned(typed)?.lowercased() else { return nil }
+        let own = text.names.root(of: voice)
+        return Set(text.labels.keys.map(text.names.root)).sorted { $0.rank < $1.rank }
+            .first {
+                $0 != own && text.names.name(of: $0).lowercased() == name && (own != .me || text.names.isNamed($0))
+            }
+    }
+
+    func joined(to voice: Voice, in id: UUID) -> [Voice] {
+        guard let text = text(of: id) else { return [] }
+        let root = text.names.root(of: voice)
+        return text.labels.keys.filter { $0 != root && text.names.root(of: $0) == root }.sorted { $0.rank < $1.rank }
+    }
+
+    func ownName(of voice: Voice, in id: UUID) -> String {
+        guard let label = text(of: id)?.labels[voice] else { return voice.name }
+        return voiceEditing(of: id)?.edits.ownName(of: label) ?? voice.name
+    }
+
+    private func change(
+        _ id: UUID, from previous: Edits, to edits: Edits, undoName: String, announcing: String? = nil
+    ) {
+        show(edits, of: id, announcing: announcing)
+        registerUndo(undoName, for: id) { model in
             guard model.meeting(id) != nil, model.jobs[id] == nil else { return }
-            model.change(id, from: edits, to: previous)
+            model.change(id, from: edits, to: previous, undoName: undoName)
         }
         save(edits, of: id)
     }
 
-    private func show(_ edits: Edits, of id: UUID) {
+    private func show(_ edits: Edits, of id: UUID, announcing: String?) {
         guard var shown = reading, shown.key.id == id, var voices = shown.voices,
             case .text(let text) = shown.content, voices.edits.transcriptCreatedAt == edits.transcriptCreatedAt
         else { return }
@@ -61,9 +105,13 @@ extension MeetingsModel {
         let renamed = text.renamed(after)
         shown.content = .text(renamed)
         show(shown)
-        for voice in text.labels.keys where before.name(of: voice) != after.name(of: voice) {
+        if let announcing { return announce(announcing, .medium) }
+        var told = Set<String>()
+        for voice in text.labels.keys.sorted(by: { $0.rank < $1.rank })
+        where before.name(of: voice) != after.name(of: voice) {
             let count = renamed.layout.turnCount(of: voice)
             let (old, new) = (before.name(of: voice), after.name(of: voice))
+            guard told.insert("\(old)\n\(new)").inserted else { continue }
             announce(
                 count == 1
                     ? localized("\(old) is now \(new), 1 passage")
@@ -91,7 +139,8 @@ extension MeetingsModel {
     func writeNames(of id: UUID) async -> (any Error)? {
         guard let edits = unsavedEdits[id] else { return nil }
         do {
-            try await store.save(edits, for: id, settingAside: setsNamesAside.contains(id))
+            let counted = try await store.save(edits, for: id, settingAside: setsNamesAside.contains(id))
+            if let counted { setVoiceCount(counted, of: id) }
             setsNamesAside.remove(id)
             writtenEdits[id] = .edits(edits)
             if var shown = reading, shown.key.id == id, shown.voices?.state == .setAside {
@@ -142,11 +191,15 @@ extension MeetingsModel {
     }
 
     func suggestedNames(for voice: Voice, of id: UUID, typed: String) -> [SuggestedName] {
-        guard let text = text(of: id), let edits = voiceEditing(of: id)?.edits else { return [] }
+        guard let text = text(of: id), voiceEditing(of: id) != nil else { return [] }
         let own = text.names.isNamed(voice) ? text.names.name(of: voice) : nil
         let typed = typed.trimmingCharacters(in: .whitespaces)
         if let own, typed.lowercased() == own.lowercased() { return [] }
-        let here = edits.names.map { SuggestedName(name: $0, isHere: true) }
+        let ownGroup = text.names.root(of: voice)
+        let here = Set(text.labels.keys.map(text.names.root))
+            .filter { $0 != ownGroup && text.names.isNamed($0) }
+            .sorted { $0.rank < $1.rank }
+            .map { SuggestedName(name: text.names.name(of: $0), isHere: true) }
         let elsewhere = meetings.filter { $0.id != id }.flatMap { meeting -> [SuggestedName] in
             guard case .edits(let written) = writtenEdits[meeting.id] else { return [] }
             return (unsavedEdits[meeting.id] ?? written).names.map { SuggestedName(name: $0, isHere: false) }
@@ -165,7 +218,9 @@ extension MeetingsModel {
     func risksNames(_ id: UUID, lacksTimes: Bool) -> Bool? {
         let edits: Edits
         if let unsaved = unsavedEdits[id] {
-            if namesNotSaved[id] != nil { return !unsaved.names.isEmpty }
+            if namesNotSaved[id] != nil {
+                return unsaved.losesNamesWhenTranscribedAgain || unsaved.name(of: .microphone) != nil
+            }
             edits = unsaved
         } else if let shown = voiceEditing(of: id) {
             guard shown.state == .writable else { return true }
