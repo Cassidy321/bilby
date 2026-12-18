@@ -1017,6 +1017,16 @@
         }
       }
     },
+    "Back to Playback" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à la lecture"
+          }
+        }
+      }
+    },
     "Bilby can finish in the background, then close. If you quit now, the audio is kept and Bilby starts again the next time it opens." : {
       "localizations" : {
         "fr" : {
@@ -1987,16 +1997,6 @@
         }
       }
     },
-    "for %@ at %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pendant %1$@ à %2$@"
-          }
-        }
-      }
-    },
     "For everyone else’s voices. Bilby doesn’t record your screen or your windows." : {
       "localizations" : {
         "fr" : {
@@ -2757,6 +2757,16 @@
         }
       }
     },
+    "Next Passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage suivant"
+          }
+        }
+      }
+    },
     "No answer" : {
       "localizations" : {
         "fr" : {
@@ -3187,6 +3197,16 @@
         }
       }
     },
+    "Play from %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire depuis %@"
+          }
+        }
+      }
+    },
     "Playback" : {
       "localizations" : {
         "fr" : {
@@ -3243,6 +3263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Préparation de l’envoi"
+          }
+        }
+      }
+    },
+    "Previous Passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage précédent"
           }
         }
       }
@@ -4177,6 +4207,16 @@
         }
       }
     },
+    "The call isn’t recorded here · %@ – %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appel n’est pas enregistré ici · %1$@ – %2$@"
+          }
+        }
+      }
+    },
     "The file may be damaged, or in a format your Mac can’t open. Nothing was imported." : {
       "localizations" : {
         "fr" : {
@@ -5047,6 +5087,16 @@
         }
       }
     },
+    "Your voice and the call aren’t recorded here · %@ – %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix et l’appel ne sont pas enregistrés ici · %1$@ – %2$@"
+          }
+        }
+      }
+    },
     "Your voice hasn’t been recorded since %@" : {
       "localizations" : {
         "fr" : {
@@ -5173,6 +5223,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix n’est plus enregistrée."
+          }
+        }
+      }
+    },
+    "Your voice isn’t recorded here · %@ – %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est pas enregistrée ici · %1$@ – %2$@"
           }
         }
       }

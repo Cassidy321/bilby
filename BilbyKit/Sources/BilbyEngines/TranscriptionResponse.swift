@@ -40,9 +40,10 @@ public struct TranscriptionResponse: Decodable, Hashable, Sendable {
     }
 
     public var transcriptSegments: [Segment] {
-        guard !segments.isEmpty else {
-            guard let text, !text.isEmpty else { return [] }
-            return [Segment(text: text.trimmingCharacters(in: .whitespaces))]
+        guard hasTimedPassages else {
+            let text = (text ?? "").trimmingCharacters(in: .whitespaces)
+            guard !words.isEmpty else { return text.isEmpty ? [] : [Segment(text: text)] }
+            return TimedText(text).split(at: words.map(\.word), apart: CallTranscript.longSilence)
         }
         var next = words.startIndex
         return segments.enumerated().map { index, segment in
@@ -59,7 +60,7 @@ public struct TranscriptionResponse: Decodable, Hashable, Sendable {
                 end: segment.end,
                 speaker: segment.speaker,
                 text: segment.text.trimmingCharacters(in: .whitespaces),
-                words: inside.isEmpty ? nil : inside.map { Word(start: $0.start, end: $0.end, text: $0.text) }
+                words: inside.isEmpty ? nil : inside.map(\.word)
             )
         }
     }
@@ -97,6 +98,8 @@ public struct ResponseWord: Decodable, Hashable, Sendable {
     public var start: TimeInterval
     public var end: TimeInterval
     public var text: String
+
+    var word: Word { Word(start: start, end: end, text: text) }
 
     private enum CodingKeys: String, CodingKey {
         case start

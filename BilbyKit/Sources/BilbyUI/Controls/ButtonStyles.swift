@@ -182,6 +182,40 @@ struct HoverButtonStyle: ButtonStyle {
     }
 }
 
+struct FloatingButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(configuration: configuration)
+    }
+
+    private struct Surface: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .textStyle(.strong)
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(Color(.onButton))
+                .padding(.horizontal, Spacing.space3)
+                .frame(height: ControlHeight.floating)
+                .background {
+                    Capsule().fill(Color(.button))
+                        .shadow(color: Color(.shadow), radius: 7, y: 4)
+                }
+                .brightness(configuration.isPressed ? -0.06 : isHovered ? 0.06 : 0)
+                .contentShape(.capsule)
+                .pressableFocus(isFocused, radius: ControlHeight.floating / 2)
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+extension ButtonStyle where Self == FloatingButtonStyle {
+    static var floating: Self { FloatingButtonStyle() }
+}
+
 struct LinkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Surface(configuration: configuration)

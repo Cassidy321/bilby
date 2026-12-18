@@ -103,12 +103,18 @@ extension RecordingText {
             ? localized("The Mac audio is still being recorded.") : localized("The call is still being recorded.")
     }
 
-    private static func times(_ spans: [DateInterval]) -> String {
+    static func missing(_ sound: SoundGap) -> String {
+        let (start, end) = (TimeLink.marked(sound.span.lowerBound), TimeLink.marked(sound.span.upperBound))
+        return switch sound.source {
+        case .voice: localized("Your voice isn’t recorded here · \(start) – \(end)")
+        case .call: localized("The call isn’t recorded here · \(start) – \(end)")
+        case .both: localized("Your voice and the call aren’t recorded here · \(start) – \(end)")
+        }
+    }
+
+    private static func times(_ spans: [ClosedRange<TimeInterval>]) -> String {
         spans.map { span in
-            let (start, end) = (Wording.clock(span.start), Wording.clock(span.end))
-            return start == end
-                ? localized("for \(Wording.audioLength(span.duration)) at \(start)")
-                : localized("from \(start) to \(end)")
+            localized("from \(TimeLink.marked(span.lowerBound)) to \(TimeLink.marked(span.upperBound))")
         }.formatted(.list(type: .and).locale(Wording.locale))
     }
 

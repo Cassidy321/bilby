@@ -54,17 +54,35 @@ private struct MeetingPage: View {
     let meeting: Meeting
     let navigation: AppNavigation
     let focusList: () -> Void
+    @State private var follower: TranscriptFollower
+
+    init(
+        meetings: MeetingsModel, playback: PlaybackModel, meeting: Meeting, navigation: AppNavigation,
+        focusList: @escaping () -> Void
+    ) {
+        self.meetings = meetings
+        self.playback = playback
+        self.meeting = meeting
+        self.navigation = navigation
+        self.focusList = focusList
+        _follower = State(initialValue: TranscriptFollower(playback: playback, meeting: meeting.id))
+    }
 
     private var isImporting: Bool { meetings.jobs[meeting.id]?.isImporting == true }
 
+    private var play: ((TimeInterval) -> Void)? { playback.canPlay ? { playback.play(from: $0) } : nil }
+
     var body: some View {
         ReaderView(
-            header: MeetingHeader(meetings: meetings, meeting: meeting, navigation: navigation, focusList: focusList),
+            header: MeetingHeader(
+                meetings: meetings, meeting: meeting, navigation: navigation, play: play, focusList: focusList),
             player: meetings.playable(meeting).map { _ in
                 PlayerBar(playback: playback, meetings: meetings, id: meeting.id)
             },
-            layout: meetings.text(of: meeting.id)?.layout
+            layout: meetings.text(of: meeting.id)?.layout,
+            play: play, follower: follower
         )
+        .background(FollowPlayback(playback: playback, follower: follower))
         .task(id: ReadKey(reading: meetings.readingKey(of: meeting), isImporting: isImporting)) {
             guard !isImporting else { return }
             await meetings.read(meeting)
@@ -76,6 +94,7 @@ private struct MeetingHeader: View {
     let meetings: MeetingsModel
     let meeting: Meeting
     let navigation: AppNavigation
+    let play: ((TimeInterval) -> Void)?
     let focusList: () -> Void
     @State private var isNarrow = false
 
@@ -127,7 +146,7 @@ private struct MeetingHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Spacing.space1)
             }
-            RecordingNotes(notes: meetings.notes(of: meeting.id))
+            RecordingNotes(notes: meetings.notes(of: meeting.id), play: play)
             if meeting.isDeleted {
                 DeletedCard(meetings: meetings, meeting: meeting, navigation: navigation, giveFocusBack: focusList)
                     .padding(.top, ReaderSize.textGap)
@@ -159,6 +178,21 @@ private struct MeetingHeader: View {
 
 private struct RecordingNotes: View {
     let notes: [RecordingNote]
+    let play: ((TimeInterval) -> Void)?
+
+    private func text(of note: RecordingNote) -> AttributedString {
+        var text = TimeLink.text(RecordingText.note(note))
+        for (link, range) in text.runs[\.link] where link != nil {
+            if play == nil {
+                text[range].link = nil
+                text[range].foregroundColor = Color(.text2)
+            } else {
+                text[range].foregroundColor = Color(.timeInk)
+                text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Color(.text3))
+            }
+        }
+        return text
+    }
 
     var body: some View {
         if !notes.isEmpty {
@@ -166,16 +200,23 @@ private struct RecordingNotes: View {
                 ForEach(notes, id: \.self) { note in
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         StatusIcon(badge: .warning)
-                        Text(RecordingText.note(note))
+                        Text(text(of: note))
                             .textStyle(.body)
+                            .monospacedDigit()
                             .foregroundStyle(Color(.text))
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
             .padding(.top, ReaderSize.noteGap)
+            .environment(\.openURL, OpenURLAction(handler: open))
         }
+    }
+
+    private func open(_ link: URL) -> OpenURLAction.Result {
+        guard let time = TimeLink.time(of: link) else { return .systemAction }
+        play?(time)
+        return .handled
     }
 }
 

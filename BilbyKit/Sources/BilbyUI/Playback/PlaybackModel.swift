@@ -1,3 +1,4 @@
+import AppKit
 import BilbyCore
 import BilbyStorage
 import Foundation
@@ -31,6 +32,7 @@ public final class PlaybackModel {
 
     static let step: TimeInterval = 5
     private static let endMargin: TimeInterval = 0.05
+    private static let passageRestart: TimeInterval = 1.5
 
     private(set) var meeting: PlayableMeeting?
     private(set) var audio = Audio.loading
@@ -38,6 +40,7 @@ public final class PlaybackModel {
     private(set) var position: TimeInterval = 0
     private(set) var length: TimeInterval = 0
     private(set) var rate: Double
+    private(set) var moves = 0
     var scrubbed: TimeInterval?
     private let meetings: MeetingsModel
     private let player: any AudioPlayback
@@ -61,7 +64,7 @@ public final class PlaybackModel {
 
     var isMoving: Bool { isSounding && scrubbed == nil }
 
-    private var isSounding: Bool { isPlaying && audio == .ready }
+    var isSounding: Bool { isPlaying && audio == .ready }
 
     var isBlockedByRecording: Bool { meetings.recordingInProgress != nil }
 
@@ -103,6 +106,11 @@ public final class PlaybackModel {
         startSound()
     }
 
+    func play(from time: TimeInterval) {
+        move(to: min(time, length - Self.endMargin * 2))
+        play()
+    }
+
     func pause() {
         if isPlaying { stop(at: currentPosition) }
     }
@@ -117,7 +125,32 @@ public final class PlaybackModel {
         case .toggle: toggle()
         case .back: move(by: -Self.step)
         case .forward: move(by: Self.step)
+        case .previousPassage:
+            step { starts, now in
+                let current = starts.last { $0 <= now + Self.endMargin }
+                if let current, now - current > Self.passageRestart { return current }
+                return starts.last { $0 < current ?? now } ?? current
+            }
+        case .nextPassage: step { starts, now in starts.first { $0 > now + Self.endMargin } }
         }
+    }
+
+    func can(_ command: PlaybackCommand) -> Bool {
+        switch command {
+        case .toggle, .back, .forward: canPlay
+        case .previousPassage, .nextPassage: passages?.isEmpty == false
+        }
+    }
+
+    private var passages: [Passage]? {
+        meeting.flatMap { meetings.text(of: $0.id) }?.passages.filter { $0.start != nil }
+    }
+
+    private func step(to choose: ([TimeInterval], TimeInterval) -> TimeInterval?) {
+        guard let passages, let start = choose(passages.compactMap(\.start), currentPosition) else { return }
+        go(to: start)
+        guard !isPlaying, let passage = passages.first(where: { $0.start == start }) else { return }
+        meetings.announce(localized("\(passage.spokenHead): \(passage.text)"), .medium)
     }
 
     func move(by seconds: TimeInterval) {
@@ -125,7 +158,11 @@ public final class PlaybackModel {
     }
 
     func move(to time: TimeInterval) {
-        guard canPlay else { return }
+        if canPlay { go(to: time) }
+    }
+
+    private func go(to time: TimeInterval) {
+        moves += 1
         position = min(max(time, 0), length)
         if isPlaying, position >= length {
             stop(at: length)
