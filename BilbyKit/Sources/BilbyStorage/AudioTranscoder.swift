@@ -134,6 +134,10 @@ actor AudioWork {
             writer.cancel()
             throw AudioTranscoderError.unreadable(reader.error?.localizedDescription ?? "")
         }
+        guard kept > 0 else {
+            writer.cancel()
+            throw AudioTranscoderError.unreadable("No audio was read")
+        }
         try await writer.finish()
         if FileManager.default.fileExists(atPath: destination.path) {
             _ = try FileManager.default.replaceItemAt(destination, withItemAt: partial)
