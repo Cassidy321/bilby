@@ -8,7 +8,7 @@ enum PlaybackText {
     static func tip(
         at time: TimeInterval, within reach: TimeInterval = 0, in text: TranscriptText?, gaps: RecordingGaps
     ) -> String {
-        [Wording.position(time), missing(at: time, within: reach, in: gaps) ?? text?.passage(at: time)?.voiceName]
+        [Wording.position(time), missing(at: time, within: reach, in: gaps) ?? text?.voiceName(at: time)]
             .compactMap { $0 }.joined(separator: " · ")
     }
 

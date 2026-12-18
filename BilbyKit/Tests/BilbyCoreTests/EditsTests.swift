@@ -1,0 +1,206 @@
+import Foundation
+import Testing
+
+@testable import BilbyCore
+
+struct EditsTests {
+    private let created = Date(timeIntervalSince1970: 1_796_982_072)
+    private let engine = EngineReference(
+        name: "Voxtral mini", baseURL: URL(filePath: "/"), model: "voxtral-mini-transcribe-3")
+
+    private func call(timing: Timing = .segment) -> Transcript {
+        Transcript(
+            createdAt: created, engine: engine, timing: timing,
+            segments: [
+                Segment(start: 0, end: 2, track: .system, speaker: "speaker_1", text: "On commence."),
+                Segment(start: 2, end: 4, track: .microphone, speaker: "speaker_1", text: "Oui."),
+                Segment(start: 4, end: 6, track: .system, speaker: "speaker_3", text: "Bonjour."),
+            ])
+    }
+
+    private let camille = VoiceLabel(track: .system, speaker: "speaker_1")
+    private let other = VoiceLabel(track: .system, speaker: "speaker_3")
+
+    @Test func readsTheEditsOfTheADR() throws {
+        let json = """
+            {
+              "formatVersion": 1,
+              "transcriptCreatedAt": "2026-12-11T09:41:12Z",
+              "voices": [
+                { "id": 1, "track": "system", "speaker": "speaker_1", "name": "Camille" },
+                { "id": 2, "track": "system", "speaker": "speaker_3", "sameAs": 1 },
+                { "id": 3, "track": "microphone", "name": "Alix" },
+                { "id": 4, "name": "Mahaut" }
+              ],
+              "segments": [
+                { "index": 6, "text": "On attend la réponse de Mahaut." },
+                { "index": 12, "voice": 4 }
+              ]
+            }
+            """
+        let edits = try BilbyJSON.decoder().decode(Edits.self, from: Data(json.utf8))
+
+        #expect(edits.voices.count == 4)
+        #expect(edits.name(of: camille) == "Camille")
+        #expect(edits.name(of: other) == "Camille")
+        #expect(edits.name(of: .microphone) == "Alix")
+        #expect(
+            edits.segments == [.init(index: 6, text: "On attend la réponse de Mahaut."), .init(index: 12, voice: 4)])
+    }
+
+    @Test func writesTheKeysOfTheADRAndAlwaysTheCurrentVersion() throws {
+        let edits = Edits(transcriptCreatedAt: created).naming(camille, "Camille").naming(.microphone, "Alix")
+        let json = try #require(String(data: BilbyJSON.encoder().encode(edits), encoding: .utf8))
+
+        #expect(json.contains(#""formatVersion" : 1"#))
+        #expect(json.contains(#""transcriptCreatedAt" : "2026-12-11T"#))
+        #expect(json.contains(#""track" : "system""#))
+        #expect(json.contains(#""speaker" : "speaker_1""#))
+        #expect(json.contains(#""segments" : ["#))
+        #expect(!json.contains("sameAs"))
+        let microphone = try #require(edits.voices.first { $0.track == .microphone })
+        #expect(microphone.speaker == nil)
+        #expect(try BilbyJSON.decoder().decode(Edits.self, from: BilbyJSON.encoder().encode(edits)) == edits)
+    }
+
+    @Test func namingAddsAVoiceOnceAndClearingTheNameRemovesIt() {
+        let named = Edits(transcriptCreatedAt: created).naming(camille, "Camille")
+        let renamed = named.naming(camille, "Idriss")
+        let cleared = renamed.naming(camille, "  ")
+
+        #expect(named.voices == [.init(id: 1, track: .system, speaker: "speaker_1", name: "Camille")])
+        #expect(renamed.voices == [.init(id: 1, track: .system, speaker: "speaker_1", name: "Idriss")])
+        #expect(cleared.voices.isEmpty)
+        #expect(cleared.naming(other, "Lina").naming(camille, "Mahaut").voices.map(\.id) == [1, 2])
+        #expect(named.naming(other, "Lina").voices.map(\.id) == [1, 2])
+    }
+
+    @Test func aJoinedVoiceIsNamedThroughTheVoiceItJoins() {
+        let edits = Edits(
+            transcriptCreatedAt: created,
+            voices: [
+                .init(id: 1, track: .system, speaker: "speaker_1", name: "Camille"),
+                .init(id: 2, track: .system, speaker: "speaker_3", name: "Lina", sameAs: 1),
+            ])
+
+        let renamed = edits.naming(other, "Mahaut")
+
+        #expect(renamed.name(of: camille) == "Mahaut")
+        #expect(renamed.voices[1].name == "Lina")
+        #expect(edits.naming(camille, nil).voices.count == 2)
+    }
+
+    @Test(arguments: [
+        ("  Camille  ", "Camille"), ("Jean\n  Paul", "Jean Paul"), ("", nil), ("   ", nil), ("Idriss", "Idriss"),
+    ])
+    func aTypedNameIsCleaned(typed: String, name: String?) {
+        #expect(Edits.cleaned(typed) == name)
+    }
+
+    @Test func editsFitTheTranscriptTheyWereMadeOn() {
+        let edits = Edits(transcriptCreatedAt: created).naming(camille, "Camille").naming(.microphone, "Alix")
+
+        #expect(edits.fits(call()))
+        #expect(Edits(transcriptCreatedAt: created).fits(call()))
+        var later = call()
+        later = Transcript(
+            createdAt: created.addingTimeInterval(60), engine: engine, timing: .segment, segments: later.segments)
+        #expect(!edits.fits(later))
+    }
+
+    @Test(arguments: [
+        [Edits.Voice(id: 1, track: .system, speaker: "speaker_9", name: "X")],
+        [Edits.Voice(id: 1, speaker: "speaker_1", name: "X")],
+        [Edits.Voice(id: 1, track: .microphone, speaker: "speaker_1", name: "X")],
+        [Edits.Voice(id: 1, track: .system, speaker: "speaker_1", name: "X"), Edits.Voice(id: 1, name: "Y")],
+        [
+            Edits.Voice(id: 1, track: .system, speaker: "speaker_1", name: "X"),
+            Edits.Voice(id: 2, track: .system, speaker: "speaker_1", name: "Y"),
+        ],
+        [Edits.Voice(id: 1, track: .system, speaker: "speaker_1", sameAs: 1)],
+        [Edits.Voice(id: 1, track: .system, speaker: "speaker_1", name: "")],
+        [Edits.Voice(id: 1, track: .system, speaker: "speaker_1", name: " Camille")],
+        [Edits.Voice(id: 1, track: .system, speaker: "speaker_1", name: "Jean\nPaul")],
+        [Edits.Voice(id: 1, track: .system, speaker: "speaker_1", sameAs: 5)],
+        [
+            Edits.Voice(id: 1, track: .system, speaker: "speaker_1", sameAs: 2),
+            Edits.Voice(id: 2, track: .system, speaker: "speaker_3", sameAs: 3),
+            Edits.Voice(id: 3, track: .microphone, name: "Alix"),
+        ],
+    ])
+    func voicesThatBreakARuleDoNotFit(voices: [Edits.Voice]) {
+        #expect(!Edits(transcriptCreatedAt: created, voices: voices).fits(call()))
+    }
+
+    @Test(arguments: [
+        [Edits.SegmentEdit(index: 3, text: "Hors du texte.")],
+        [Edits.SegmentEdit(index: -1, text: "Avant le texte.")],
+        [Edits.SegmentEdit(index: 1, text: "Un."), Edits.SegmentEdit(index: 1, text: "Deux.")],
+        [Edits.SegmentEdit(index: 0, voice: 7)],
+    ])
+    func segmentsThatBreakARuleDoNotFit(segments: [Edits.SegmentEdit]) {
+        #expect(!Edits(transcriptCreatedAt: created, segments: segments).fits(call()))
+    }
+
+    @Test func aVoiceAddedByTheUserHasNoLabelAndFits() {
+        let edits = Edits(
+            transcriptCreatedAt: created, voices: [.init(id: 1, name: "Mahaut")],
+            segments: [.init(index: 2, voice: 1), .init(index: 0, text: "")])
+
+        #expect(edits.fits(call()))
+    }
+
+    @Test func onlyTheMicrophoneKeepsItsNameInANewTranscription() {
+        let edits = Edits(transcriptCreatedAt: created).naming(camille, "Camille").naming(.microphone, "Alix")
+        let again = Transcript(
+            createdAt: created.addingTimeInterval(600), engine: engine, timing: .segment, segments: call().segments)
+
+        let carried = edits.carried(to: again)
+
+        #expect(carried.transcriptCreatedAt == again.createdAt)
+        #expect(carried.voices == [.init(id: 1, track: .microphone, name: "Alix")])
+        #expect(carried.fits(again))
+    }
+
+    @Test func withoutTimesOrWithoutAMicrophoneNoNameIsKept() {
+        let edits = Edits(transcriptCreatedAt: created).naming(.microphone, "Alix")
+        let mixed = Transcript(
+            createdAt: created.addingTimeInterval(600), engine: engine, timing: .none,
+            segments: [Segment(track: .microphone, text: "Oui."), Segment(text: "Tout le texte.")])
+        let imported = Transcript(
+            createdAt: created.addingTimeInterval(600), engine: engine, timing: .segment,
+            segments: [Segment(start: 0, end: 1, speaker: "speaker_1", text: "Bonjour.")])
+
+        #expect(edits.carried(to: mixed).voices.isEmpty)
+        #expect(edits.carried(to: imported).voices.isEmpty)
+    }
+
+    @Test func onlyNamesOtherThanTheMicrophoneAreLostByANewTranscription() {
+        let blank = Edits(transcriptCreatedAt: created)
+
+        #expect(!blank.losesNamesWhenTranscribedAgain)
+        #expect(!blank.naming(.microphone, "Alix").losesNamesWhenTranscribedAgain)
+        #expect(blank.naming(camille, "Camille").losesNamesWhenTranscribedAgain)
+        #expect(blank.naming(VoiceLabel(track: .system, speaker: nil), "Client").losesNamesWhenTranscribedAgain)
+    }
+
+    @Test func namesAreListedOnceWhateverTheirCase() {
+        let edits = Edits(
+            transcriptCreatedAt: created,
+            voices: [
+                .init(id: 1, track: .system, speaker: "speaker_1", name: "Camille"),
+                .init(id: 2, track: .system, speaker: "speaker_3", name: "camille"),
+                .init(id: 3, track: .microphone, name: "Alix"),
+            ])
+
+        #expect(edits.names == ["Camille", "Alix"])
+    }
+
+    @Test func aLabelFromTheTextFindsItsVoice() {
+        #expect(VoiceLabel(of: Segment(track: .microphone, speaker: "speaker_2", text: "Oui.")) == .microphone)
+        #expect(VoiceLabel(of: Segment(track: .system, text: "Oui.")) == VoiceLabel(track: .system, speaker: nil))
+        #expect(
+            VoiceLabel(of: Segment(speaker: "speaker_2", text: "Oui.")) == VoiceLabel(track: nil, speaker: "speaker_2"))
+        #expect(VoiceLabel(of: Segment(text: "Oui.")) == nil)
+    }
+}

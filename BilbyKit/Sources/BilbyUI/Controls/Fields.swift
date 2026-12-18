@@ -202,7 +202,7 @@ private struct SelectButtonStyle: ButtonStyle {
 }
 
 extension View {
-    fileprivate func fieldFrame(isFocused: Bool, isInvalid: Bool) -> some View {
+    func fieldFrame(isFocused: Bool, isInvalid: Bool) -> some View {
         modifier(FieldFrame(isFocused: isFocused, isInvalid: isInvalid))
     }
 }

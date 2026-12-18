@@ -75,6 +75,14 @@ struct StringTests {
         ("Delete All", "Tout supprimer"),
         ("Delete Forever", "Supprimer définitivement"),
         ("Delete “%@” forever?", "Supprimer définitivement «\u{00A0}%@\u{00A0}»\u{00A0}?"),
+        ("%@ is now %@, %lld passages", "%1$@ devient %2$@, %3$lld passages"),
+        ("Transcribe again and lose the voice names?", "Retranscrire et perdre les noms des voix\u{00A0}?"),
+        ("Name (verb)", "Nommer"),
+        ("Play a sample", "Écouter un extrait"),
+        (
+            "Voice names not saved: your Mac is out of space.",
+            "Noms des voix non enregistrés\u{00A0}: il n’y a plus de place sur ton Mac."
+        ),
     ])
     func frenchTranslation(key: String, expected: String) throws {
         let path = try #require(Bundle.module.path(forResource: "fr", ofType: "lproj"))

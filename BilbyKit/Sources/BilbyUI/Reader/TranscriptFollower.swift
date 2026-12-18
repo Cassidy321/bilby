@@ -84,7 +84,7 @@ final class TranscriptFollower {
 
     private func pointBack() {
         guard let reader else { return }
-        let isLeftBehind = isPlaying && (!follows || reader.isBusy)
+        let isLeftBehind = isPlaying && playback.sample == nil && (!follows || reader.isBusy)
         let edge = isLeftBehind ? reader.mark.flatMap { reader.edge(hiding: $0.focus) } : nil
         if edge != away { away = edge }
     }

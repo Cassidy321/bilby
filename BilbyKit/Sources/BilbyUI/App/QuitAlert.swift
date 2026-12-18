@@ -106,6 +106,10 @@ final class QuitAlert: DepartureHost {
         NSApp.terminate(nil)
     }
 
+    func finishTerminating(_ quits: Bool) {
+        NSApp.reply(toApplicationShouldTerminate: quits)
+    }
+
     static func shownWindow() -> NSWindow? {
         let candidate =
             NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0.sheetParent == nil }

@@ -32,7 +32,7 @@ public struct BilbyCommands: Commands {
             MeetingCommands(meetings: meetings, recording: recording, navigation: navigation)
         }
         CommandMenu(Text("Playback", bundle: .module)) {
-            PlaybackCommands(playback: playback, navigation: navigation)
+            PlaybackCommands(playback: playback, meetings: meetings, navigation: navigation)
         }
         CommandGroup(before: .sidebar) {
             SettingsTabCommands(navigation: navigation)
@@ -187,7 +187,7 @@ private struct MeetingCommands: View {
             deleted == nil ? Text("Delete", bundle: .module) : Text("Delete Forever", bundle: .module)
         }
         .keyboardShortcut(.delete, modifiers: .command)
-        .disabled(meetings.renamingID != nil || deleted == nil && meeting == nil)
+        .disabled(meetings.renamingID != nil || meetings.isNamingVoice || deleted == nil && meeting == nil)
     }
 
     private var shown: Meeting? {

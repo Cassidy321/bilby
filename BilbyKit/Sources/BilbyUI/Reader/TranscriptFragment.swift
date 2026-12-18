@@ -2,6 +2,9 @@ import AppKit
 
 final class TranscriptDrawing: NSObject, NSTextLayoutManagerDelegate {
     var mark: Mark?
+    var hinted: Set<Int> = []
+    var lit: NSRange?
+    var isLitOpen = false
 
     func textLayoutManager(
         _ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: any NSTextLocation,
@@ -40,10 +43,55 @@ final class TranscriptFragment: NSTextLayoutFragment {
             column.insetBy(dx: -Self.markPadding.width, dy: -Self.markPadding.height))
     }
 
+    static let hintGap: CGFloat = 8
+
+    static var hint: NSAttributedString {
+        NSAttributedString(
+            string: NamingDraft.nameVerb,
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor(resource: .text3)])
+    }
+
     override func draw(at point: CGPoint, in context: CGContext) {
         if isMissingSound { drawRules(at: point, in: context) }
+        if let lit = drawing?.lit { drawLit(lit, at: point, in: context) }
         if let mark = drawing?.mark { draw(mark, at: point, in: context) }
         super.draw(at: point, in: context)
+        if isHinted { drawHint(at: point, in: context) }
+    }
+
+    private var start: Int? {
+        guard let content = textLayoutManager?.textContentManager else { return nil }
+        return content.offset(from: content.documentRange.location, to: rangeInElement.location)
+    }
+
+    private var isHinted: Bool {
+        guard let drawing, !drawing.hinted.isEmpty, let start else { return false }
+        return drawing.hinted.contains(start)
+    }
+
+    private func drawHint(at point: CGPoint, in context: CGContext) {
+        guard let line = textLineFragments.first else { return }
+        let hint = Self.hint
+        let font = hint.attribute(.font, at: 0, effectiveRange: nil) as? NSFont ?? .systemFont(ofSize: 11)
+        let bounds = line.typographicBounds
+        let end = line.locationForCharacter(at: max(0, line.characterRange.upperBound - 1)).x
+        let baseline = point.y + bounds.minY + line.glyphOrigin.y
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        hint.draw(at: CGPoint(x: point.x + bounds.minX + end + Self.hintGap, y: baseline - font.ascender))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func drawLit(_ range: NSRange, at point: CGPoint, in context: CGContext) {
+        context.setFillColor(NSColor(resource: drawing?.isLitOpen == true ? .bgPress : .bgHover).cgColor)
+        for box in boxes(of: range) {
+            let box = box.insetBy(dx: -Self.markPadding.width - 1, dy: -Self.markPadding.height)
+                .offsetBy(dx: point.x, dy: point.y)
+            context.addPath(
+                CGPath(
+                    roundedRect: box, cornerWidth: Self.markRadius, cornerHeight: Self.markRadius, transform: nil))
+            context.fillPath()
+        }
     }
 
     private func draw(_ mark: Mark, at point: CGPoint, in context: CGContext) {

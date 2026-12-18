@@ -68,6 +68,7 @@ protocol DepartureHost: AnyObject {
     func hide()
     func show()
     func terminate()
+    func finishTerminating(_ quits: Bool)
 }
 
 @MainActor
@@ -91,6 +92,7 @@ final class Departure {
         case stoppingRecording(quitsAfter: Bool, since: ContinuousClock.Instant)
         case leavingWhenDone(Watch)
         case leaving
+        case savingNames
     }
 
     static let patience = Duration.seconds(2)
@@ -113,22 +115,33 @@ final class Departure {
     }
 
     func shouldTerminate(isSystemQuit: Bool) -> NSApplication.TerminateReply {
+        meetings.finishTyping()
         if isSystemQuit {
             let wasAsking =
                 switch state {
                 case .asking, .askingToStop: true
-                case .idle, .stoppingRecording, .leavingWhenDone, .leaving: false
+                case .idle, .stoppingRecording, .leavingWhenDone, .leaving, .savingNames: false
                 }
             state = .idle
             if wasAsking { host.dismissQuestion() }
             meetings.stopAll()
-            return .terminateNow
+            guard meetings.hasUnsavedNames else { return .terminateNow }
+            Task {
+                _ = await meetings.saveAllNames()
+                host.finishTerminating(true)
+            }
+            return .terminateLater
         }
         switch state {
-        case .asking, .askingToStop: return .terminateCancel
-        case .stoppingRecording(_, let since):
+        case .asking, .askingToStop, .savingNames: return .terminateCancel
+        case .idle, .stoppingRecording, .leavingWhenDone, .leaving: break
+        }
+        if meetings.hasUnsavedNames {
+            saveNamesBeforeLeaving()
+            return .terminateCancel
+        }
+        if case .stoppingRecording(_, let since) = state {
             return since.duration(to: now()) < Self.patience ? .terminateCancel : .terminateNow
-        case .idle, .leavingWhenDone, .leaving: break
         }
         if let current = recording.current {
             askToStop(current)
@@ -137,6 +150,24 @@ final class Departure {
         guard !meetings.jobs.isEmpty else { return .terminateNow }
         askAboutJobs()
         return .terminateCancel
+    }
+
+    private func saveNamesBeforeLeaving() {
+        let before = state
+        state = .savingNames
+        Task {
+            let failed = await meetings.saveAllNames()
+            guard state == .savingNames else { return }
+            guard let failed else {
+                state = before
+                return host.terminate()
+            }
+            state = .idle
+            host.show()
+            meetings.reveal(failed)
+            let title = meetings.meeting(failed)?.title ?? ""
+            meetings.failure = localized("Bilby didn’t quit: the voice names of “\(title)” couldn’t be saved.")
+        }
     }
 
     private func askToStop(_ current: OngoingRecording) {
@@ -186,7 +217,7 @@ final class Departure {
     func cameBack() {
         switch state {
         case .leavingWhenDone, .leaving: state = .idle
-        case .idle, .asking, .askingToStop, .stoppingRecording: break
+        case .idle, .asking, .askingToStop, .stoppingRecording, .savingNames: break
         }
     }
 
@@ -198,7 +229,7 @@ final class Departure {
             guard !meetings.jobs.isEmpty else { return }
         case .stoppingRecording(let quitsAfter, _):
             if quitsAfter, meetings.jobs.values.allSatisfy(\.isOnlyAssembling) { meetings.stopAll() }
-        case .idle, .asking, .leavingWhenDone, .leaving:
+        case .idle, .asking, .leavingWhenDone, .leaving, .savingNames:
             return
         }
         if meetings.jobs.isEmpty { leave() } else { askAboutJobs() }
@@ -208,7 +239,7 @@ final class Departure {
         if recording.current == nil { recordingEnded() }
         guard !meetings.isBusy else { return }
         switch state {
-        case .idle, .leaving, .askingToStop, .stoppingRecording:
+        case .idle, .leaving, .askingToStop, .stoppingRecording, .savingNames:
             return
         case .asking(let watch):
             state = .idle

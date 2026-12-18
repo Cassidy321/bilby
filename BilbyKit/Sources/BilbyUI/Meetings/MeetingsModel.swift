@@ -37,6 +37,16 @@ public final class MeetingsModel {
     private(set) var listFocusRequests = 0
     private(set) var countedDurations: [UUID: TimeInterval] = [:]
     private var newerRecordings: Set<UUID> = []
+    var namesNotSaved: [UUID: String] = [:]
+    var isNamingVoice = false
+    var writtenEdits: [UUID: StoredEdits] = [:]
+    var unsavedEdits: [UUID: Edits] = [:]
+    var setsNamesAside: Set<UUID> = []
+    @ObservationIgnored var namesConsented: Set<UUID> = []
+    @ObservationIgnored var afterLosingNames: LosingNames?
+    @ObservationIgnored var namesScan: Task<Void, Never>?
+    @ObservationIgnored var endTyping: (() -> Void)?
+    @ObservationIgnored weak var voiceNamer: VoiceNamer?
     private(set) var showsRecording = false
     var recordingAwaitsFocus = false
     private(set) var recordingInProgress: UUID? {
@@ -177,6 +187,7 @@ public final class MeetingsModel {
         isLoaded = true
         eraseExpired()
         followDays()
+        await scanNames()
         await recoverRecordings()
     }
 
@@ -272,9 +283,12 @@ public final class MeetingsModel {
         for id in ids {
             if let job = jobs[id] {
                 job.engineID = job.engineID ?? engine?.id
-            } else if let meeting = meeting(id), canTranscribe(meeting), engine != nil || meeting.awaitsAssembly {
+            } else if let meeting = meeting(id), canTranscribe(meeting), engine != nil || meeting.awaitsAssembly,
+                mayTranscribe(id, with: engine)
+            {
                 jobs[id] = MeetingJob(
                     id: id, turn: nextTurn(), engineID: engine?.id, needsAssembly: meeting.needsAssembly)
+                namesConsented.remove(id)
                 forgetCause(of: id)
             }
         }
@@ -285,9 +299,12 @@ public final class MeetingsModel {
         switch action {
         case .cancel, .cancelImport: cancel(id)
         case .retry where meeting(id).map(failedWithoutSending) == true: transcribe([id], with: nil)
-        case .transcribe, .retry: transcribe([id], with: engines.defaultEngine)
+        case .transcribe, .retry:
+            let engine = engines.defaultEngine
+            transcribeAgain(id, with: engine, navigation: navigation) { self.transcribe([id], with: engine) }
         case .retranscribe: retranscribe(id, navigation: navigation)
-        case .addEngine: navigation.addEngine(toTranscribe: [id])
+        case .addEngine:
+            transcribeAgain(id, with: nil, navigation: navigation) { navigation.addEngine(toTranscribe: [id]) }
         case .changeKey:
             if let engine = failedEngine(of: id) { navigation.repairKey(of: engine.id) }
         case .editEngine:
@@ -295,7 +312,10 @@ public final class MeetingsModel {
             engines.selectedID = engine.id
             let reason = [problem(of: meeting)?.title, card(for: meeting, now: .now)?.quote].compactMap { $0 }
             navigation.edit(engine.id, reason: reason.joined(separator: "\n"))
-        case .limitAndRetry(let limit): limitUploads(of: id, to: limit)
+        case .limitAndRetry(let limit):
+            transcribeAgain(id, with: failedEngine(of: id), navigation: navigation) {
+                self.limitUploads(of: id, to: limit)
+            }
         case .showInFinder: showInFinder(id)
         }
     }
@@ -319,7 +339,10 @@ public final class MeetingsModel {
     }
 
     func waitingForKey(of engine: Engine) -> [Meeting] {
-        meetings.filter { jobs[$0.id] == nil && cause(of: $0) == .key(account: engine.accountID) }
+        meetings.filter { meeting in
+            jobs[meeting.id] == nil && cause(of: meeting) == .key(account: engine.accountID)
+                && mayTranscribe(meeting.id, with: engines.engine(meeting.transcription.engineID))
+        }
     }
 
     func saveKey(_ key: String, andRetryWith engine: Engine) {
@@ -406,11 +429,11 @@ public final class MeetingsModel {
         guard let meeting = meeting(id), canRetranscribe(meeting) else { return }
         guard let engine = engines.defaultEngine else {
             if engines.isLoaded, engines.settings.engines.isEmpty, !engines.settings.isReadOnly {
-                navigation.addEngine(toTranscribe: [id])
+                transcribeAgain(id, with: nil, navigation: navigation) { navigation.addEngine(toTranscribe: [id]) }
             }
             return
         }
-        transcribe([id], with: engine)
+        transcribeAgain(id, with: engine, navigation: navigation) { self.transcribe([id], with: engine) }
     }
 
     func importFiles(_ files: [URL], navigation: AppNavigation) {
@@ -423,7 +446,7 @@ public final class MeetingsModel {
 
     func canTranscribe(_ meeting: Meeting) -> Bool {
         jobs[meeting.id] == nil && !isFromNewerBilby(meeting)
-            && reading(of: meeting.id) != .newer
+            && reading(of: meeting.id) != .newer && !blocksTranscribing(meeting.id)
     }
 
     func isFromNewerBilby(_ meeting: Meeting) -> Bool {
@@ -539,6 +562,7 @@ public final class MeetingsModel {
 
     private func moveToTrash(_ id: UUID, at date: Date, undoName: String) {
         guard meeting(id) != nil else { return }
+        finishTyping()
         if renamingID == id { renamingID = nil }
         let job = jobs[id]
         let source = job?.isImporting == true ? job?.source : nil
@@ -564,6 +588,7 @@ public final class MeetingsModel {
                 ? localized("\(meeting.title) moved to Recently Deleted")
                 : localized("\(meeting.title) moved to Recently Deleted. Transcription cancelled."), .high)
         onDisk(id) { [store] in
+            if let error = await self.writeNames(of: id) { return self.notTrashed(meeting, error) }
             do {
                 try await store.moveToTrash(id, at: date)
             } catch {
@@ -651,7 +676,7 @@ public final class MeetingsModel {
 
     private final class UndoTarget {}
 
-    private func registerUndo(
+    func registerUndo(
         _ name: String, for id: UUID, _ action: @escaping @MainActor (MeetingsModel) -> Void
     ) {
         guard let undoManager else { return }
@@ -721,7 +746,7 @@ public final class MeetingsModel {
     }
 
     @discardableResult
-    private func onDisk(_ id: UUID, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+    func onDisk(_ id: UUID, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         let previous = diskWork[id]
         let task = Task {
             await previous?.value
@@ -929,6 +954,7 @@ public final class MeetingsModel {
                 try await transcriber.transcribe(meeting, with: target, lacksTimes: lacksTimes) { phases.yield($0) }
             }
             replace(done)
+            forgetUnsavedNames(of: job.id)
             if isCurrent(job), let meeting = self.meeting(job.id) {
                 announce(localized("\(meeting.title): transcript ready"), .medium)
                 tell(meeting, localized("Transcript ready · \(Wording.audioLength(meeting.duration)) of audio"))

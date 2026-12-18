@@ -7,6 +7,8 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
     let layout: TranscriptLayout?
     let play: ((TimeInterval) -> Void)?
     let follower: TranscriptFollower?
+    var namer: VoiceNamer?
+    var canName = false
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -24,6 +26,7 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
         scrollView.header = textView.header
         textView.header.setAccessibilityParent(scrollView)
         follower?.reader = textView
+        namer?.reader = textView
         scrollView.scrolledByHand = { [weak textView, weak follower] in
             textView?.pointAt(nil)
             follower?.scrolledByHand()
@@ -40,6 +43,7 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
         let textView = coordinator.textView
         scrollView.show(player, below: follower.map(BackToPlayback.init))
         textView.play = play
+        textView.namer = canName ? namer : nil
         textView.header.rootView = AnyView(
             header
                 .fixedSize(horizontal: false, vertical: true)
@@ -106,6 +110,11 @@ final class ReaderScrollView: NSScrollView {
         guard contentView.bounds.minY != top else { return }
         top = contentView.bounds.minY
         if !isMoving { scrolledByHand?() }
+    }
+
+    func jump(to place: @escaping () -> CGFloat?) {
+        stopGliding()
+        settle(at: place)
     }
 
     func move(to place: @escaping () -> CGFloat?) {
@@ -207,10 +216,25 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     private static let silent: [NSAttributedString.Key: Any] = [.foregroundColor: NSColor(resource: .text2)]
 
     let header = NSHostingView(rootView: AnyView(EmptyView()))
-    private let drawing = TranscriptDrawing()
+    let drawing = TranscriptDrawing()
     private let startHere = NSHostingView(rootView: AnyView(EmptyView()))
     private(set) var transcript: TranscriptLayout?
     private var pointedAt: Place?
+
+    weak var namer: VoiceNamer? {
+        didSet {
+            guard (namer == nil) != (oldValue == nil) else { return }
+            showHints()
+        }
+    }
+
+    var namedHead: Head? {
+        didSet {
+            guard namedHead != oldValue else { return }
+            light(namedHead)
+            showHints()
+        }
+    }
 
     var timeline: Timeline? { transcript?.timeline }
 
@@ -281,12 +305,88 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     }
 
     func show(_ layout: TranscriptLayout?) {
+        if let layout, let renames = layout.renames, renames.from == transcript?.version {
+            return rename(to: layout, renames.changes)
+        }
         mark = nil
         pointAt(nil)
+        namedHead = nil
         transcript = layout
         textStorage?.setAttributedString(layout?.text ?? NSAttributedString())
         isSelectable = layout != nil
+        showHints()
         if layout == nil, window?.firstResponder === self { window?.makeFirstResponder(nil) }
+    }
+
+    private func rename(to layout: TranscriptLayout, _ changes: [Rename]) {
+        let shift = Shift(changes)
+        let kept = mark.map { Mark(ranges: $0.ranges.map { shift($0) }, word: $0.word.map { shift($0) }) }
+        mark = nil
+        pointAt(nil)
+        drawing.lit = nil
+        if let storage = textStorage {
+            storage.beginEditing()
+            for change in changes.reversed() { storage.replaceCharacters(in: change.range, with: change.name) }
+            storage.endEditing()
+        }
+        transcript = layout
+        namedHead = namedHead.flatMap { head in layout.heads.first { $0.line.location == shift(head.line.location) } }
+        light(namedHead)
+        mark = kept
+        showHints()
+    }
+
+    private func showHints() {
+        let open = namedHead?.voice
+        let hinted =
+            namer == nil
+            ? [] : Set((transcript?.hintedHeads ?? []).filter { $0.voice != open }.map(\.line.location))
+        guard hinted != drawing.hinted else { return }
+        drawing.hinted = hinted
+        redrawText()
+    }
+
+    private func light(_ head: Head?) {
+        let range = head?.name
+        let isOpen = head != nil && head == namedHead
+        guard range != drawing.lit || isOpen != drawing.isLitOpen else { return }
+        drawing.lit = range
+        drawing.isLitOpen = isOpen
+        redrawText()
+    }
+
+    func nameFrame(of head: Head) -> CGRect? {
+        frame(of: head.name)
+    }
+
+    private func hintFrame(of head: Head) -> CGRect? {
+        guard drawing.hinted.contains(head.line.location), let line = frame(of: head.line) else { return nil }
+        let size = TranscriptFragment.hint.size()
+        return CGRect(
+            x: line.maxX + TranscriptFragment.hintGap, y: line.midY - size.height / 2, width: size.width,
+            height: size.height)
+    }
+
+    func head(at point: CGPoint) -> Head? {
+        guard namer != nil, let place = place(at: point), let head = transcript?.head(of: place),
+            head.line.location == place.range.location
+        else { return nil }
+        let frames = [nameFrame(of: head), hintFrame(of: head)].compactMap { $0 }
+        return frames.contains { $0.insetBy(dx: -3, dy: -2).contains(point) } ? head : nil
+    }
+
+    func head(of place: Place) -> Head? {
+        transcript?.head(of: place)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if event.clickCount == 1, event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
+            let head = head(at: point), let namer
+        {
+            return namer.open(head)
+        }
+        super.mouseDown(with: event)
     }
 
     private func redrawText() {
@@ -308,12 +408,17 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
 
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        pointAt(convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        pointAt(point)
+        let hovered = isShown(point) ? head(at: point) : nil
+        if hovered != nil { NSCursor.pointingHand.set() }
+        light(namedHead ?? hovered)
     }
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         pointAt(nil)
+        light(namedHead)
     }
 
     func pointAt(_ point: CGPoint?) {
@@ -356,6 +461,12 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         item.target = self
         item.representedObject = start
         if menu?.items.isEmpty == false { menu?.insertItem(.separator(), at: 0) }
+        if time == nil, let head = place(at: point).flatMap(head(of:)), let title = namingTitle(of: head) {
+            let naming = NSMenuItem(title: "\(title)…", action: #selector(nameFromMenu), keyEquivalent: "")
+            naming.target = self
+            naming.representedObject = head.line.location
+            menu?.insertItem(naming, at: 0)
+        }
         menu?.insertItem(item, at: 0)
         return menu
     }
@@ -364,14 +475,37 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         (item.representedObject as? TimeInterval).map { play?($0) }
     }
 
+    @objc private func nameFromMenu(_ item: NSMenuItem) {
+        guard let location = item.representedObject as? Int,
+            let head = transcript?.heads.first(where: { $0.line.location == location })
+        else { return }
+        namer?.open(head)
+    }
+
+    func namingTitle(of head: Head) -> String? {
+        guard namer != nil, let names = transcript?.names else { return nil }
+        let name = names.name(of: head.voice)
+        return names.isNamed(head.voice) ? localized("Rename \(name)") : localized("Name \(name)")
+    }
+
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        guard let play, let start = transcript?.place(at: selectedRange().location)?.start else { return nil }
-        return [
-            NSAccessibilityCustomAction(name: localized("Play from \(Wording.spokenLength(start))")) {
-                play(start)
-                return true
-            }
-        ]
+        guard let place = transcript?.place(at: selectedRange().location) else { return nil }
+        var actions: [NSAccessibilityCustomAction] = []
+        if let play, let start = place.start {
+            actions.append(
+                NSAccessibilityCustomAction(name: localized("Play from \(Wording.spokenLength(start))")) {
+                    play(start)
+                    return true
+                })
+        }
+        if let head = head(of: place), let title = namingTitle(of: head) {
+            actions.append(
+                NSAccessibilityCustomAction(name: title) { [weak self] in
+                    self?.namer?.open(head)
+                    return true
+                })
+        }
+        return actions.isEmpty ? nil : actions
     }
 
     override func clicked(onLink link: Any, at charIndex: Int) {
@@ -437,8 +571,9 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         let isNext = searchParameters.searchDirection == .next
         let filter = searchParameters.filterString
         let turn = MainActor.assumeIsolated {
+            let names = transcript?.names ?? VoiceNames()
             let candidates = (transcript?.turns ?? []).filter {
-                filter.isEmpty || $0.label.localizedStandardContains(filter)
+                filter.isEmpty || $0.label(names).localizedStandardContains(filter)
             }
             guard let current else { return isNext ? candidates.first : candidates.last }
             return isNext
@@ -448,7 +583,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         guard let turn else { return nil }
         let result = NSAccessibilityCustomRotor.ItemResult(targetElement: self)
         result.targetRange = turn.range
-        result.customLabel = turn.label
+        result.customLabel = MainActor.assumeIsolated { turn.label(transcript?.names ?? VoiceNames()) }
         return result
     }
 }

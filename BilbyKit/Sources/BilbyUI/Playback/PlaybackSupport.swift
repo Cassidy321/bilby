@@ -40,17 +40,32 @@ final class PlaybackKeys {
     }
 
     func consumes(_ event: NSEvent, sentTo target: NSWindow?, main window: NSWindow?) -> Bool {
+        if target is VoiceNamePanel, Self.deletesText(event) {
+            target?.sendEvent(event)
+            return true
+        }
         guard
             let command = PlaybackCommand(
                 characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags),
-            let target, !Self.showsAPanel(target)
+            let target
         else { return false }
+        if target is VoiceNamePanel {
+            target.sendEvent(event)
+            return true
+        }
+        guard !Self.showsAPanel(target) else { return false }
         if target === window, plays(command, in: target) {
             if command != .toggle || !event.isARepeat { playback.perform(command) }
         } else {
             target.sendEvent(event)
         }
         return true
+    }
+
+    static func deletesText(_ event: NSEvent) -> Bool {
+        let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first.map { Int($0.value) }
+        return event.modifierFlags.contains(.command)
+            && (scalar == NSBackspaceCharacter || scalar == NSDeleteCharacter || scalar == NSDeleteFunctionKey)
     }
 
     static func showsAList(_ window: NSWindow) -> Bool {

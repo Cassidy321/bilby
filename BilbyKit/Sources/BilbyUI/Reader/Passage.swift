@@ -16,6 +16,26 @@ enum Voice: Hashable, Sendable {
     }
 }
 
+struct VoiceNames: Equatable, Sendable {
+    private(set) var given: [Voice: String] = [:]
+
+    init() {}
+
+    init(_ edits: Edits, labels: [Voice: VoiceLabel]) {
+        for (voice, label) in labels {
+            given[voice] = edits.name(of: label)
+        }
+    }
+
+    func name(of voice: Voice) -> String {
+        given[voice] ?? voice.name
+    }
+
+    func isNamed(_ voice: Voice) -> Bool {
+        given[voice] != nil
+    }
+}
+
 struct Piece: Equatable, Sendable {
     let segment: Int
     let start: TimeInterval
@@ -42,9 +62,7 @@ struct Passage: Equatable, Sendable {
         var passages: [Passage] = []
         var previous: (segment: Segment, voice: Voice?)?
         for (number, segment) in transcript.segments.enumerated() {
-            let paragraphs = segment.text.split(whereSeparator: \.isNewline)
-                .map(trimmed)
-                .filter { !$0.isEmpty }
+            let paragraphs = paragraphs(of: segment)
             guard !paragraphs.isEmpty else { continue }
             let voice = voice(of: segment, numbers: &numbers)
             let sameVoice = voice != nil && voice == previous?.voice
@@ -90,6 +108,22 @@ struct Passage: Equatable, Sendable {
         return passages
     }
 
+    static func labels(of transcript: Transcript) -> [Voice: VoiceLabel] {
+        var numbers: [String: Int] = [:]
+        var labels: [Voice: VoiceLabel] = [:]
+        for segment in transcript.segments where !paragraphs(of: segment).isEmpty {
+            guard let voice = voice(of: segment, numbers: &numbers), labels[voice] == nil,
+                let label = VoiceLabel(of: segment)
+            else { continue }
+            labels[voice] = label
+        }
+        return labels
+    }
+
+    private static func paragraphs(of segment: Segment) -> [Substring] {
+        segment.text.split(whereSeparator: \.isNewline).map(trimmed).filter { !$0.isEmpty }
+    }
+
     private static func trimmed(_ paragraph: Substring) -> Substring {
         var text = paragraph.drop(while: \.isWhitespace)
         while text.last?.isWhitespace == true { text.removeLast() }
@@ -118,27 +152,27 @@ struct Passage: Equatable, Sendable {
         return paragraph.count < longParagraph || !endsSentence
     }
 
-    static func plainText(of passages: [Passage]) -> String {
+    static func plainText(of passages: [Passage], names: VoiceNames = VoiceNames()) -> String {
         var lines: [String] = []
         for passage in passages {
             if !passage.continues, !lines.isEmpty { lines.append("") }
             if passage.hasHead {
-                lines.append([passage.voiceName, passage.time].compactMap { $0 }.joined(separator: " · "))
+                lines.append([passage.voiceName(names), passage.time].compactMap { $0 }.joined(separator: " · "))
             }
             lines.append(passage.text)
         }
         return lines.joined(separator: "\n") + (lines.isEmpty ? "" : "\n")
     }
 
-    var voiceName: String? {
-        voice?.name
+    func voiceName(_ names: VoiceNames) -> String? {
+        voice.map(names.name)
     }
 
     var time: String? {
         start.map(Wording.position)
     }
 
-    var spokenHead: String {
-        [voiceName, start.map(Wording.spokenLength)].compactMap { $0 }.joined(separator: ", ")
+    func spokenHead(_ names: VoiceNames) -> String {
+        [voiceName(names), start.map(Wording.spokenLength)].compactMap { $0 }.joined(separator: ", ")
     }
 }

@@ -11,6 +11,7 @@ extension ReaderTextView {
         guard selectedRange().length == 0 else { return true }
         guard let window else { return false }
         return window.attachedSheet != nil || PlaybackKeys.showsAList(window)
+            || window.childWindows?.contains { $0 is VoiceNamePanel } == true
     }
 
     private var shownHeight: CGFloat {
@@ -22,6 +23,16 @@ extension ReaderTextView {
 
     func isShown(_ point: CGPoint) -> Bool {
         point.y < shownTop + shownHeight
+    }
+
+    func showNow(_ range: NSRange) {
+        guard let scrollView = enclosingScrollView as? ReaderScrollView, let frame = frame(of: range) else { return }
+        let top = frame.minY - shownTop
+        guard top <= Self.topMargin || frame.maxY - shownTop >= shownHeight * Self.comfort else { return }
+        scrollView.jump { [weak self] in
+            guard let self, let frame = self.frame(of: range) else { return nil }
+            return frame.minY - shownHeight * Self.readingLine
+        }
     }
 
     func bringIn(_ range: NSRange) {

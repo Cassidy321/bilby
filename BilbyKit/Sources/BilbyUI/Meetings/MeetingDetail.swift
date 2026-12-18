@@ -55,6 +55,7 @@ private struct MeetingPage: View {
     let navigation: AppNavigation
     let focusList: () -> Void
     @State private var follower: TranscriptFollower
+    @State private var namer: VoiceNamer
 
     init(
         meetings: MeetingsModel, playback: PlaybackModel, meeting: Meeting, navigation: AppNavigation,
@@ -66,7 +67,10 @@ private struct MeetingPage: View {
         self.navigation = navigation
         self.focusList = focusList
         _follower = State(initialValue: TranscriptFollower(playback: playback, meeting: meeting.id))
+        _namer = State(initialValue: VoiceNamer(meetings: meetings, playback: playback, meeting: meeting.id))
     }
+
+    private var canName: Bool { meetings.canName(meeting.id) }
 
     private var isImporting: Bool { meetings.jobs[meeting.id]?.isImporting == true }
 
@@ -80,9 +84,12 @@ private struct MeetingPage: View {
                 PlayerBar(playback: playback, meetings: meetings, id: meeting.id)
             },
             layout: meetings.text(of: meeting.id)?.layout,
-            play: play, follower: follower
+            play: play, follower: follower, namer: namer, canName: canName
         )
         .background(FollowPlayback(playback: playback, follower: follower))
+        .onAppear { meetings.voiceNamer = namer }
+        .onDisappear(perform: namer.close)
+        .onChange(of: canName) { Task { MainMenu.refreshShortcuts() } }
         .task(id: ReadKey(reading: meetings.readingKey(of: meeting), isImporting: isImporting)) {
             guard !isImporting else { return }
             await meetings.read(meeting)
@@ -147,6 +154,7 @@ private struct MeetingHeader: View {
                     .padding(.top, Spacing.space1)
             }
             RecordingNotes(notes: meetings.notes(of: meeting.id), play: play)
+            VoiceNamesNote(meetings: meetings, id: meeting.id)
             if meeting.isDeleted {
                 DeletedCard(meetings: meetings, meeting: meeting, navigation: navigation, giveFocusBack: focusList)
                     .padding(.top, ReaderSize.textGap)
@@ -217,6 +225,43 @@ private struct RecordingNotes: View {
         guard let time = TimeLink.time(of: link) else { return .systemAction }
         play?(time)
         return .handled
+    }
+}
+
+private struct VoiceNamesNote: View {
+    let meetings: MeetingsModel
+    let id: UUID
+
+    private var text: String? {
+        if let notSaved = meetings.namesNotSaved[id] { return notSaved }
+        return switch meetings.voiceEditing(of: id)?.state {
+        case .setAside: localized("The names you gave no longer match this transcript: name the voices again.")
+        case .unreadable: localized("Bilby can’t read the voice names right now, so they can’t be changed.")
+        case .newer: localized("The voice names come from a newer Bilby. Update Bilby to see and change them.")
+        case .writable, nil: nil
+        }
+    }
+
+    var body: some View {
+        if let text {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                StatusIcon(badge: .warning)
+                Text(text)
+                    .textStyle(.body)
+                    .foregroundStyle(Color(.text))
+                    .fixedSize(horizontal: false, vertical: true)
+                if meetings.namesNotSaved[id] != nil {
+                    Button {
+                        meetings.retryNames(of: id)
+                    } label: {
+                        Text("Try Again", bundle: .module)
+                    }
+                    .buttonStyle(.bilby(size: .small))
+                    .fixedSize()
+                }
+            }
+            .padding(.top, ReaderSize.noteGap)
+        }
     }
 }
 
