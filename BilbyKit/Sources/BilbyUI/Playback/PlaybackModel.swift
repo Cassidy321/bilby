@@ -40,7 +40,7 @@ public final class PlaybackModel {
     private(set) var isPlaying = false
     private(set) var position: TimeInterval = 0
     private(set) var length: TimeInterval = 0
-    private(set) var rate: Double
+    private(set) var rate: Double = 1
     private(set) var volume: Double
     private(set) var moves = 0
     var scrubbed: TimeInterval?
@@ -52,7 +52,6 @@ public final class PlaybackModel {
     init(meetings: MeetingsModel, player: any AudioPlayback) {
         self.meetings = meetings
         self.player = player
-        rate = meetings.playbackMemory.rate
         volume = meetings.playbackMemory.volume
         player.change(gain: Self.gain(of: volume))
         player.ticked = { [weak self] in self?.follow($0) }
@@ -84,6 +83,7 @@ public final class PlaybackModel {
         meeting = next
         length = next.length
         position = min(meetings.playbackMemory.position(of: next.id), next.length)
+        rate = meetings.playbackMemory.rate(of: next.id)
         loading = Task { await load(next) }
     }
 
@@ -96,6 +96,7 @@ public final class PlaybackModel {
         scrubbed = nil
         position = 0
         length = 0
+        rate = 1
         audio = .loading
     }
 
@@ -178,10 +179,10 @@ public final class PlaybackModel {
     }
 
     func change(rate: Double) {
-        guard rate != self.rate else { return }
+        guard let id = keptMeeting, rate != self.rate else { return }
         position = currentPosition
         self.rate = rate
-        meetings.playbackMemory.keep(rate: rate)
+        meetings.playbackMemory.keep(rate: rate, of: id)
         if isSounding { player.change(rate: rate) }
     }
 
@@ -257,7 +258,13 @@ public final class PlaybackModel {
     }
 
     private func remember() {
-        guard let id = meeting?.id, meetings.meeting(id) != nil || meetings.deletedMeeting(id) != nil else { return }
-        meetings.playbackMemory.keep(position, of: id)
+        if let id = keptMeeting { meetings.playbackMemory.keep(position, of: id) }
+    }
+
+    private var keptMeeting: UUID? {
+        guard let id = meeting?.id, meetings.meeting(id) != nil || meetings.deletedMeeting(id) != nil else {
+            return nil
+        }
+        return id
     }
 }
