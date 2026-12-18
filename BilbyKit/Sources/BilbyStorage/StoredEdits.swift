@@ -56,14 +56,25 @@ extension MeetingStore {
         return written
     }
 
-    public func save(_ edits: Edits, for id: UUID, settingAside: Bool) throws {
-        let transcript = try contents(of: Self.transcriptFile, in: folder(for: id), for: id)
-        guard let stamp = try? BilbyJSON.decoder().decode(Stamp.self, from: transcript),
+    @discardableResult
+    public func save(_ edits: Edits, for id: UUID, settingAside: Bool) throws -> Int? {
+        let data = try contents(of: Self.transcriptFile, in: folder(for: id), for: id)
+        guard let stamp = try? BilbyJSON.decoder().decode(Stamp.self, from: data),
             BilbyJSON.wholeSeconds(stamp.createdAt) == BilbyJSON.wholeSeconds(edits.transcriptCreatedAt)
         else { throw EditsError.transcriptChanged }
         try refuseNewer(Self.editsFile, than: Edits.currentFormatVersion, for: id)
         if settingAside { try setEditsAside(of: id) }
         try write(BilbyJSON.encoder().encode(edits), to: Self.editsFile, for: id)
+        return try? count(edits, of: id, from: data)
+    }
+
+    private func count(_ edits: Edits, of id: UUID, from data: Data) throws -> Int? {
+        let meeting = try self.meeting(id)
+        guard let counted = meeting.transcription.result?.voices, !meeting.isReadOnly else { return nil }
+        let transcript = try BilbyJSON.decoder().decode(Transcript.self, from: data)
+        guard let count = edits.voiceCount(in: transcript), count != counted else { return nil }
+        try update(id) { $0.transcription.result?.voices = count }
+        return count
     }
 
     func carriedEdits(to transcript: Transcript, for id: UUID) throws -> (edits: Edits, setsAside: Bool)? {
@@ -77,6 +88,10 @@ extension MeetingStore {
         case .unreadable: throw CocoaError(.fileReadUnknown)
         case .newer: throw MeetingStoreError.newerFormat(id)
         }
+    }
+
+    private struct Stamp: Decodable {
+        let createdAt: Date
     }
 
     func setEditsAside(of id: UUID) throws {
@@ -93,9 +108,5 @@ extension MeetingStore {
                 number += 1
             }
         }
-    }
-
-    private struct Stamp: Decodable {
-        let createdAt: Date
     }
 }

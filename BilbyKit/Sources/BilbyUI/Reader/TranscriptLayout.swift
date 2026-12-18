@@ -16,7 +16,6 @@ struct Head: Equatable, Sendable {
     let voice: Voice
     var name: NSRange
     var line: NSRange
-    let isFirst: Bool
 }
 
 struct Place: Equatable, Sendable {
@@ -55,7 +54,6 @@ struct TranscriptLayout {
         var turns: [Turn] = []
         var places: [Place] = []
         var heads: [Head] = []
-        var spoken = Set<Voice>()
         var sentences: [Sentence] = []
         var turnStart = 0
         var turnPassage: Passage?
@@ -92,8 +90,7 @@ struct TranscriptLayout {
                     heads.append(
                         Head(
                             voice: voice, name: NSRange(location: start, length: name),
-                            line: NSRange(location: start, length: head.length - 1),
-                            isFirst: spoken.insert(voice).inserted))
+                            line: NSRange(location: start, length: head.length - 1)))
                 }
                 text.append(head)
             }
@@ -170,14 +167,17 @@ struct TranscriptLayout {
     }
 
     var hintedHeads: [Head] {
-        heads.filter { head in
-            guard head.isFirst, !names.isNamed(head.voice), case .number = head.voice else { return false }
+        var seen = Set<Voice>()
+        return heads.filter { head in
+            let root = names.root(of: head.voice)
+            guard seen.insert(root).inserted, !names.isNamed(head.voice), case .number = root else { return false }
             return true
         }
     }
 
     func turnCount(of voice: Voice) -> Int {
-        heads.count(where: { $0.voice == voice })
+        let root = names.root(of: voice)
+        return heads.count(where: { names.root(of: $0.voice) == root })
     }
 
     private static func add(_ piece: Piece, at start: Int, to sentences: inout [Sentence]) {

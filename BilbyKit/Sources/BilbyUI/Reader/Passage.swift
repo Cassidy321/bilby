@@ -14,21 +14,36 @@ enum Voice: Hashable, Sendable {
         case .number(let number): localized("Voice \(number)")
         }
     }
+
+    var rank: Int {
+        switch self {
+        case .me: 0
+        case .call: 1
+        case .number(let number): 1 + number
+        }
+    }
 }
 
 struct VoiceNames: Equatable, Sendable {
     private(set) var given: [Voice: String] = [:]
+    private(set) var roots: [Voice: Voice] = [:]
 
     init() {}
 
     init(_ edits: Edits, labels: [Voice: VoiceLabel]) {
+        let voices = Dictionary(labels.map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         for (voice, label) in labels {
             given[voice] = edits.name(of: label)
+            if let root = edits.rootLabel(of: label).flatMap({ voices[$0] }), root != voice { roots[voice] = root }
         }
     }
 
+    func root(of voice: Voice) -> Voice {
+        roots[voice] ?? voice
+    }
+
     func name(of voice: Voice) -> String {
-        given[voice] ?? voice.name
+        given[voice] ?? root(of: voice).name
     }
 
     func isNamed(_ voice: Voice) -> Bool {

@@ -787,6 +787,11 @@ public final class MeetingsModel {
         deleted.sort(by: Meeting.lastDeletedFirst)
     }
 
+    func setVoiceCount(_ count: Int, of id: UUID) {
+        guard let index = meetings.firstIndex(where: { $0.id == id }) else { return }
+        meetings[index].transcription.result?.voices = count
+    }
+
     private func replace(_ meeting: Meeting) {
         guard let index = meetings.firstIndex(where: { $0.id == meeting.id }) else { return }
         var replaced = meeting

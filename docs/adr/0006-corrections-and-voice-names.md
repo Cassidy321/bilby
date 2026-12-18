@@ -38,7 +38,7 @@ Corrections and names live in their own file in the meeting folder. `transcript.
 - `voices` lists the voices that were named or joined, or that a segment points to.
   - `track` and `speaker` are copied from the segments of that voice. The microphone has no `speaker`, since it is one voice whatever the engine says (ADR 3). A call whose voices the engine did not separate has only its `track`. A voice with neither was added by the user.
   - `id` is a number, because a label is free text from the engine: `track/speaker` as one string could be read two ways.
-  - `sameAs` joins a voice to another one, which is never joined itself: joining a voice that others are joined to points them all to the new one. The joined voice keeps its own `name`, so separating them gives it back.
+  - `sameAs` joins a voice to another one, which is never joined itself: joining a voice that others are joined to points them all to the new one. The joined voice keeps its own `name`, so separating them gives it back. When the microphone is one of the two, it stays the voice the other one joins, and takes the other's name if it has one.
 - `segments` lists the corrected segments by their place in `transcript.json`, from 0, at most once each. `text` replaces the engine's text, and an empty one removes it. `voice` gives this segment alone to another voice, which can be a joined one.
 - A voice without a name has none in the file. "Voice 2" is counted from the engine's labels, before any edit, and the voices the user added come after. Joining two voices renumbers nothing.
 

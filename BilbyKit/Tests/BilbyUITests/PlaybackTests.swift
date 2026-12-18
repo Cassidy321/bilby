@@ -1715,6 +1715,19 @@ struct NamingInTheTextTests {
         meetings.finishTyping()
     }
 
+    @Test func aMergedGroupLosesItsHintWhileOneOfItsVoicesIsNamed() async throws {
+        let (id, namer, text) = try await reader()
+        meetings.merge(.number(2), into: .number(1), of: id)
+        refresh(text, id)
+        let heads = try #require(text.transcript?.heads)
+        #expect(text.drawing.hinted == [heads[0].line.location])
+
+        namer.open(heads[1])
+
+        #expect(text.drawing.hinted.isEmpty)
+        meetings.finishTyping()
+    }
+
     @Test func withoutNamingTheNamesAreText() async throws {
         let (_, _, text) = try await reader()
         let head = try #require(text.transcript?.heads.first)
