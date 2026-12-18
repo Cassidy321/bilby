@@ -3,8 +3,14 @@ import Observation
 import SwiftUI
 
 @MainActor
+protocol AnchoredPresenter: AnyObject {
+    var anchor: NSView? { get set }
+    func close()
+}
+
+@MainActor
 @Observable
-final class MenuPresenter {
+final class MenuPresenter: AnchoredPresenter {
     private(set) var isOpen = false
     @ObservationIgnored weak var anchor: NSView?
     @ObservationIgnored private var session: MenuSession?
@@ -169,7 +175,7 @@ final class MenuSession {
 }
 
 struct MenuAnchor: NSViewRepresentable {
-    let presenter: MenuPresenter
+    let presenter: any AnchoredPresenter
 
     func makeNSView(context: Context) -> NSView {
         let view = PassthroughView()
@@ -187,7 +193,7 @@ private final class PassthroughView: NSView {
 }
 
 extension View {
-    func menuAnchor(_ presenter: MenuPresenter) -> some View {
+    func menuAnchor(_ presenter: any AnchoredPresenter) -> some View {
         background(MenuAnchor(presenter: presenter).accessibilityHidden(true))
             .onDisappear { presenter.close() }
     }

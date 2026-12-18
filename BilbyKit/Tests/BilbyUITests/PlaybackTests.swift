@@ -16,6 +16,7 @@ private final class FakePlayer: AudioPlayback {
         case load(String)
         case play(TimeInterval, Double)
         case rate(Double)
+        case gain(Double)
         case pause
         case unload
     }
@@ -46,6 +47,8 @@ private final class FakePlayer: AudioPlayback {
     }
 
     func change(rate: Double) { calls.append(.rate(rate)) }
+
+    func change(gain: Double) { calls.append(.gain(gain)) }
 
     func pause() {
         isSounding = false
@@ -396,6 +399,67 @@ struct PlaybackTests {
         #expect(PlaybackModel(meetings: meetings, player: FakePlayer()).rate == 1.5)
     }
 
+    @Test func theVolumeChangesAtOnceAndIsKeptForTheNextMeetingAndLaunch() async throws {
+        let one = try await stage.addMeeting("One")
+        let two = try await stage.addMeeting("Two")
+        await meetings.load()
+        #expect(playback.volume == 1)
+        #expect(player.calls.first == .gain(1))
+        try await stage.openReady(one)
+
+        playback.toggle()
+        playback.change(volume: 0.5)
+        #expect(playback.volume == 0.5)
+        #expect(player.calls.last == .gain(0.25))
+        #expect(playback.isPlaying)
+
+        try await stage.openReady(two)
+        #expect(playback.volume == 0.5)
+
+        let next = FakePlayer()
+        #expect(PlaybackModel(meetings: meetings, player: next).volume == 0.5)
+        #expect(next.calls == [.gain(0.25)])
+    }
+
+    @Test func theVolumeStaysBetweenSilenceAndFullAndMovesByTenths() async throws {
+        _ = try await stage.oneMeeting()
+        let calls = player.calls.count
+        playback.change(volumeBy: 1)
+        playback.change(volume: 1.4)
+        #expect(player.calls.count == calls)
+        #expect(meetings.playbackMemory.volume == 1)
+
+        playback.change(volumeBy: -1)
+        #expect(playback.volume == 0.9)
+        playback.change(volume: 0.333)
+        #expect(playback.volume == 0.33)
+        playback.change(volumeBy: -4)
+        #expect(playback.volume == 0)
+        playback.change(volume: -2)
+        #expect(playback.volume == 0)
+        #expect(player.calls.last == .gain(0))
+        playback.change(volumeBy: 1)
+        #expect(playback.volume == 0.1)
+    }
+
+    @Test func theVolumeIsHeardLouderAtTheTopThanItsShareOfTheBar() {
+        #expect(PlaybackModel.gain(of: 0) == 0)
+        #expect(PlaybackModel.gain(of: 0.5) == 0.25)
+        #expect(PlaybackModel.gain(of: 1) == 1)
+    }
+
+    @Test(
+        arguments: [
+            (nil, 1), (0.3, 0.3), (0.0, 0), (7.0, 1), (-1.0, 0), (Double.nan, 1), (Double.infinity, 1),
+        ] as [(Double?, Double)])
+    func aKeptVolumeIsReadBackWithinBounds(kept: Double?, read: Double) throws {
+        let defaults = try Scratch.defaults()
+        if let kept { defaults.set(kept, forKey: PlaybackMemory.volumeKey) }
+        #expect(PlaybackMemory(defaults: defaults).volume == read)
+        defaults.set("loud", forKey: PlaybackMemory.volumeKey)
+        #expect(PlaybackMemory(defaults: defaults).volume == 1)
+    }
+
     @Test func anUnknownKeptSpeedIsIgnored() throws {
         let defaults = try Scratch.defaults()
         let memory = PlaybackMemory(defaults: defaults)
@@ -576,9 +640,13 @@ struct PlaybackTests {
         let real = AudioPlayer()
         let sound = Scratch.folder.appending(path: "audio.m4a")
         _ = try await AudioTranscoder.transcode(try audio("tone.wav"), to: sound, format: .playback)
+        real.change(gain: 0.25)
         let length = try await real.load(sound)
         #expect(abs(length - 1) < 0.1)
         #expect(real.position == 0)
+        #expect(real.player?.volume == 0.25)
+        real.change(gain: 0.5)
+        #expect(real.player?.volume == 0.5)
         real.unload()
 
         let damaged = Scratch.folder.appending(path: "damaged.m4a")
@@ -587,6 +655,206 @@ struct PlaybackTests {
         await #expect(throws: (any Error).self) {
             _ = try await real.load(Scratch.folder.appending(path: "absent.m4a"))
         }
+    }
+}
+
+@MainActor
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
+struct VolumeControlTests {
+    nonisolated private static let up = "\u{F700}"
+    nonisolated private static let down = "\u{F701}"
+    nonisolated private static let left = "\u{F702}"
+    nonisolated private static let right = "\u{F703}"
+    nonisolated private static let home = "\u{F729}"
+    nonisolated private static let end = "\u{F72B}"
+
+    private let stage: Stage
+    private let window = NSWindow(
+        contentRect: CGRect(x: 200, y: 200, width: 300, height: 200), styleMask: [], backing: .buffered, defer: false)
+    private let anchor = NSView(frame: CGRect(x: 40, y: 20, width: 34, height: 30))
+
+    private var playback: PlaybackModel { stage.playback }
+
+    init() async throws {
+        stage = try Stage()
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(anchor)
+        _ = try await stage.oneMeeting()
+    }
+
+    private func open(post: @escaping (NSEvent) -> Void = { _ in }) -> VolumeSession {
+        let session = VolumeSession(playback: playback, anchor: anchor, post: post) {}
+        session.begin()
+        return session
+    }
+
+    private func key(_ characters: String, modifiers: NSEvent.ModifierFlags = [], in target: NSWindow) throws -> NSEvent
+    {
+        try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                windowNumber: target.windowNumber, context: nil, characters: characters,
+                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: 0))
+    }
+
+    private func scroll(in target: NSWindow) throws -> NSEvent {
+        let made = try #require(
+            CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 4, wheel2: 0, wheel3: 0))
+        made.location = target.convertPoint(toScreen: CGPoint(x: 10, y: 10))
+        return try #require(NSEvent(cgEvent: made))
+    }
+
+    private func click(at point: CGPoint, in target: NSWindow) throws -> NSEvent {
+        try #require(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0,
+                windowNumber: target.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+
+    @Test(arguments: [
+        (up, VolumeKey.raise), (right, .raise), (down, .lower), (left, .lower), (home, .silence), (end, .loudest),
+        ("\r", .close), ("\u{3}", .close), ("\u{1B}", .close), (" ", .close), ("\t", .leave), ("\u{19}", .leave),
+    ])
+    func keysOfTheVolumeBar(characters: String, expected: VolumeKey) {
+        #expect(VolumeKey(characters: characters, modifiers: [.numericPad, .function]) == expected)
+    }
+
+    @Test(
+        arguments: [(up, .command), (up, .option), (down, .control), ("a", [])] as [(String, NSEvent.ModifierFlags)])
+    func otherKeysAreNotVolumeKeys(characters: String, modifiers: NSEvent.ModifierFlags) {
+        #expect(VolumeKey(characters: characters, modifiers: modifiers) == nil)
+    }
+
+    @Test func theBarOpensAboveItsButtonAndTheArrowsMoveTheVolume() throws {
+        let session = open()
+        defer { session.end() }
+        let panel = session.panel
+        #expect(panel.isVisible)
+        #expect(window.childWindows?.contains(panel) == true)
+        #expect(panel.frame.minY >= window.convertToScreen(anchor.convert(anchor.bounds, to: nil)).maxY)
+        #expect(panel.frame.height == PlayerSize.volumeBar.height)
+        #expect(PlaybackKeys.showsAPanel(window))
+        #expect(!PlaybackKeys.showsAList(window))
+
+        #expect(session.consumes(try key(Self.down, in: panel)))
+        #expect(session.consumes(try key(Self.left, in: panel)))
+        #expect(playback.volume == 0.8)
+        #expect(session.consumes(try key(Self.up, in: panel)))
+        #expect(playback.volume == 0.9)
+        #expect(session.consumes(try key(Self.home, in: panel)))
+        #expect(playback.volume == 0)
+        #expect(session.consumes(try key(Self.end, in: panel)))
+        #expect(playback.volume == 1)
+        #expect(session.consumes(try key("x", in: panel)))
+        #expect(panel.isVisible)
+    }
+
+    @Test(arguments: ["\u{1B}", "\r", " "])
+    func aClosingKeyHidesTheBar(characters: String) throws {
+        let session = open()
+        #expect(session.consumes(try key(characters, in: session.panel)))
+        #expect(!session.panel.isVisible)
+        #expect(window.childWindows?.isEmpty != false)
+        #expect(playback.volume == 1)
+    }
+
+    @Test func tabLeavesTheBarForTheNextControl() throws {
+        var posted: [NSEvent] = []
+        let session = open { posted.append($0) }
+        #expect(session.consumes(try key("\t", in: session.panel)))
+        #expect(!session.panel.isVisible)
+        #expect(window.childWindows?.isEmpty != false)
+        #expect(posted.map(\.characters) == ["\t"])
+        #expect(posted.first?.windowNumber == window.windowNumber)
+    }
+
+    @Test func aPlaybackKeyClosesTheBarAndReachesThePlayer() throws {
+        var posted: [NSEvent] = []
+        let session = open { posted.append($0) }
+        #expect(session.consumes(try key(Self.left, modifiers: [.option, .numericPad, .function], in: session.panel)))
+        #expect(!session.panel.isVisible)
+        #expect(posted.map(\.charactersIgnoringModifiers) == [Self.left])
+        #expect(posted.first?.windowNumber == window.windowNumber)
+        #expect(posted.first?.modifierFlags.contains(.option) == true)
+        #expect(playback.volume == 1)
+    }
+
+    @Test func scrollingElsewhereClosesTheBarAndStillScrolls() throws {
+        let session = open()
+        #expect(!session.consumes(try scroll(in: window)))
+        #expect(!session.panel.isVisible)
+    }
+
+    @Test(arguments: [NSWindow.didResizeNotification, NSWindow.willCloseNotification])
+    func changingTheWindowClosesTheBar(change: Notification.Name) {
+        let session = open()
+        NotificationCenter.default.post(name: change, object: window)
+        #expect(!session.panel.isVisible)
+    }
+
+    @Test func leavingTheAppOrTheBarClosesIt() {
+        let first = open()
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+        #expect(!first.panel.isVisible)
+        let second = open()
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(second.panel.isVisible)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: second.panel)
+        #expect(!second.panel.isVisible)
+    }
+
+    @Test func aShortcutClosesTheBarAndGoesThrough() throws {
+        let session = open()
+        #expect(!session.consumes(try key("q", modifiers: .command, in: session.panel)))
+        #expect(!session.panel.isVisible)
+    }
+
+    @Test func aClickOnTheButtonClosesTheBarWithoutReopeningIt() throws {
+        let session = open()
+        #expect(session.consumes(try click(at: CGPoint(x: 50, y: 30), in: window)))
+        #expect(!session.panel.isVisible)
+    }
+
+    @Test func aClickElsewhereClosesTheBarAndStillCounts() throws {
+        let session = open()
+        #expect(!session.consumes(try click(at: CGPoint(x: 250, y: 150), in: window)))
+        #expect(!session.panel.isVisible)
+    }
+
+    @Test func aClickInTheBarKeepsItOpen() throws {
+        let session = open()
+        defer { session.end() }
+        #expect(!session.consumes(try click(at: CGPoint(x: 10, y: 60), in: session.panel)))
+        #expect(session.panel.isVisible)
+    }
+
+    @Test func thePresenterOpensOneBarAndForgetsItOnceClosed() {
+        let presenter = VolumePresenter()
+        presenter.anchor = anchor
+        presenter.open(for: playback)
+        let first = presenter.session
+        presenter.open(for: playback)
+        #expect(presenter.isOpen)
+        #expect(presenter.session === first)
+        presenter.close()
+        #expect(!presenter.isOpen)
+        #expect(presenter.session == nil)
+        #expect(first?.panel.isVisible == false)
+    }
+
+    @Test func aPointOnTheBarIsAVolume() {
+        #expect(VolumeBar.volume(at: 0, travel: 100) == 1)
+        #expect(VolumeBar.volume(at: 100, travel: 100) == 0)
+        #expect(VolumeBar.volume(at: 25, travel: 100) == 0.75)
+        #expect(VolumeBar.volume(at: -30, travel: 100) == 1)
+        #expect(VolumeBar.volume(at: 130, travel: 100) == 0)
+        #expect(VolumeBar.volume(at: 10, travel: 0) == 0)
+    }
+
+    @Test func theIconSaysWhenTheSoundIsOff() {
+        #expect(VolumeButton.symbol(for: 0) == "speaker.slash.fill")
+        #expect(VolumeButton.symbol(for: 0.01) == "speaker.wave.3.fill")
+        #expect(VolumeButton.symbol(for: 1) == "speaker.wave.3.fill")
     }
 }
 
@@ -822,6 +1090,18 @@ struct PlaybackKeysTests {
         let list = MenuListView(entries: [], label: "", navigator: MenuNavigator([]))
         let panel = MenuPanel(list: list, label: "", takesKeyboard: false)
         panel.isReleasedWhenClosed = false
+        window.addChildWindow(panel, ordered: .above)
+        defer { window.removeChildWindow(panel) }
+        for key in [Self.space, Self.back] {
+            #expect(try !press(key))
+            #expect(try !press(key, in: panel))
+        }
+        #expect(window.received.isEmpty)
+        #expect(playback.position == 50)
+    }
+
+    @Test func anOpenVolumeBarSeesTheKeysFirst() throws {
+        let panel = VolumePanel(playback: playback)
         window.addChildWindow(panel, ordered: .above)
         defer { window.removeChildWindow(panel) }
         for key in [Self.space, Self.back] {

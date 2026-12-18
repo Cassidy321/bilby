@@ -3107,6 +3107,16 @@
         }
       }
     },
+    "Opens a slider" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre une barre de réglage"
+          }
+        }
+      }
+    },
     "Other service" : {
       "localizations" : {
         "fr" : {
@@ -4833,6 +4843,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voix %lld"
+          }
+        }
+      }
+    },
+    "Volume" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume"
           }
         }
       }

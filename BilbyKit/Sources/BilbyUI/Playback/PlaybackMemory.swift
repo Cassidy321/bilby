@@ -3,6 +3,7 @@ import Foundation
 struct PlaybackMemory {
     static let positionsKey = "playbackPositions"
     static let rateKey = "playbackRate"
+    static let volumeKey = "playbackVolume"
     static let rates: [Double] = [0.75, 1, 1.25, 1.5, 2]
 
     let defaults: UserDefaults
@@ -14,6 +15,15 @@ struct PlaybackMemory {
 
     func keep(rate: Double) {
         defaults.set(rate, forKey: Self.rateKey)
+    }
+
+    var volume: Double {
+        guard let kept = defaults.object(forKey: Self.volumeKey) as? Double, kept.isFinite else { return 1 }
+        return min(max(kept, 0), 1)
+    }
+
+    func keep(volume: Double) {
+        defaults.set(volume, forKey: Self.volumeKey)
     }
 
     func position(of id: UUID) -> TimeInterval {

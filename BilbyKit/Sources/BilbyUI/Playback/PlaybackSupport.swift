@@ -43,7 +43,7 @@ final class PlaybackKeys {
         guard
             let command = PlaybackCommand(
                 characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags),
-            let target, !Self.showsAList(target)
+            let target, !Self.showsAPanel(target)
         else { return false }
         if target === window, plays(command, in: target) {
             if command != .toggle || !event.isARepeat { playback.perform(command) }
@@ -57,6 +57,10 @@ final class PlaybackKeys {
         window is MenuPanel || window.childWindows?.contains { $0 is MenuPanel } == true
     }
 
+    static func showsAPanel(_ window: NSWindow) -> Bool {
+        window is AnchoredPanel || window.childWindows?.contains { $0 is AnchoredPanel } == true
+    }
+
     private func plays(_ command: PlaybackCommand, in window: NSWindow) -> Bool {
         guard playback.can(command), navigation.acceptsCommands else { return false }
         if (window.firstResponder as? NSText)?.isEditable == true { return false }
@@ -67,7 +71,7 @@ final class PlaybackKeys {
 
 extension PlaybackModel {
     var speed: Binding<Double> {
-        Binding(get: { self.rate }, set: change)
+        Binding(get: { self.rate }, set: { self.change(rate: $0) })
     }
 }
 

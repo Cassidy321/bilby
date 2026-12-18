@@ -10,6 +10,7 @@ protocol AudioPlayback: AnyObject {
     func load(_ file: URL) async throws -> TimeInterval
     func play(from start: TimeInterval, at rate: Double)
     func change(rate: Double)
+    func change(gain: Double)
     func pause()
     func unload()
 }
@@ -29,11 +30,12 @@ final class AudioPlayer: AudioPlayback {
 
     var ticked: ((TimeInterval) -> Void)?
     var stopped: ((AudioStop) -> Void)?
-    private var player: AVPlayer?
+    private(set) var player: AVPlayer?
     private var ticks: Any?
     private var endings: [any NSObjectProtocol] = []
     private var target: TimeInterval?
     private var jumps = 0
+    private var gain: Float = 1
 
     var position: TimeInterval {
         target ?? player?.currentTime().seconds ?? 0
@@ -49,6 +51,7 @@ final class AudioPlayer: AudioPlayback {
         item.audioTimePitchAlgorithm = .timeDomain
         let player = AVPlayer(playerItem: item)
         player.automaticallyWaitsToMinimizeStalling = false
+        player.volume = gain
         self.player = player
         ticks = player.addPeriodicTimeObserver(
             forInterval: CMTime(value: 1, timescale: 1), queue: .main
@@ -78,6 +81,11 @@ final class AudioPlayer: AudioPlayback {
 
     func change(rate: Double) {
         player?.rate = Float(rate)
+    }
+
+    func change(gain: Double) {
+        self.gain = Float(gain)
+        player?.volume = self.gain
     }
 
     func pause() {

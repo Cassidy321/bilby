@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-final class MenuPanel: NSPanel {
+class AnchoredPanel: NSPanel {
     private let takesKeyboard: Bool
 
-    init(list: MenuListView, label: String, takesKeyboard: Bool) {
+    init(label: String, takesKeyboard: Bool) {
         self.takesKeyboard = takesKeyboard
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -15,6 +15,32 @@ final class MenuPanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+    }
+
+    override var canBecomeKey: Bool { takesKeyboard }
+    override var canBecomeMain: Bool { false }
+
+    func show(at frame: CGRect) {
+        setFrame(frame, display: false)
+        guard let content = contentView else { return }
+        for view in content.subviews { view.frame = content.bounds }
+        fitContent(to: frame)
+        let fades = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        alphaValue = fades ? 0 : 1
+        orderFront(nil)
+        guard fades else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.08
+            animator().alphaValue = 1
+        }
+    }
+
+    func fitContent(to frame: CGRect) {}
+}
+
+final class MenuPanel: AnchoredPanel {
+    init(list: MenuListView, label: String, takesKeyboard: Bool) {
+        super.init(label: label, takesKeyboard: takesKeyboard)
 
         let scroll = NSScrollView()
         scroll.drawsBackground = false
@@ -36,28 +62,14 @@ final class MenuPanel: NSPanel {
         contentView = content
     }
 
-    override var canBecomeKey: Bool { takesKeyboard }
-    override var canBecomeMain: Bool { false }
-
-    func show(at frame: CGRect) {
-        setFrame(frame, display: false)
-        guard let content = contentView else { return }
-        for view in content.subviews { view.frame = content.bounds }
-        if let scroll = content.subviews.last as? NSScrollView, let list = scroll.documentView as? MenuListView {
+    override func fitContent(to frame: CGRect) {
+        if let scroll = contentView?.subviews.last as? NSScrollView, let list = scroll.documentView as? MenuListView {
             list.resize(toWidth: frame.width)
-        }
-        let fades = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        alphaValue = fades ? 0 : 1
-        orderFront(nil)
-        guard fades else { return }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.08
-            animator().alphaValue = 1
         }
     }
 }
 
-private struct MenuBackground: View {
+struct MenuBackground: View {
     var body: some View {
         RoundedRectangle(cornerRadius: Radius.menu)
             .fill(Color(.bgPanel))

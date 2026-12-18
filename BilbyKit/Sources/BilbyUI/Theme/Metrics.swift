@@ -51,6 +51,9 @@ enum PlayerSize {
     static let noticeHeight: CGFloat = 48
     static let button = CGSize(width: 32, height: 30)
     static let speedWidth: CGFloat = 44
+    static let volumeIcon: CGFloat = 22
+    static let volumeBar = CGSize(width: 34, height: 132)
+    static let volumeInset: CGFloat = 16
     static let scrubber: CGFloat = 18
     static let track: CGFloat = 5
     static let hoveredTrack: CGFloat = 7
