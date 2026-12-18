@@ -275,4 +275,16 @@ struct EditsTests {
         #expect(Edits(transcriptCreatedAt: created).voiceCount(in: transcript) == 3)
     }
 
+    @Test func aVoiceWhoseEverySegmentIsRemovedIsNotCounted() {
+        let transcript = call()
+        let blank = Edits(transcriptCreatedAt: created)
+
+        #expect(blank.correcting(2, to: "").voiceCount(in: transcript) == 2)
+        #expect(blank.correcting(2, to: "Bonsoir.").voiceCount(in: transcript) == 3)
+        #expect(blank.joining(other, to: camille).correcting(2, to: "").voiceCount(in: transcript) == 2)
+        #expect(
+            blank.joining(other, to: camille).correcting(0, to: "").correcting(2, to: "").voiceCount(in: transcript)
+                == 1)
+    }
+
 }

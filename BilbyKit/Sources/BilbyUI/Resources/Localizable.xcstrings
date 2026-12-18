@@ -677,6 +677,16 @@
         }
       }
     },
+    "%lld passages corrected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld passages corrigés"
+          }
+        }
+      }
+    },
     "%lld s" : {
       "localizations" : {
         "fr" : {
@@ -733,6 +743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 passage"
+          }
+        }
+      }
+    },
+    "1 passage corrected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 passage corrigé"
           }
         }
       }
@@ -1177,16 +1197,6 @@
         }
       }
     },
-    "Bilby can’t read the voice names right now, so they can’t be changed." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby ne peut pas lire les noms des voix pour l’instant : ils ne peuvent pas être changés."
-          }
-        }
-      }
-    },
     "Bilby can’t read these files" : {
       "localizations" : {
         "fr" : {
@@ -1213,6 +1223,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby ne peut pas lire cette transcription"
+          }
+        }
+      }
+    },
+    "Bilby can’t read your corrections and voice names right now, so they can’t be changed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne peut pas lire tes corrections et les noms des voix pour l’instant : ils ne peuvent pas être changés."
           }
         }
       }
@@ -1333,6 +1353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilby n’a pas pu commencer l’enregistrement : %@"
+          }
+        }
+      }
+    },
+    "Bilby didn’t quit: the corrections of “%@” couldn’t be saved." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne s’est pas fermé : les corrections de « %@ » n’ont pas pu être enregistrées."
           }
         }
       }
@@ -1787,6 +1817,16 @@
         }
       }
     },
+    "Copy Passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le passage"
+          }
+        }
+      }
+    },
     "Copy the whole transcript as plain text (⇧⌘C)" : {
       "localizations" : {
         "fr" : {
@@ -1803,6 +1843,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copier la transcription"
+          }
+        }
+      }
+    },
+    "Correct" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriger"
+          }
+        }
+      }
+    },
+    "corrected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "corrigé"
+          }
+        }
+      }
+    },
+    "Correcting. Tab plays the sentence again, Return finishes, Escape cancels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction. Tabulation réécoute la phrase, Retour termine, Échap annule"
+          }
+        }
+      }
+    },
+    "Correction" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction"
+          }
+        }
+      }
+    },
+    "Correction cancelled" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction annulée"
+          }
+        }
+      }
+    },
+    "Correction not saved: Bilby can’t write to the meeting’s folder." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction non enregistrée : Bilby ne peut pas écrire dans le dossier de la réunion."
+          }
+        }
+      }
+    },
+    "Correction not saved: your Mac is out of space." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction non enregistrée : il n’y a plus de place sur ton Mac."
           }
         }
       }
@@ -1957,6 +2067,16 @@
         }
       }
     },
+    "Done" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer"
+          }
+        }
+      }
+    },
     "Don’t Quit" : {
       "localizations" : {
         "fr" : {
@@ -2063,6 +2183,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteurs, regroupés par compte"
+          }
+        }
+      }
+    },
+    "Engine’s text restored" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte du moteur remis"
           }
         }
       }
@@ -2223,6 +2353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Groq"
+          }
+        }
+      }
+    },
+    "Hear It Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réécouter"
           }
         }
       }
@@ -2473,6 +2613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C’est le dernier moteur du compte %@ : sa clé sera retirée du Trousseau."
+          }
+        }
+      }
+    },
+    "Keep My Text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder mon texte"
           }
         }
       }
@@ -3373,6 +3523,36 @@
         }
       }
     },
+    "Passage corrected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage corrigé"
+          }
+        }
+      }
+    },
+    "Passage removed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage retiré"
+          }
+        }
+      }
+    },
+    "Passage removed. Command Z to undo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage retiré. Commande Z pour l’annuler"
+          }
+        }
+      }
+    },
     "Passages" : {
       "localizations" : {
         "fr" : {
@@ -3519,6 +3699,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Progression"
+          }
+        }
+      }
+    },
+    "Put Back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remettre"
           }
         }
       }
@@ -3779,6 +3969,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tout récupérer"
+          }
+        }
+      }
+    },
+    "Redone: correction" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétabli : correction"
+          }
+        }
+      }
+    },
+    "Redone: passage put back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétabli : passage remis"
           }
         }
       }
@@ -4533,12 +4743,12 @@
         }
       }
     },
-    "The names you gave no longer match this transcript: name the voices again." : {
+    "The new text will replace this one as soon as it’s ready." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les noms que tu avais donnés ne correspondent plus à ce texte : renomme les voix."
+            "value" : "Le nouveau texte remplacera celui-ci dès qu’il sera prêt."
           }
         }
       }
@@ -4599,16 +4809,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les deux pistes partent séparément vers %@, sans les silences."
-          }
-        }
-      }
-    },
-    "The voice names come from a newer Bilby. Update Bilby to see and change them." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les noms des voix viennent d’un Bilby plus récent. Mets Bilby à jour pour les voir et les changer."
           }
         }
       }
@@ -4703,6 +4903,16 @@
         }
       }
     },
+    "This text stays here until it’s done. Meanwhile, you can read and listen, but not correct." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce texte reste là jusqu’au bout. Pendant ce temps, tu peux lire et écouter, pas corriger."
+          }
+        }
+      }
+    },
     "This transcript comes from a newer version of Bilby" : {
       "localizations" : {
         "fr" : {
@@ -4793,12 +5003,32 @@
         }
       }
     },
+    "Transcribe again and lose %lld corrections?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retranscrire et perdre %lld corrections ?"
+          }
+        }
+      }
+    },
     "Transcribe again and lose the voice names?" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retranscrire et perdre les noms des voix ?"
+          }
+        }
+      }
+    },
+    "Transcribe again and lose your correction?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retranscrire et perdre ta correction ?"
           }
         }
       }
@@ -4979,6 +5209,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deux autorisations avant le premier enregistrement"
+          }
+        }
+      }
+    },
+    "Undone: correction" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulé : correction"
+          }
+        }
+      }
+    },
+    "Undone: passage put back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulé : passage remis"
           }
         }
       }
@@ -5243,6 +5493,16 @@
         }
       }
     },
+    "What you corrected or named no longer matches this transcript, so it wasn’t applied." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que tu avais corrigé ou nommé ne correspond plus à ce texte : rien n’a été remis."
+          }
+        }
+      }
+    },
     "When Bilby isn’t in front, even if it fails." : {
       "localizations" : {
         "fr" : {
@@ -5393,6 +5653,16 @@
         }
       }
     },
+    "Your corrections and voice names come from a newer Bilby. Update Bilby to see and change them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes corrections et les noms des voix viennent d’un Bilby plus récent. Mets Bilby à jour pour les voir et les changer."
+          }
+        }
+      }
+    },
     "Your Mac has %@ left. Bilby needs at least %@ to start: an hour-long call takes about %@ while recording." : {
       "localizations" : {
         "fr" : {
@@ -5429,6 +5699,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Micro de ton Mac"
+          }
+        }
+      }
+    },
+    "Your text and corrections stay here until it’s done. Meanwhile, you can read and listen, but not correct." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton texte et tes corrections restent là jusqu’au bout. Pendant ce temps, tu peux lire et écouter, pas corriger."
           }
         }
       }

@@ -77,7 +77,7 @@ extension MeetingsModel {
     static let patienceWithoutHistory: TimeInterval = 600
 
     func card(for meeting: Meeting, now: Date) -> StatusCard? {
-        if let job = jobs[meeting.id] { return card(for: meeting, job: job, now: now) }
+        if let job = jobs[meeting.id] { return keepingText(card(for: meeting, job: job, now: now), of: meeting, job) }
         if isFromNewerBilby(meeting) { return readOnlyCard(for: meeting) }
         if meeting.needsAssembly, let problem = problem(of: meeting) { return assemblyCard(for: problem, of: meeting) }
         if hasTranscript(meeting), problem(of: meeting) == nil { return transcriptCard(for: meeting) }
@@ -138,7 +138,22 @@ extension MeetingsModel {
     }
 
     func action(during job: MeetingJob) -> StatusCard.Action? {
-        job.isOnlyAssembling ? startAction : job.isImporting ? .cancelImport : .cancel
+        guard !job.isSaving else { return nil }
+        return job.isOnlyAssembling ? startAction : job.isImporting ? .cancelImport : .cancel
+    }
+
+    private func keepingText(_ card: StatusCard, of meeting: Meeting, _ job: MeetingJob) -> StatusCard {
+        var card = card
+        if job.isSaving { card.action = nil }
+        guard !job.isImporting, !job.isOnlyAssembling, hasTranscript(meeting) else { return card }
+        let kept =
+            hasCorrections(meeting.id)
+            ? localized(
+                "Your text and corrections stay here until it’s done. Meanwhile, you can read and listen, but not correct."
+            )
+            : localized("This text stays here until it’s done. Meanwhile, you can read and listen, but not correct.")
+        card.note = [card.note, kept].filter { !$0.isEmpty }.joined(separator: " ")
+        return card
     }
 
     private func progressCard(_ title: String, share: Double?, note: String, action: StatusCard.Action?) -> StatusCard {

@@ -2,6 +2,7 @@ import AppKit
 
 final class TranscriptDrawing: NSObject, NSTextLayoutManagerDelegate {
     var mark: Mark?
+    var editing: NSRange?
     var hinted: Set<Int> = []
     var lit: NSRange?
     var isLitOpen = false
@@ -21,6 +22,8 @@ final class TranscriptFragment: NSTextLayoutFragment {
     private static let markRadius: CGFloat = 4
     private static let markPadding = CGSize(width: 3, height: 2)
     private static let wordLine: CGFloat = 3
+    private static let boxOutset = CGSize(width: 8, height: 2)
+    private static let boxLine: CGFloat = 2
 
     weak var drawing: TranscriptDrawing?
 
@@ -40,7 +43,7 @@ final class TranscriptFragment: NSTextLayoutFragment {
 
     override var renderingSurfaceBounds: CGRect {
         super.renderingSurfaceBounds.union(
-            column.insetBy(dx: -Self.markPadding.width, dy: -Self.markPadding.height))
+            column.insetBy(dx: -Self.boxOutset.width - Self.boxLine, dy: -Self.boxOutset.height - Self.boxLine))
     }
 
     static let hintGap: CGFloat = 8
@@ -53,6 +56,7 @@ final class TranscriptFragment: NSTextLayoutFragment {
 
     override func draw(at point: CGPoint, in context: CGContext) {
         if isMissingSound { drawRules(at: point, in: context) }
+        if let editing = drawing?.editing { drawBox(around: editing, at: point, in: context) }
         if let lit = drawing?.lit { drawLit(lit, at: point, in: context) }
         if let mark = drawing?.mark { draw(mark, at: point, in: context) }
         super.draw(at: point, in: context)
@@ -80,6 +84,44 @@ final class TranscriptFragment: NSTextLayoutFragment {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
         hint.draw(at: CGPoint(x: point.x + bounds.minX + end + Self.hintGap, y: baseline - font.ascender))
         NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func drawBox(around range: NSRange, at point: CGPoint, in context: CGContext) {
+        guard let start else { return }
+        let font = TranscriptLayout.bodyFont
+        let asked = NSRange(location: range.location - start, length: range.length)
+        let lines = textLineFragments.filter { line in
+            let shown = line.characterRange
+            return shown.intersection(asked).map { $0.length > 0 } == true
+                || (asked.length == 0 && shown.location <= asked.location && asked.location <= shown.upperBound)
+        }
+        .map { line in
+            let bounds = line.typographicBounds
+            let baseline = bounds.minY + line.glyphOrigin.y
+            return CGRect(x: bounds.minX, y: baseline - font.ascender, width: 1, height: font.ascender - font.descender)
+        }
+        guard let first = lines.first else { return }
+        let line = font.pointSize * TranscriptLayout.lineHeight
+        let air = max(0, (line - (font.ascender - font.descender)) / 2) + Self.boxOutset.height
+        let text = lines.dropFirst().reduce(first) { $0.union($1) }
+        let column = column
+        let box = CGRect(
+            x: column.minX - Self.boxOutset.width, y: text.minY - air,
+            width: column.width + Self.boxOutset.width * 2, height: text.height + air * 2
+        ).offsetBy(dx: point.x, dy: point.y)
+        let path = CGPath(
+            roundedRect: box, cornerWidth: Radius.control, cornerHeight: Radius.control, transform: nil)
+        context.setFillColor(NSColor(resource: .bgSunken).cgColor)
+        context.addPath(path)
+        context.fillPath()
+        context.setStrokeColor(NSColor(resource: .focus).cgColor)
+        context.setLineWidth(Self.boxLine)
+        context.addPath(
+            CGPath(
+                roundedRect: box.insetBy(dx: -Self.boxLine / 2, dy: -Self.boxLine / 2),
+                cornerWidth: Radius.control + Self.boxLine / 2, cornerHeight: Radius.control + Self.boxLine / 2,
+                transform: nil))
+        context.strokePath()
     }
 
     private func drawLit(_ range: NSRange, at point: CGPoint, in context: CGContext) {

@@ -56,6 +56,7 @@ private struct MeetingPage: View {
     let focusList: () -> Void
     @State private var follower: TranscriptFollower
     @State private var namer: VoiceNamer
+    @State private var corrector: Corrector
 
     init(
         meetings: MeetingsModel, playback: PlaybackModel, meeting: Meeting, navigation: AppNavigation,
@@ -68,9 +69,12 @@ private struct MeetingPage: View {
         self.focusList = focusList
         _follower = State(initialValue: TranscriptFollower(playback: playback, meeting: meeting.id))
         _namer = State(initialValue: VoiceNamer(meetings: meetings, playback: playback, meeting: meeting.id))
+        _corrector = State(initialValue: Corrector(meetings: meetings, playback: playback, meeting: meeting.id))
     }
 
     private var canName: Bool { meetings.canName(meeting.id) }
+
+    private var canCorrect: Bool { meetings.canCorrect(meeting.id) }
 
     private var isImporting: Bool { meetings.jobs[meeting.id]?.isImporting == true }
 
@@ -84,12 +88,23 @@ private struct MeetingPage: View {
                 PlayerBar(playback: playback, meetings: meetings, id: meeting.id)
             },
             layout: meetings.text(of: meeting.id)?.layout,
-            play: play, follower: follower, namer: namer, canName: canName
+            play: play, follower: follower, namer: namer, canName: canName, corrector: corrector,
+            canCorrect: canCorrect,
+            notice: meetings.namesNotSaved[meeting.id].map {
+                AnyView(NotSavedNotice(meetings: meetings, id: meeting.id, text: $0))
+            }
         )
         .background(FollowPlayback(playback: playback, follower: follower))
-        .onAppear { meetings.voiceNamer = namer }
-        .onDisappear(perform: namer.close)
+        .onAppear {
+            meetings.voiceNamer = namer
+            meetings.corrector = corrector
+        }
+        .onDisappear {
+            namer.close()
+            corrector.close()
+        }
         .onChange(of: canName) { Task { MainMenu.refreshShortcuts() } }
+        .onChange(of: canCorrect) { Task { MainMenu.refreshShortcuts() } }
         .task(id: ReadKey(reading: meetings.readingKey(of: meeting), isImporting: isImporting)) {
             guard !isImporting else { return }
             await meetings.read(meeting)
@@ -120,7 +135,13 @@ private struct MeetingHeader: View {
     }
 
     private var origin: String? {
-        (meeting.transcription.result?.engine ?? meetings.text(of: meeting.id)?.engine).map(meetings.origin)
+        let origin = (meeting.transcription.result?.engine ?? meetings.text(of: meeting.id)?.engine)
+            .map(meetings.origin)
+        let corrected = meetings.text(of: meeting.id)?.layout.correctedCount ?? 0
+        guard let origin, corrected > 0 else { return origin }
+        let count =
+            corrected == 1 ? localized("1 passage corrected") : localized("\(corrected) passages corrected")
+        return "\(origin) · \(count)"
     }
 
     var body: some View {
@@ -228,16 +249,57 @@ private struct RecordingNotes: View {
     }
 }
 
+private struct NotSavedNotice: View {
+    let meetings: MeetingsModel
+    let id: UUID
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 9) {
+            StatusIcon(badge: .failure)
+            Text(text)
+                .textStyle(.body)
+                .foregroundStyle(Color(.text))
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                meetings.retryNames(of: id)
+            } label: {
+                Text("Try Again", bundle: .module)
+            }
+            .buttonStyle(.bilby(size: .small))
+            .fixedSize()
+        }
+        .padding(.vertical, 6)
+        .padding(.leading, Spacing.space3)
+        .padding(.trailing, 6)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: Radius.panel)
+            shape.fill(Color(.bgPanel))
+                .shadow(color: Color(.shadow), radius: 16, y: 12)
+            shape.stroke(Color(.separator))
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 private struct VoiceNamesNote: View {
     let meetings: MeetingsModel
     let id: UUID
 
+    private var hasPlayer: Bool {
+        meetings.meeting(id).flatMap(meetings.playable) != nil
+    }
+
     private var text: String? {
-        if let notSaved = meetings.namesNotSaved[id] { return notSaved }
+        if let notSaved = meetings.namesNotSaved[id], !hasPlayer { return notSaved }
         return switch meetings.voiceEditing(of: id)?.state {
-        case .setAside: localized("The names you gave no longer match this transcript: name the voices again.")
-        case .unreadable: localized("Bilby can’t read the voice names right now, so they can’t be changed.")
-        case .newer: localized("The voice names come from a newer Bilby. Update Bilby to see and change them.")
+        case .setAside:
+            localized("What you corrected or named no longer matches this transcript, so it wasn’t applied.")
+        case .unreadable:
+            localized("Bilby can’t read your corrections and voice names right now, so they can’t be changed.")
+        case .newer:
+            localized(
+                "Your corrections and voice names come from a newer Bilby. Update Bilby to see and change them.")
         case .writable, nil: nil
         }
     }
@@ -250,7 +312,7 @@ private struct VoiceNamesNote: View {
                     .textStyle(.body)
                     .foregroundStyle(Color(.text))
                     .fixedSize(horizontal: false, vertical: true)
-                if meetings.namesNotSaved[id] != nil {
+                if meetings.namesNotSaved[id] != nil, !hasPlayer {
                     Button {
                         meetings.retryNames(of: id)
                     } label: {

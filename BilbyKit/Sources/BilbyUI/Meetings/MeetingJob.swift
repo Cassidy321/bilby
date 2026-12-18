@@ -40,6 +40,7 @@ final class MeetingJob {
     private(set) var work: Work
     private var prepared = 0.0
     @ObservationIgnored var isTranscriptionAnnounced = false
+    var isSaving = false
     @ObservationIgnored var task: Task<Void, Never>?
 
     init(id: UUID, turn: Int, engineID: UUID?, importing source: URL? = nil, needsAssembly: Bool = false) {

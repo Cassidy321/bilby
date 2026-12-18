@@ -52,11 +52,19 @@ struct VoiceNames: Equatable, Sendable {
 }
 
 struct Piece: Equatable, Sendable {
+    enum State: Equatable, Sendable {
+        case original
+        case corrected
+        case removed
+    }
+
     let segment: Int
+    var paragraph = 0
     let start: TimeInterval
     let end: TimeInterval
-    let range: NSRange
-    let words: [SpokenWord]
+    var range: NSRange
+    var words: [SpokenWord]
+    var state = State.original
 }
 
 struct Passage: Equatable, Sendable {
@@ -67,12 +75,69 @@ struct Passage: Equatable, Sendable {
     var continues = false
     var pieces: [Piece] = []
 
-    var hasHead: Bool { !continues && (voice != nil || start != nil) }
+    var hasHead: Bool { !continues && !isRemoved && (voice != nil || start != nil) }
+
+    var isRemoved: Bool { !pieces.isEmpty && pieces.allSatisfy { $0.state == .removed } }
+
+    var isCorrected: Bool { !isRemoved && pieces.contains { $0.state != .original } }
 
     static let pause: TimeInterval = 2
     static let longParagraph = 500
 
-    static func passages(of transcript: Transcript) -> [Passage] {
+    static func passages(of transcript: Transcript, corrections: [Int: String] = [:]) -> [Passage] {
+        applying(corrections, to: structure(of: transcript), of: transcript)
+    }
+
+    static func applying(_ corrections: [Int: String], to passages: [Passage], of transcript: Transcript)
+        -> [Passage]
+    {
+        guard !corrections.isEmpty, transcript.timing != .none else { return passages }
+        let lines = CorrectedLines(transcript, corrections: corrections)
+        return headsMoved(passages.map { $0.corrected(by: lines) })
+    }
+
+    private func corrected(by lines: CorrectedLines) -> Passage {
+        guard pieces.contains(where: { lines.isCorrected($0.segment) }) else { return self }
+        var passage = self
+        var parts: [String] = []
+        var length = 0
+        for index in pieces.indices {
+            let piece = pieces[index]
+            let original = (text as NSString).substring(with: piece.range)
+            let shown = lines.isCorrected(piece.segment) ? lines.line(piece.paragraph, of: piece.segment) : original
+            let place = length + (parts.isEmpty || shown.isEmpty ? 0 : 1)
+            passage.pieces[index].range = NSRange(location: place, length: shown.utf16.count)
+            passage.pieces[index].state = shown.isEmpty ? .removed : shown == original ? .original : .corrected
+            passage.pieces[index].words =
+                shown == original
+                ? piece.words.map { word in
+                    var moved = word
+                    moved.range.location += place - piece.range.location
+                    return moved
+                } : []
+            guard !shown.isEmpty else { continue }
+            parts.append(shown)
+            length = place + shown.utf16.count
+        }
+        passage.text = parts.joined(separator: " ")
+        return passage
+    }
+
+    private static func headsMoved(_ passages: [Passage]) -> [Passage] {
+        var moved = passages
+        var turnIsShown = true
+        for index in moved.indices {
+            if !moved[index].continues {
+                turnIsShown = !moved[index].isRemoved
+            } else if !turnIsShown, !moved[index].isRemoved {
+                moved[index].continues = false
+                turnIsShown = true
+            }
+        }
+        return moved
+    }
+
+    static func structure(of transcript: Transcript) -> [Passage] {
         var numbers: [String: Int] = [:]
         var passages: [Passage] = []
         var previous: (segment: Segment, voice: Voice?)?
@@ -107,7 +172,7 @@ struct Passage: Equatable, Sendable {
                 let place = passages[last].text.utf16.count - length
                 passages[last].pieces.append(
                     Piece(
-                        segment: number, start: start, end: max(start, segment.end ?? start),
+                        segment: number, paragraph: index, start: start, end: max(start, segment.end ?? start),
                         range: NSRange(location: place, length: length),
                         words: words.compactMap { word in
                             guard paragraph.startIndex <= word.place.lowerBound,
@@ -135,11 +200,11 @@ struct Passage: Equatable, Sendable {
         return labels
     }
 
-    private static func paragraphs(of segment: Segment) -> [Substring] {
+    static func paragraphs(of segment: Segment) -> [Substring] {
         segment.text.split(whereSeparator: \.isNewline).map(trimmed).filter { !$0.isEmpty }
     }
 
-    private static func trimmed(_ paragraph: Substring) -> Substring {
+    static func trimmed(_ paragraph: Substring) -> Substring {
         var text = paragraph.drop(while: \.isWhitespace)
         while text.last?.isWhitespace == true { text.removeLast() }
         return text
@@ -169,7 +234,7 @@ struct Passage: Equatable, Sendable {
 
     static func plainText(of passages: [Passage], names: VoiceNames = VoiceNames()) -> String {
         var lines: [String] = []
-        for passage in passages {
+        for passage in passages where !passage.isRemoved {
             if !passage.continues, !lines.isEmpty { lines.append("") }
             if passage.hasHead {
                 lines.append([passage.voiceName(names), passage.time].compactMap { $0 }.joined(separator: " · "))

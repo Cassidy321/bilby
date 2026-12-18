@@ -40,7 +40,8 @@ final class PlaybackKeys {
     }
 
     func consumes(_ event: NSEvent, sentTo target: NSWindow?, main window: NSWindow?) -> Bool {
-        if target is VoiceNamePanel, Self.deletesText(event) {
+        if Self.deletesText(event), target is VoiceNamePanel || (target?.firstResponder as? NSText)?.isEditable == true
+        {
             target?.sendEvent(event)
             return true
         }

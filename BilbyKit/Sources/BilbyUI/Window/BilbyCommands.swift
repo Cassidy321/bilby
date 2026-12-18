@@ -187,7 +187,9 @@ private struct MeetingCommands: View {
             deleted == nil ? Text("Delete", bundle: .module) : Text("Delete Forever", bundle: .module)
         }
         .keyboardShortcut(.delete, modifiers: .command)
-        .disabled(meetings.renamingID != nil || meetings.isNamingVoice || deleted == nil && meeting == nil)
+        .disabled(
+            meetings.renamingID != nil || meetings.isNamingVoice || meetings.isCorrecting
+                || deleted == nil && meeting == nil)
     }
 
     private var shown: Meeting? {

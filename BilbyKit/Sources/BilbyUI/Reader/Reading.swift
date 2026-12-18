@@ -5,6 +5,10 @@ import Foundation
 import os
 
 struct TranscriptText: Equatable {
+    let transcript: Transcript
+    let missing: [SoundGap]
+    let corrections: [Int: String]
+    private let structure: [Passage]
     let passages: [Passage]
     let timing: Timing
     let engine: EngineReference
@@ -13,11 +17,25 @@ struct TranscriptText: Equatable {
 
     var names: VoiceNames { layout.names }
 
+    var lines: CorrectedLines { CorrectedLines(transcript, corrections: corrections) }
+
     init(_ transcript: Transcript, missing: [SoundGap] = [], edits: Edits? = nil) {
-        passages = Passage.passages(of: transcript)
+        self.init(
+            transcript, missing: missing, edits: edits, structure: Passage.structure(of: transcript),
+            labels: Passage.labels(of: transcript))
+    }
+
+    private init(
+        _ transcript: Transcript, missing: [SoundGap], edits: Edits?, structure: [Passage],
+        labels: [Voice: VoiceLabel]
+    ) {
+        self.transcript = transcript
+        self.missing = missing
+        self.structure = structure
+        corrections = transcript.timing == .none ? [:] : edits?.corrections ?? [:]
+        passages = Passage.applying(corrections, to: structure, of: transcript)
         timing = transcript.timing
         engine = transcript.engine
-        let labels = Passage.labels(of: transcript)
         self.labels = labels
         let names = edits.map { VoiceNames($0, labels: labels) } ?? VoiceNames()
         layout = TranscriptLayout(passages, missing: missing, names: names)
@@ -29,20 +47,24 @@ struct TranscriptText: Equatable {
         return text
     }
 
+    func corrected(_ edits: Edits) -> TranscriptText {
+        TranscriptText(transcript, missing: missing, edits: edits, structure: structure, labels: labels)
+    }
+
     func voiceName(at time: TimeInterval) -> String? {
         passage(at: time)?.voiceName(names)
     }
 
     func longestPassage(of voice: Voice) -> ClosedRange<TimeInterval>? {
         let root = names.root(of: voice)
-        return passages.filter { $0.voice.map(names.root) == root }
+        return passages.filter { !$0.isRemoved && $0.voice.map(names.root) == root }
             .compactMap { passage in passage.start.map { $0...max($0, passage.end ?? $0) } }
             .max { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }
     }
 
     func passage(at time: TimeInterval) -> Passage? {
         passages.last { passage in
-            guard let start = passage.start else { return false }
+            guard !passage.isRemoved, let start = passage.start else { return false }
             return start...max(start, passage.end ?? start) ~= time
         }
     }
@@ -145,9 +167,10 @@ extension MeetingsModel {
     }
 
     func copyTranscript(of id: UUID) {
+        finishTyping()
         guard let text = text(of: id) else { return }
         pasteboard.clearContents()
-        pasteboard.setString(Passage.plainText(of: text.passages, names: text.names), forType: .string)
+        pasteboard.setString(Passage.plainText(of: text.layout.passages, names: text.names), forType: .string)
         showCopied(id)
         announce(localized("Transcript copied"), .medium)
     }

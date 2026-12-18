@@ -9,6 +9,9 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
     let follower: TranscriptFollower?
     var namer: VoiceNamer?
     var canName = false
+    var corrector: Corrector?
+    var canCorrect = false
+    var notice: AnyView?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -27,6 +30,7 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
         textView.header.setAccessibilityParent(scrollView)
         follower?.reader = textView
         namer?.reader = textView
+        corrector?.reader = textView
         scrollView.scrolledByHand = { [weak textView, weak follower] in
             textView?.pointAt(nil)
             follower?.scrolledByHand()
@@ -41,9 +45,15 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
 
     private func update(_ scrollView: ReaderScrollView, _ coordinator: Coordinator) {
         let textView = coordinator.textView
-        scrollView.show(player, below: follower.map(BackToPlayback.init))
+        scrollView.show(
+            player,
+            below: VStack(spacing: PlayerSize.aboveGap) {
+                notice
+                follower.map(BackToPlayback.init)
+            })
         textView.play = play
         textView.namer = canName ? namer : nil
+        textView.corrector = canCorrect ? corrector : nil
         textView.header.rootView = AnyView(
             header
                 .fixedSize(horizontal: false, vertical: true)
@@ -218,8 +228,17 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     let header = NSHostingView(rootView: AnyView(EmptyView()))
     let drawing = TranscriptDrawing()
     private let startHere = NSHostingView(rootView: AnyView(EmptyView()))
+    let correctionBar = NSHostingView(rootView: AnyView(EmptyView()))
+    let typing = UndoManager()
     private(set) var transcript: TranscriptLayout?
     private var pointedAt: Place?
+    var editing: Editing?
+
+    weak var corrector: Corrector? {
+        didSet {
+            if corrector == nil, oldValue != nil, editing != nil { oldValue?.close() }
+        }
+    }
 
     weak var namer: VoiceNamer? {
         didSet {
@@ -241,7 +260,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     var mark: Mark? {
         get { drawing.mark }
         set {
-            guard newValue != drawing.mark else { return }
+            guard newValue != drawing.mark, editing == nil || newValue == nil else { return }
             color(drawing.mark?.word, isSpoken: false)
             drawing.mark = newValue
             color(newValue?.word, isSpoken: true)
@@ -288,6 +307,9 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         minSize = .zero
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         linkTextAttributes = Self.silent
+        selectedTextAttributes = [
+            .backgroundColor: NSColor.selectedTextBackgroundColor, .foregroundColor: NSColor(resource: .text),
+        ]
         textLayoutManager?.delegate = drawing
         setAccessibilityLabel(localized("Transcript"))
         header.sizingOptions = []
@@ -297,6 +319,10 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         startHere.safeAreaRegions = []
         startHere.isHidden = true
         addSubview(startHere)
+        correctionBar.sizingOptions = [.intrinsicContentSize]
+        correctionBar.safeAreaRegions = []
+        correctionBar.isHidden = true
+        addSubview(correctionBar)
         addTrackingArea(
             NSTrackingArea(
                 rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
@@ -305,8 +331,14 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     }
 
     func show(_ layout: TranscriptLayout?) {
+        if let layout, layout.version == transcript?.version { return }
+        if editing != nil { corrector?.close() }
+        if let layout, layout.version == transcript?.version { return }
         if let layout, let renames = layout.renames, renames.from == transcript?.version {
             return rename(to: layout, renames.changes)
+        }
+        if let layout, let shown = transcript, let changes = layout.changes(from: shown) {
+            return patch(to: layout, changes)
         }
         mark = nil
         pointAt(nil)
@@ -333,6 +365,28 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         namedHead = namedHead.flatMap { head in layout.heads.first { $0.line.location == shift(head.line.location) } }
         light(namedHead)
         mark = kept
+        showHints()
+    }
+
+    private func patch(to layout: TranscriptLayout, _ changes: [Patch]) {
+        let shift = Shift(changes)
+        let kept = mark.map { Mark(ranges: $0.ranges.map { shift($0) }, word: $0.word.map { shift($0) }) }
+        mark = nil
+        pointAt(nil)
+        let selection = selectedRange()
+        if let storage = textStorage {
+            storage.beginEditing()
+            for change in changes.reversed() { storage.replaceCharacters(in: change.range, with: change.text) }
+            storage.endEditing()
+        }
+        transcript = layout
+        namedHead = namedHead.flatMap { head in layout.heads.first { $0.line.location == shift(head.line.location) } }
+        light(namedHead)
+        setSelectedRange(NSRange(location: min(shift(selection.location), textStorage?.length ?? 0), length: 0))
+        mark = kept.flatMap { kept in
+            let length = textStorage?.length ?? 0
+            return kept.ranges.allSatisfy { $0.upperBound <= length } ? kept : nil
+        }
         showHints()
     }
 
@@ -384,16 +438,26 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        if event.clickCount == 1, event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
-            let head = head(at: point), let namer
+        if editing != nil {
+            if isInEditedText(point) { return super.mouseDown(with: event) }
+            corrector?.finish(keeping: true)
+        }
+        if event.clickCount == 1, event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]) {
+            if let head = head(at: point), let namer { return namer.open(head) }
+            if let place = putBack(at: point), let corrector { return corrector.restore(place) }
+        }
+        if event.clickCount == 2, event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
+            let corrector, let (place, word) = correctable(at: point)
         {
-            return namer.open(head)
+            super.mouseDown(with: event)
+            if selectedRange() == word { corrector.begin(at: place, selecting: word) }
+            return
         }
         super.mouseDown(with: event)
     }
 
-    private func redrawText() {
-        for view in subviews where view !== header && view !== startHere {
+    func redrawText() {
+        for view in subviews where view !== header && view !== startHere && view !== correctionBar {
             view.needsDisplay = true
             for paragraph in view.subviews { paragraph.needsDisplay = true }
         }
@@ -411,6 +475,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
 
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
+        guard editing == nil else { return }
         let point = convert(event.locationInWindow, from: nil)
         pointAt(point)
         let hovered = isShown(point) ? head(at: point) : nil
@@ -455,23 +520,49 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let point = convert(event.locationInWindow, from: nil)
+        if editing != nil {
+            if isInEditedText(point) { return super.menu(for: event) }
+            corrector?.finish(keeping: true)
+        }
         let time = linkedTime(at: point)
         let menu = time == nil ? super.menu(for: event) : NSMenu()
-        guard play != nil, let start = time ?? place(at: point)?.start else { return time == nil ? menu : nil }
-        let item = NSMenuItem(
-            title: localized("Play from \(Wording.position(start))"), action: #selector(playFromMenu), keyEquivalent: ""
-        )
-        item.target = self
-        item.representedObject = start
-        if menu?.items.isEmpty == false { menu?.insertItem(.separator(), at: 0) }
-        if time == nil, let head = place(at: point).flatMap(head(of:)), let title = namingTitle(of: head) {
-            let naming = NSMenuItem(title: "\(title)…", action: #selector(nameFromMenu), keyEquivalent: "")
-            naming.target = self
-            naming.representedObject = head.line.location
-            menu?.insertItem(naming, at: 0)
+        var items: [NSMenuItem] = []
+        func add(_ title: String, _ action: Selector, _ value: Any) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = value
+            items.append(item)
         }
-        menu?.insertItem(item, at: 0)
+        if play != nil, let start = time ?? place(at: point)?.start {
+            add(localized("Play from \(Wording.position(start))"), #selector(playFromMenu), start)
+        }
+        if time == nil, let index = placeIndex(at: point), transcript?.places[index].isRemoved == false {
+            if corrector != nil { add(localized("Correct"), #selector(correctFromMenu), index) }
+            add(localized("Copy Passage"), #selector(copyPassage), index)
+        }
+        if time == nil, let head = place(at: point).flatMap(head(of:)), let title = namingTitle(of: head) {
+            if !items.isEmpty { items.append(.separator()) }
+            add("\(title)…", #selector(nameFromMenu), head.line.location)
+        }
+        guard !items.isEmpty else { return time == nil ? menu : nil }
+        if menu?.items.isEmpty == false { items.append(.separator()) }
+        for (index, item) in items.enumerated() { menu?.insertItem(item, at: index) }
         return menu
+    }
+
+    @objc private func correctFromMenu(_ item: NSMenuItem) {
+        (item.representedObject as? Int).map { corrector?.begin(at: $0) }
+    }
+
+    @objc private func copyPassage(_ item: NSMenuItem) {
+        guard let index = item.representedObject as? Int, let layout = transcript,
+            layout.passages.indices.contains(index)
+        else { return }
+        var passage = layout.passages[index]
+        passage.continues = false
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(Passage.plainText(of: [passage], names: layout.names), forType: .string)
     }
 
     @objc private func playFromMenu(_ item: NSMenuItem) {
@@ -508,7 +599,20 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
                     return true
                 })
         }
+        if let corrector, let index = transcript?.placeIndex(at: selectedRange().location) {
+            let isRemoved = transcript?.places[index].isRemoved == true
+            actions.append(
+                NSAccessibilityCustomAction(name: isRemoved ? localized("Put Back") : localized("Correct")) {
+                    isRemoved ? corrector.restore(index) : corrector.begin(at: index)
+                    return true
+                })
+        }
         return actions.isEmpty ? nil : actions
+    }
+
+    override func viewWillMove(toWindow window: NSWindow?) {
+        if window == nil, editing != nil { corrector?.finish(keeping: true) }
+        super.viewWillMove(toWindow: window)
     }
 
     override func clicked(onLink link: Any, at charIndex: Int) {
@@ -518,6 +622,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         placeHeader()
+        placeBar()
         let width = columnWidth
         if let container = textContainer, container.size.width != width {
             container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
