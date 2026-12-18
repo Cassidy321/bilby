@@ -50,6 +50,7 @@ struct MenuPlacement {
     static let field = MenuPlacement(edge: .below, gap: 4, minWidth: 180)
     static let engineButton = MenuPlacement(edge: .above, gap: 6)
     static let speedButton = MenuPlacement(edge: .above, gap: 6, minWidth: 96)
+    static let volumeButton = MenuPlacement(edge: .above, gap: 6)
     static let actionsButton = MenuPlacement(edge: .below, gap: 4, fitsContent: true)
 
     func frame(anchor: CGRect, contentHeight: CGFloat, contentWidth: CGFloat = 0, screen: CGRect) -> CGRect {

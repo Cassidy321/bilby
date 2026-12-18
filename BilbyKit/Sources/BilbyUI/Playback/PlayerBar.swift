@@ -77,6 +77,8 @@ private struct PlayerControls: View {
                     help: localized("Forward 5 s (⌥→)"))
                 SpeedButton(playback: playback)
                     .fixedSize()
+                VolumeButton(playback: playback)
+                    .fixedSize()
                 Spacer(minLength: Spacing.space1)
                 MissingSound(playback: playback, gaps: gaps)
                     .layoutPriority(1)
@@ -149,6 +151,41 @@ private struct SpeedButton: View {
         menu.open(
             SelectOption.entries(options, selection: playback.speed), label: localized("Speed"), placement: .speedButton
         )
+    }
+}
+
+struct VolumeButton: View {
+    let playback: PlaybackModel
+    @State private var bar = VolumePresenter()
+
+    var body: some View {
+        Button(action: showBar) {
+            Image(systemName: Self.symbol(for: playback.volume), variableValue: playback.volume)
+                .icon(15)
+                .frame(width: PlayerSize.volumeIcon)
+        }
+        .foregroundStyle(Color(.text))
+        .buttonStyle(.player(isOpen: bar.isOpen))
+        .menuAnchor(bar)
+        .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
+            showBar()
+            return .handled
+        }
+        .help(Text("Volume", bundle: .module))
+        .accessibilityLabel(Text("Volume", bundle: .module))
+        .accessibilityValue(Wording.percent(playback.volume))
+        .accessibilityHint(Text("Opens a slider", bundle: .module))
+        .accessibilityAdjustableAction { direction in
+            playback.change(volumeBy: direction == .increment ? 1 : -1)
+        }
+    }
+
+    nonisolated static func symbol(for volume: Double) -> String {
+        volume > 0 ? "speaker.wave.3.fill" : "speaker.slash.fill"
+    }
+
+    private func showBar() {
+        bar.open(for: playback)
     }
 }
 

@@ -31,6 +31,7 @@ public final class PlaybackModel {
     }
 
     static let step: TimeInterval = 5
+    static let volumeStep = 0.1
     private static let endMargin: TimeInterval = 0.05
     private static let passageRestart: TimeInterval = 1.5
 
@@ -40,6 +41,7 @@ public final class PlaybackModel {
     private(set) var position: TimeInterval = 0
     private(set) var length: TimeInterval = 0
     private(set) var rate: Double
+    private(set) var volume: Double
     private(set) var moves = 0
     var scrubbed: TimeInterval?
     private let meetings: MeetingsModel
@@ -51,6 +53,8 @@ public final class PlaybackModel {
         self.meetings = meetings
         self.player = player
         rate = meetings.playbackMemory.rate
+        volume = meetings.playbackMemory.volume
+        player.change(gain: Self.gain(of: volume))
         player.ticked = { [weak self] in self?.follow($0) }
         player.stopped = { [weak self] in self?.stopped($0) }
         meetings.recordingStarts = { [weak self] in self?.giveWayToRecording() }
@@ -179,6 +183,22 @@ public final class PlaybackModel {
         self.rate = rate
         meetings.playbackMemory.keep(rate: rate)
         if isSounding { player.change(rate: rate) }
+    }
+
+    func change(volume: Double) {
+        let volume = (min(max(volume, 0), 1) * 100).rounded() / 100
+        guard volume != self.volume else { return }
+        self.volume = volume
+        meetings.playbackMemory.keep(volume: volume)
+        player.change(gain: Self.gain(of: volume))
+    }
+
+    func change(volumeBy steps: Int) {
+        change(volume: volume + Double(steps) * Self.volumeStep)
+    }
+
+    nonisolated static func gain(of volume: Double) -> Double {
+        volume * volume
     }
 
     var currentPosition: TimeInterval {
