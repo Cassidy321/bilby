@@ -251,6 +251,31 @@ struct RecordingAssemblerTests {
         for file in ["microphone.m4a", "audio.m4a"] { #expect(try call.audio(file).hasClick(at: 1.5)) }
     }
 
+    @Test(arguments: [false, true]) func aCallNeverHeardIsOnlyKeptAfterACrashIfItsTrackIsSilent(
+        soundAtTheEnd: Bool
+    ) async throws {
+        let call = try await RecordedCall.start()
+        try await call.record(.microphone, at: 0.5, Sound.clicks(12, at: [1]))
+        try await call.record(.system, at: 0.5, soundAtTheEnd ? Sound.clicks(12, at: [11.9]) : Sound.silence(12))
+        try await call.store.updateRecording(call.id) { $0.heardNothingFromTheCall = true }
+
+        try await RecordingAssembler(store: call.store).assemble(call.id)
+
+        let recording = try await call.store.recording(for: call.id)
+        #expect(recording.stopReason == .interrupted)
+        #expect(recording.heardNothingFromTheCall == !soundAtTheEnd)
+    }
+
+    @Test func aCrashNeverMakesUpACallNeverHeard() async throws {
+        let call = try await RecordedCall.start()
+        try await call.record(.microphone, at: 0.5, Sound.clicks(3, at: [1]))
+        try await call.record(.system, at: 0.5, Sound.silence(3))
+
+        try await RecordingAssembler(store: call.store).assemble(call.id)
+
+        #expect(try await !call.store.recording(for: call.id).heardNothingFromTheCall)
+    }
+
     @Test func aRecordingWithoutAMicrophoneStillHasTheCall() async throws {
         let call = try await RecordedCall.start()
         try await call.record(.system, at: 0.5, Sound.clicks(3, at: [1]))

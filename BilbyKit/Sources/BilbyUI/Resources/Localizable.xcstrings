@@ -3433,6 +3433,16 @@
         }
       }
     },
+    "Nothing heard from the call: only your voice was recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien entendu de l’appel : seule ta voix est enregistrée."
+          }
+        }
+      }
+    },
     "Nothing heard since the start" : {
       "localizations" : {
         "fr" : {

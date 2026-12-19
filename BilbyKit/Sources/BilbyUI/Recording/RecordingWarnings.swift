@@ -84,6 +84,8 @@ extension RecordingText {
             return localized("The recording was cut off at \(Wording.clock(end)).")
         case .outOfSpace(let end):
             return localized("The recording stopped at \(Wording.clock(end)): there wasn’t enough space left.")
+        case .callNeverHeard:
+            return localized("Nothing heard from the call: only your voice was recorded.")
         case .voiceMissing(let spans, let isForLackOfMicrophone, let isCallComplete):
             let missing =
                 isForLackOfMicrophone

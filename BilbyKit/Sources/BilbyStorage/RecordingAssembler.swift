@@ -57,7 +57,11 @@ public struct RecordingAssembler: Sendable {
         }
         guard source.duration > 0 else { throw AudioTranscoderError.noAudioTrack }
         if !recording.hasStopped {
-            try await store.updateRecording(id) { $0.stop(.interrupted, at: source.duration) }
+            let callWasHeard = try recording.heardNothingFromTheCall && source.hasSound(on: .system)
+            try await store.updateRecording(id) {
+                $0.stop(.interrupted, at: source.duration)
+                if callWasHeard { $0.heardNothingFromTheCall = false }
+            }
         }
         try reached(.closed)
 
@@ -143,6 +147,10 @@ struct RecordingSource: Equatable, Sendable {
 
     var duration: TimeInterval {
         tracks.values.joined().map(\.end).max() ?? 0
+    }
+
+    func hasSound(on track: Recording.Track) throws -> Bool {
+        try tracks[track, default: []].contains { try $0.hasSound() }
     }
 }
 

@@ -545,6 +545,65 @@ struct CallRecorderTests {
         await eventually("the silence is published") { hearsNothing(statuses.last) }
     }
 
+    private func heardNothingIsSaved(_ id: UUID) async -> Bool {
+        (try? await recording(id).heardNothingFromTheCall) == true
+    }
+
+    @Test func aCallNeverHeardIsSavedAsSoonAsItIsSaidAndKeptAtTheStop() async throws {
+        let (recorder, statuses) = try await silentCall(FakeCalls.zoom)
+        await eventually("the call is found") { await recorder.callSince == 0 }
+        await eventually("the meeting is published") { statuses.last != nil }
+        let id = try #require(statuses.last?.meeting)
+        await tick(to: 44.9)
+        await tick(to: 44.95)
+        #expect(await !heardNothingIsSaved(id))
+
+        await tick(to: 45.0)
+        await tick(to: 45.05)
+
+        await eventually("the silence is saved") { await heardNothingIsSaved(id) }
+        #expect(try await recording(id).stopReason == nil)
+        try await recorder.stop()
+        #expect(try await recording(id).stopReason == .user)
+        #expect(await heardNothingIsSaved(id))
+    }
+
+    @Test(arguments: [44.9, 100.0]) func onlyACallSilentForItsWholeGraceIsSavedAsNeverHeard(
+        stop: Double
+    ) async throws {
+        let (recorder, statuses) = try await silentCall(stop > 45 ? nil : FakeCalls.zoom)
+        await eventually("the meeting is published") { statuses.last != nil }
+        let id = try #require(statuses.last?.meeting)
+
+        await tick(to: stop)
+        await tick(to: stop + 0.01)
+        try await recorder.stop()
+
+        #expect(try await recording(id).stopReason == .user)
+        #expect(await !heardNothingIsSaved(id))
+    }
+
+    @Test func aCallHeardAfterTheAlertIsNoLongerSavedAsNeverHeard() async throws {
+        let someoneSpeaks = Flag(false)
+        taps.then(
+            .init(buffers: [.level(0, at: 0, frames: 100), .level(0.25, at: 50, frames: 100, once: someoneSpeaks)]))
+        let (recorder, statuses) = try await silentCall(FakeCalls.zoom)
+        await eventually("the meeting is published") { statuses.last != nil }
+        let id = try #require(statuses.last?.meeting)
+        await tick(to: 45.0)
+        await tick(to: 45.05)
+        await eventually("the silence is saved") { await heardNothingIsSaved(id) }
+
+        someoneSpeaks.set(true)
+
+        await eventually("the sound is saved") {
+            await tick(to: timer.now + 0.05)
+            return (try? await recording(id).heardNothingFromTheCall) == false
+        }
+        try await recorder.stop()
+        #expect(await !heardNothingIsSaved(id))
+    }
+
     @Test func mutingLeavesAGapAndTheCallGoesOn() async throws {
         taps.then(.init(buffers: [.level(0.5, at: 0.2, frames: 300)]))
         let recorder = recorder()

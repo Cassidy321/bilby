@@ -34,6 +34,28 @@ struct RecordingTests {
             try BilbyJSON.decoder().decode(Recording.self, from: BilbyJSON.encoder().encode(recording)) == recording)
     }
 
+    @Test func aCallNeverHeardIsWrittenOnlyWhenItIsTrue() throws {
+        var recording = Recording(startedAt: startedAt)
+        let quiet = try #require(String(data: BilbyJSON.encoder().encode(recording), encoding: .utf8))
+        #expect(!quiet.contains("heardNothingFromTheCall"))
+
+        recording.heardNothingFromTheCall = true
+        let data = try BilbyJSON.encoder().encode(recording)
+
+        #expect(String(data: data, encoding: .utf8)?.contains(#""heardNothingFromTheCall" : true"#) == true)
+        #expect(try BilbyJSON.decoder().decode(Recording.self, from: data).heardNothingFromTheCall)
+    }
+
+    @Test func aRecordingWrittenBeforeTheFieldWasHeard() throws {
+        let json =
+            #"{"formatVersion":1,"startedAt":"2026-12-14T10:42:07Z","stopReason":"user","segments":[],"gaps":[]}"#
+
+        let recording = try BilbyJSON.decoder().decode(Recording.self, from: Data(json.utf8))
+
+        #expect(!recording.heardNothingFromTheCall)
+        #expect(recording.stopReason == .user)
+    }
+
     @Test func aRecordingInProgressHasNoStopReasonAndItsOpenGapNoEnd() throws {
         var recording = Recording(startedAt: startedAt)
         _ = try recording.openSegment(.microphone, at: 0)

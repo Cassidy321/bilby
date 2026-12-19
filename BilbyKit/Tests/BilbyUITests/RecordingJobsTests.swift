@@ -89,7 +89,9 @@ struct RecordingJobsTests {
         await model.load()
     }
 
-    private func record(stopped: Bool = true, seconds: Double = 2) async throws -> Meeting {
+    private func record(
+        stopped: Bool = true, seconds: Double = 2, callIsSilent: Bool = false
+    ) async throws -> Meeting {
         let recording = Recording(startedAt: .now)
         let meeting = Meeting.recorded(recording, title: "Appel")
         try await store.create(meeting, recording: recording)
@@ -100,7 +102,8 @@ struct RecordingJobsTests {
                 try Data(count: TrackSegment.headerSize).write(to: file)
                 continue
             }
-            try TestAudio.tonesWithSilence(at: file, parts: [(seconds, true)], channels: 1)
+            let isLoud = track == .microphone || !callIsSilent
+            try TestAudio.tonesWithSilence(at: file, parts: [(seconds, isLoud)], channels: 1)
         }
         if stopped { try await store.updateRecording(meeting.id) { $0.stop(.user, at: seconds) } }
         return meeting
@@ -182,6 +185,22 @@ struct RecordingJobsTests {
         let start = BilbyJSON.wholeSeconds(meeting.createdAt)
         #expect(model.notes(of: meeting.id) == [.interrupted(at: start.addingTimeInterval(found.duration))])
         #expect(found.duration > 0)
+    }
+
+    @Test func aCallNeverHeardBeforeACrashIsStillSaid() async throws {
+        let meeting = try await record(stopped: false, callIsSilent: true)
+        try await store.updateRecording(meeting.id) { $0.heardNothingFromTheCall = true }
+        await load()
+        try await wait { model.jobs.isEmpty }
+
+        let found = try #require(model.meeting(meeting.id))
+        await model.read(found)
+
+        let start = BilbyJSON.wholeSeconds(meeting.createdAt)
+        #expect(
+            model.notes(of: meeting.id) == [
+                .interrupted(at: start.addingTimeInterval(found.duration)), .callNeverHeard,
+            ])
     }
 
     @Test func theNotesFollowTheMeetingIntoTheTrashAndBack() async throws {

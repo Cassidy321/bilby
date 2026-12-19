@@ -43,6 +43,11 @@ public struct Recording: Codable, Hashable, Sendable {
     public private(set) var stopReason: StopReason?
     public private(set) var segments: [Segment]
     public private(set) var gaps: [Gap]
+    public var heardNothingFromTheCall: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case formatVersion, startedAt, stopReason, segments, gaps, heardNothingFromTheCall
+    }
 
     public init(startedAt: Date) {
         self.formatVersion = Self.currentFormatVersion
@@ -50,6 +55,18 @@ public struct Recording: Codable, Hashable, Sendable {
         self.stopReason = nil
         self.segments = []
         self.gaps = []
+        self.heardNothingFromTheCall = false
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        formatVersion = try container.decode(Int.self, forKey: .formatVersion)
+        startedAt = try container.decode(Date.self, forKey: .startedAt)
+        stopReason = try container.decodeIfPresent(StopReason.self, forKey: .stopReason)
+        segments = try container.decode([Segment].self, forKey: .segments)
+        gaps = try container.decode([Gap].self, forKey: .gaps)
+        heardNothingFromTheCall =
+            try container.decodeIfPresent(Bool.self, forKey: .heardNothingFromTheCall) ?? false
     }
 
     public var isReadOnly: Bool {
@@ -112,6 +129,7 @@ public struct Recording: Codable, Hashable, Sendable {
         try container.encodeIfPresent(stopReason, forKey: .stopReason)
         try container.encode(segments, forKey: .segments)
         try container.encode(gaps, forKey: .gaps)
+        if heardNothingFromTheCall { try container.encode(true, forKey: .heardNothingFromTheCall) }
     }
 }
 

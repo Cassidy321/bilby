@@ -48,6 +48,7 @@ public actor CallRecorder {
     private var call: OngoingCall?
     private(set) var callSince: TimeInterval?
     private var system = SystemTrack.Snapshot()
+    private var savedHeardNothing = false
     private var sleepAssertion: UInt32?
     private var bytesWritten: Int64 = 0
     private var available: Int64?
@@ -195,7 +196,11 @@ public actor CallRecorder {
             folderLock = nil
             publisher.finish()
         }
-        try await store.updateRecording(session.meeting) { $0.stop(reason, at: end) }
+        let heardNothing = heardNothingFromTheCall(in: await session.system.snapshot, at: end)
+        try await store.updateRecording(session.meeting) {
+            $0.stop(reason, at: end)
+            $0.heardNothingFromTheCall = heardNothing
+        }
     }
 
     private func muting(at reading: HostTimeReading) {
@@ -307,7 +312,25 @@ public actor CallRecorder {
         guard case .recording = phase, let session else { return false }
         system = await session.system.snapshot
         publish()
+        await save(heardNothing: heardNothingFromTheCall(in: system, at: now(in: session)), in: session)
         return true
+    }
+
+    private func save(heardNothing: Bool, in session: Session) async {
+        guard case .recording = phase, heardNothing != savedHeardNothing else { return }
+        savedHeardNothing = heardNothing
+        do {
+            try await store.updateRecording(session.meeting) { recording in
+                if !recording.hasStopped { recording.heardNothingFromTheCall = heardNothing }
+            }
+        } catch {
+            logger.error("Silence of the call not saved: \(logDescription(of: error), privacy: .public)")
+        }
+    }
+
+    private func heardNothingFromTheCall(in system: SystemTrack.Snapshot, at time: TimeInterval) -> Bool {
+        guard system.heardNothing, let callSince else { return false }
+        return time - callSince >= devices.silenceGrace / .seconds(1)
     }
 
     private func housekeep() async -> Bool {
@@ -386,9 +409,7 @@ public actor CallRecorder {
 
     private func alerts(at now: TimeInterval, in session: Session) -> [CallAlert] {
         var alerts: [CallAlert] = []
-        if system.heardNothing, let callSince, now - callSince >= devices.silenceGrace / .seconds(1) {
-            alerts.append(.heardNothingFromTheCall)
-        }
+        if heardNothingFromTheCall(in: system, at: now) { alerts.append(.heardNothingFromTheCall) }
         if let microphoneChange { alerts.append(microphoneChange) }
         if case .lost(let since) = microphoneState { alerts.append(.microphoneLost(since: since)) }
         if builtInSpeakers { alerts.append(.builtInSpeakers) }
