@@ -48,6 +48,8 @@ public final class MeetingsModel {
     @ObservationIgnored var namesConsented: Set<UUID> = []
     @ObservationIgnored var afterLosingNames: LosingNames?
     @ObservationIgnored var namesScan: Task<Void, Never>?
+    @ObservationIgnored var hasScannedNames = false
+    @ObservationIgnored var announcedOnReading: ChangeToAnnounce?
     @ObservationIgnored var endTyping: (() -> Void)?
     @ObservationIgnored weak var voiceNamer: VoiceNamer?
     @ObservationIgnored weak var corrector: Corrector?
@@ -351,7 +353,7 @@ public final class MeetingsModel {
     func waitingForKey(of engine: Engine) -> [Meeting] {
         meetings.filter { meeting in
             jobs[meeting.id] == nil && cause(of: meeting) == .key(account: engine.accountID)
-                && mayTranscribe(meeting.id, with: engines.engine(meeting.transcription.engineID))
+                && mayTranscribe(meeting.id, with: engines.engine(meeting.transcription.engineID), whenUnread: false)
         }
     }
 

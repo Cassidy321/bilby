@@ -1667,6 +1667,26 @@
         }
       }
     },
+    "Can’t redo while this meeting is being transcribed again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de rétablir pendant que cette réunion est retranscrite"
+          }
+        }
+      }
+    },
+    "Can’t undo while this meeting is being transcribed again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’annuler pendant que cette réunion est retranscrite"
+          }
+        }
+      }
+    },
     "Change Key…" : {
       "localizations" : {
         "fr" : {
