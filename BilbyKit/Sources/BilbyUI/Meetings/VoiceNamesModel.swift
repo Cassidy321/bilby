@@ -10,6 +10,12 @@ struct SuggestedName: Hashable {
     let isHere: Bool
 }
 
+struct ChangeToAnnounce {
+    let id: UUID
+    let previous: Edits
+    let announcing: String?
+}
+
 struct LosingNames {
     let id: UUID
     let microphoneName: String?
@@ -93,20 +99,59 @@ extension MeetingsModel {
         _ id: UUID, from previous: Edits, to edits: Edits, undoName: String, announcing: String? = nil,
         undone: String? = nil, redone: String? = nil
     ) {
-        show(edits, of: id, announcing: announcing)
+        if reading?.key.id == id {
+            show(edits, of: id, announcing: announcing)
+        } else {
+            bringIntoView(id)
+            announcedOnReading = ChangeToAnnounce(id: id, previous: previous, announcing: announcing)
+        }
         registerUndo(undoName, for: id, ofEdits: true) { model in
-            guard model.meeting(id) != nil, model.jobs[id] == nil else { return }
-            model.change(
-                id, from: edits, to: previous, undoName: undoName, announcing: undone, undone: redone, redone: undone)
+            model.step(undoName, of: id) { model in
+                model.change(
+                    id, from: edits, to: previous, undoName: undoName, announcing: undone, undone: redone,
+                    redone: undone)
+            }
         }
         save(edits, of: id)
+    }
+
+    private func bringIntoView(_ id: UUID) {
+        show(.meetings)
+        open(id)
+    }
+
+    func step(_ name: String, of id: UUID, _ apply: @escaping @MainActor (MeetingsModel) -> Void) {
+        guard meeting(id) != nil else { return }
+        guard jobs[id] != nil else { return apply(self) }
+        let isRedo = undoManager?.isRedoing == true
+        if reading?.key.id != id { bringIntoView(id) }
+        announce(
+            isRedo
+                ? localized("Can’t redo while this meeting is being transcribed again")
+                : localized("Can’t undo while this meeting is being transcribed again"), .medium)
+        keepStep(name, of: id, onRedo: isRedo) { $0.step(name, of: id, apply) }
+    }
+
+    private func keepStep(
+        _ name: String, of id: UUID, onRedo: Bool, _ step: @escaping @MainActor (MeetingsModel) -> Void
+    ) {
+        Task {
+            guard let undoManager, meeting(id) != nil else { return }
+            undoManager.beginUndoGrouping()
+            if onRedo {
+                registerUndo(name, for: id, ofEdits: true) { $0.registerUndo(name, for: id, ofEdits: true, step) }
+            } else {
+                registerUndo(name, for: id, ofEdits: true, step)
+            }
+            undoManager.endUndoGrouping()
+            if onRedo { undoManager.undo() }
+        }
     }
 
     private func show(_ edits: Edits, of id: UUID, announcing: String?) {
         guard var shown = reading, shown.key.id == id, var voices = shown.voices,
             case .text(let text) = shown.content, voices.edits.transcriptCreatedAt == edits.transcriptCreatedAt
         else { return }
-        let before = text.names
         let after = VoiceNames(edits, labels: text.labels)
         let corrects = voices.edits.segments != edits.segments
         voices.edits = edits
@@ -114,11 +159,16 @@ extension MeetingsModel {
         let renamed = corrects ? text.corrected(edits) : text.renamed(after)
         shown.content = .text(renamed)
         show(shown)
+        announceChange(from: text.names, in: renamed, announcing: announcing)
+    }
+
+    func announceChange(from before: VoiceNames, in text: TranscriptText, announcing: String?) {
         if let announcing { return announce(announcing, .medium) }
+        let after = text.names
         var told = Set<String>()
         for voice in text.labels.keys.sorted(by: { $0.rank < $1.rank })
         where before.name(of: voice) != after.name(of: voice) {
-            let count = renamed.layout.turnCount(of: voice)
+            let count = text.layout.turnCount(of: voice)
             let (old, new) = (before.name(of: voice), after.name(of: voice))
             guard told.insert("\(old)\n\(new)").inserted else { continue }
             announce(
@@ -207,6 +257,7 @@ extension MeetingsModel {
             for (id, stored) in written where writtenEdits[id] == nil {
                 writtenEdits[id] = stored
             }
+            hasScannedNames = true
         }
         namesScan = scan
         await scan.value
@@ -252,7 +303,7 @@ extension MeetingsModel {
             case .edits(let written)?: edits = written
             case .doesNotFit?, .unreadable?, .newer?: return true
             case .absent?: return false
-            case nil: return namesScan == nil ? nil : false
+            case nil: return hasScannedNames ? false : nil
             }
         }
         return edits.losesWorkWhenTranscribedAgain || (lacksTimes && edits.name(of: .microphone) != nil)
@@ -309,9 +360,9 @@ extension MeetingsModel {
         afterLosingNames = nil
     }
 
-    func mayTranscribe(_ id: UUID, with engine: Engine?) -> Bool {
+    func mayTranscribe(_ id: UUID, with engine: Engine?, whenUnread: Bool = true) -> Bool {
         let lacksTimes = engine.map(engines.lacksTimes) ?? false
-        return namesConsented.contains(id) || risksNames(id, lacksTimes: lacksTimes) != true
+        return namesConsented.contains(id) || risksNames(id, lacksTimes: lacksTimes).map { !$0 } ?? whenUnread
     }
 
     private func knownEdits(of id: UUID) -> Edits? {

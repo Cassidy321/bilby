@@ -67,7 +67,8 @@ struct CorrectingTests {
 
     @discardableResult
     private func stored(
-        _ title: String = "Appel", timing: Timing = .segment, edits: Edits? = nil, at date: Date? = nil
+        _ title: String = "Appel", timing: Timing = .segment, edits: Edits? = nil, at date: Date? = nil,
+        failing engine: Engine? = nil
     ) async throws -> UUID {
         let date = date ?? created
         var meeting = Meeting(title: title, createdAt: date, origin: Origin(kind: .recorded), duration: 60)
@@ -75,7 +76,7 @@ struct CorrectingTests {
             createdAt: date, engine: EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m"),
             timing: timing, segments: call)
         meeting.transcription = TranscriptionStatus(
-            state: .done,
+            state: engine == nil ? .done : .failed, error: engine == nil ? nil : .unauthorized, engineID: engine?.id,
             result: TranscriptionResult(
                 engine: transcript.engine, timing: timing, voices: transcript.voices, finishedAt: date, elapsed: 1))
         try await store.create(meeting)
@@ -333,6 +334,134 @@ struct CorrectingTests {
         answer(engines.account(for: engine)?.host ?? "", status: 200)
         model.saveKey("new-key", andRetryWith: engine)
         #expect(model.jobs.isEmpty)
+    }
+
+    @Test func transcribingAgainWhileTheLaunchScanRunsReadsTheCorrectionsFirst() async throws {
+        _ = addEngine()
+        let id = try await stored(edits: Edits(transcriptCreatedAt: created).correcting(0, to: "On attend Mahaut."))
+        model.namesScan = Task {}
+        await model.load()
+        let navigation = AppNavigation()
+
+        model.retranscribe(id, navigation: navigation)
+
+        try await wait { navigation.dialog != nil || !model.jobs.isEmpty }
+        #expect(navigation.dialog == .loseVoiceNames(id))
+        #expect(model.afterLosingNames?.corrections == 1)
+        #expect(model.jobs.isEmpty)
+    }
+
+    @Test func aNewKeyWhileTheLaunchScanRunsLeavesUnreadCorrectionsAlone() async throws {
+        let engine = addEngine()
+        let id = try await stored(
+            edits: Edits(transcriptCreatedAt: created).correcting(0, to: "On attend Mahaut."), failing: engine)
+        model.namesScan = Task {}
+        await model.load()
+
+        model.saveKey("new-key", andRetryWith: engine)
+
+        #expect(model.jobs[id] == nil)
+    }
+
+    @Test func aNewKeyStillRestartsAMeetingWithNothingToLoseOnceScanned() async throws {
+        let engine = addEngine()
+        let id = try await stored(failing: engine)
+        await model.load()
+
+        model.saveKey("new-key", andRetryWith: engine)
+
+        #expect(model.jobs[id] != nil)
+    }
+
+    private func retranscribing(_ id: UUID) throws -> String {
+        let engine = try #require(engines.defaultEngine)
+        let host = try #require(engines.account(for: engine)?.host)
+        StubProtocol.hold(host: host)
+        let navigation = AppNavigation()
+        model.retranscribe(id, navigation: navigation)
+        navigation.finishDialog()
+        model.loseNames(of: id)
+        return host
+    }
+
+    @Test func undoDuringATranscriptionKeepsTheStepForAfterwards() async throws {
+        model.undoManager = undo
+        let id = try await transcribed()
+        undoable { model.correct(0, of: id, to: "Bonjour.") }
+        let host = try retranscribing(id)
+        defer { StubProtocol.release(host: host) }
+        #expect(model.jobs[id] != nil)
+
+        undo.undo()
+
+        #expect(passages(id).first == "Bonjour.")
+        #expect(said.withLock { $0 }.last == localized("Can’t undo while this meeting is being transcribed again"))
+        try await wait { undo.canUndo }
+        #expect(undo.undoActionName == localized("Correction"))
+        model.cancel(id)
+        try await wait { model.jobs.isEmpty }
+        undo.undo()
+        #expect(passages(id).first == "Hello")
+        #expect(said.withLock { $0 }.last == localized("Undone: correction"))
+    }
+
+    @Test func redoDuringATranscriptionKeepsTheStepForAfterwards() async throws {
+        model.undoManager = undo
+        let id = try await transcribed()
+        undoable { model.correct(0, of: id, to: "Bonjour.") }
+        undo.undo()
+        let host = try retranscribing(id)
+        defer { StubProtocol.release(host: host) }
+
+        undo.redo()
+
+        #expect(passages(id).first == "Hello")
+        #expect(said.withLock { $0 }.last == localized("Can’t redo while this meeting is being transcribed again"))
+        try await wait { undo.canRedo }
+        model.cancel(id)
+        try await wait { model.jobs.isEmpty }
+        undo.redo()
+        #expect(passages(id).first == "Bonjour.")
+    }
+
+    @Test func undoingAStepOfAnotherMeetingShowsThatMeetingFirst() async throws {
+        model.undoManager = undo
+        let first = try await stored("Premier")
+        let second = try await stored("Second", at: created.addingTimeInterval(60))
+        await model.load()
+        try await show(first)
+        undoable { model.correct(0, of: first, to: "On attend Mahaut. Ensuite on signe.") }
+        try await show(second)
+
+        undo.undo()
+
+        #expect(model.selectedID == first)
+        await model.read(try #require(model.meeting(first)))
+        #expect(passages(first).first == "On attend la réponse de Mao. Ensuite on signe.")
+        #expect(said.withLock { $0 }.last == localized("Undone: correction"))
+        #expect(try await onDisk(first)?.segments.isEmpty == true)
+        #expect(passages(second).isEmpty)
+    }
+
+    @Test func undoingANameOfAnotherMeetingSaysTheNamesOnceItIsShown() async throws {
+        model.undoManager = undo
+        let first = try await stored("Premier")
+        let second = try await stored("Second", at: created.addingTimeInterval(60))
+        await model.load()
+        try await show(first)
+        let voice = try #require(model.text(of: first)?.labels.keys.first { $0 != .me })
+        undoable { model.name(voice, of: first, as: "Camille") }
+        try await show(second)
+        let before = said.withLock { $0 }.count
+
+        undo.undo()
+        await model.read(try #require(model.meeting(first)))
+
+        #expect(model.selectedID == first)
+        #expect(model.text(of: first)?.names.isNamed(voice) == false)
+        let told = said.withLock { $0 }.dropFirst(before)
+        #expect(told.count == 1)
+        #expect(told.first?.hasPrefix("Camille") == true)
     }
 
     @Test func aStartedSaveCannotBeCancelledAnymore() async throws {

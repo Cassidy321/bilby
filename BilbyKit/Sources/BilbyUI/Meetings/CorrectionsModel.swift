@@ -32,10 +32,11 @@ extension MeetingsModel {
         let name = localized("Correction")
         registerUndo(name, for: id, ofEdits: true) { model in
             model.registerUndo(name, for: id, ofEdits: true) { model in
-                guard model.meeting(id) != nil, model.jobs[id] == nil else { return }
-                model.change(
-                    id, from: current, to: edits, undoName: name, announcing: localized("Redone: correction"),
-                    undone: localized("Undone: correction"), redone: localized("Redone: correction"))
+                model.step(name, of: id) { model in
+                    model.change(
+                        id, from: current, to: edits, undoName: name, announcing: localized("Redone: correction"),
+                        undone: localized("Undone: correction"), redone: localized("Redone: correction"))
+                }
             }
         }
         undoManager.undo()

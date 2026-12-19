@@ -145,6 +145,15 @@ extension MeetingsModel {
             reading.notes = RecordingNote.notes(of: recording, lasting: length, missing: gaps, heard: heard)
         }
         show(reading)
+        guard let change = announcedOnReading else { return }
+        announcedOnReading = nil
+        guard change.id == meeting.id else { return }
+        if case .text(let text) = content {
+            announceChange(
+                from: VoiceNames(change.previous, labels: text.labels), in: text, announcing: change.announcing)
+        } else if let announcing = change.announcing {
+            announce(announcing, .medium)
+        }
     }
 
     func readingKey(of meeting: Meeting) -> Reading.Key {
