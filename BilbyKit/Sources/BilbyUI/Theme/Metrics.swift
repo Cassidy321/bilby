@@ -37,8 +37,13 @@ enum ReaderSize {
     static let keptOnPage: CGFloat = 20
     static let startHere: CGFloat = 20
     static let startHereGap: CGFloat = 5
-    static let namePanel: CGFloat = 292
-    static let namePanelShift: CGFloat = 6
+    static let panel: CGFloat = 292
+    static let panelShift: CGFloat = 6
+    static let engineTitleGap: CGFloat = 2
+    static let engineTitleHeight: CGFloat = 15
+    static let engineFootGap: CGFloat = 10
+    static let engineTextLeading: CGFloat = 4
+    static let engineTextHeight: CGFloat = 240
     static let nameRow: CGFloat = 27
     static let nameRowInset: CGFloat = 13
 }

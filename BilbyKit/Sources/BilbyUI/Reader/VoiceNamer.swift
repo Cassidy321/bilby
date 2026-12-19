@@ -42,7 +42,7 @@ final class VoiceNamer {
     let meetings: MeetingsModel
     let playback: PlaybackModel
     let meeting: UUID
-    private var session: NamingSession?
+    private var session: PanelSession?
 
     init(meetings: MeetingsModel, playback: PlaybackModel, meeting: UUID) {
         self.meetings = meetings
@@ -64,15 +64,22 @@ final class VoiceNamer {
         else { return }
         reader.showNow(head.line)
         reader.layoutSubtreeIfNeeded()
-        guard let window = reader.window, let frame = reader.nameFrame(of: head) else { return }
+        guard let window = reader.window, let anchor = reader.panelAnchor(of: head.name) else { return }
         let draft = NamingDraft(
             voice: head.voice, names: text.names, passages: text.layout.turnCount(of: head.voice),
             sample: text.longestPassage(of: head.voice))
-        let anchor = window.convertToScreen(reader.convert(frame, to: nil)).offsetBy(
-            dx: -ReaderSize.namePanelShift, dy: 0)
-        let session = NamingSession(
-            namer: self, draft: draft, head: index, anchor: anchor, floor: floor(of: reader, in: window),
-            parent: window)
+        let session = PanelSession(
+            label: localized("Name this voice"), takesTyping: true, anchor: anchor, floor: reader.panelFloor,
+            parent: window
+        ) { [weak self] keeping, byKeyboard in
+            self?.ended(draft, head: index, keeping: keeping, byKeyboard: byKeyboard)
+        }
+        session.setContent(
+            VoiceNameView(namer: self, draft: draft) { [weak session] keeping in
+                session?.end(keeping: keeping, byKeyboard: true)
+            } resized: { [weak session] height in
+                session?.fit(height)
+            })
         session.title = reader.namingTitle(of: head) ?? draft.placeholder
         self.session = session
         reader.namedHead = head
@@ -81,16 +88,13 @@ final class VoiceNamer {
         session.begin()
     }
 
-    private func floor(of reader: ReaderTextView, in window: NSWindow) -> CGFloat {
-        guard let scroll = reader.enclosingScrollView else { return 0 }
-        let clip = scroll.contentView
-        let bottom = clip.convert(
-            CGPoint(x: clip.bounds.minX, y: clip.bounds.maxY - scroll.contentInsets.bottom), to: nil)
-        return window.convertToScreen(CGRect(origin: bottom, size: .zero)).minY
-    }
-
     func openAtPlayback() {
         guard let text = meetings.text(of: meeting), let reader, let layout = reader.transcript else { return }
+        if let place = reader.engineTextPlace, layout.places.indices.contains(place),
+            let head = layout.head(of: layout.places[place])
+        {
+            return open(head)
+        }
         let time = playback.meeting?.id == meeting ? playback.currentPosition : 0
         let spoken = text.passages.indices.last { (text.passages[$0].start ?? .infinity) <= time + 0.05 }
         let head =
@@ -152,7 +156,7 @@ final class VoiceNamer {
         }
     }
 
-    fileprivate func ended(_ draft: NamingDraft, head index: Int, keeping: Bool, byKeyboard: Bool) {
+    private func ended(_ draft: NamingDraft, head index: Int, keeping: Bool, byKeyboard: Bool) {
         session = nil
         meetings.endTyping = nil
         meetings.isNamingVoice = false
@@ -169,119 +173,6 @@ final class VoiceNamer {
         guard byKeyboard, let head = reader.transcript?.heads[safe: index] else { return }
         reader.window?.makeFirstResponder(reader)
         reader.setSelectedRange(NSRange(location: head.name.location, length: 0))
-    }
-}
-
-@MainActor
-final class NamingSession {
-    private let panel: VoiceNamePanel
-    private let draft: NamingDraft
-    private let head: Int
-    private let anchor: CGRect
-    private let floor: CGFloat
-    private weak var namer: VoiceNamer?
-    private weak var parent: NSWindow?
-    private var monitor: Any?
-    private var observers: [any NSObjectProtocol] = []
-    private var isEnded = false
-
-    var title: String {
-        get { panel.title }
-        set { panel.title = newValue }
-    }
-
-    init(namer: VoiceNamer, draft: NamingDraft, head: Int, anchor: CGRect, floor: CGFloat, parent: NSWindow) {
-        self.namer = namer
-        self.draft = draft
-        self.head = head
-        self.anchor = anchor
-        self.floor = floor
-        self.parent = parent
-        panel = VoiceNamePanel()
-        panel.setContent(
-            VoiceNameView(namer: namer, draft: draft) { [weak self] keeping in
-                self?.end(keeping: keeping, byKeyboard: true)
-            } resized: { [weak self] height in
-                self?.fit(height)
-            })
-    }
-
-    func begin() {
-        guard let parent, let frame = place(panel.fittingHeight) else { return end(keeping: false) }
-        panel.appearance = parent.effectiveAppearance
-        panel.show(at: frame)
-        parent.addChildWindow(panel, ordered: .above)
-        panel.makeKey()
-        listen()
-    }
-
-    private func place(_ height: CGFloat) -> CGRect? {
-        guard let screen = parent?.screen ?? NSScreen.main else { return nil }
-        var room = screen.visibleFrame
-        let raised = min(max(room.minY, floor), anchor.minY)
-        room.size.height -= raised - room.minY
-        room.origin.y = raised
-        return MenuPlacement.voiceName.frame(
-            anchor: anchor, contentHeight: height, contentWidth: ReaderSize.namePanel, screen: room)
-    }
-
-    func end(keeping: Bool, byKeyboard: Bool = false) {
-        guard !isEnded else { return }
-        isEnded = true
-        monitor.map(NSEvent.removeMonitor)
-        observers.forEach(NotificationCenter.default.removeObserver)
-        let hadKeyboard = panel.isKeyWindow
-        parent?.removeChildWindow(panel)
-        panel.orderOut(nil)
-        if hadKeyboard { parent?.makeKey() }
-        namer?.ended(draft, head: head, keeping: keeping, byKeyboard: byKeyboard)
-    }
-
-    private func fit(_ height: CGFloat) {
-        guard !isEnded, abs(panel.frame.height - height) > 0.5, let frame = place(height) else { return }
-        panel.setFrame(frame, display: true)
-    }
-
-    private func listen() {
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [
-            .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel,
-        ]) { [weak self] event in
-            guard let self, event.window !== panel else { return event }
-            end(keeping: true)
-            return event
-        }
-        observe(NSApplication.didResignActiveNotification, of: NSApp)
-        observe(NSWindow.willCloseNotification, of: parent)
-        observe(NSWindow.didResizeNotification, of: parent)
-    }
-
-    private func observe(_ name: Notification.Name, of object: AnyObject?) {
-        observers.append(
-            NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.end(keeping: true) }
-            })
-    }
-}
-
-final class VoiceNamePanel: AnchoredPanel {
-    private let host = NSHostingView(rootView: AnyView(EmptyView()))
-
-    init() {
-        super.init(label: localized("Name this voice"), takesKeyboard: true)
-        host.autoresizingMask = [.width, .height]
-        host.sizingOptions = []
-        let root = NSView()
-        root.addSubview(host)
-        contentView = root
-    }
-
-    func setContent(_ view: some View) {
-        host.rootView = AnyView(view)
-    }
-
-    var fittingHeight: CGFloat {
-        host.frame.size.width = ReaderSize.namePanel
-        return host.fittingSize.height
     }
 }
 
@@ -345,7 +236,7 @@ private struct VoiceNameView: View {
             }
         }
         .padding(Spacing.space3)
-        .frame(width: ReaderSize.namePanel, alignment: .topLeading)
+        .frame(width: ReaderSize.panel, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
         .background { MenuBackground() }
         .onGeometryChange(for: CGFloat.self) {

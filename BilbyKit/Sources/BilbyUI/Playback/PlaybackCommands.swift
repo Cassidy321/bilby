@@ -14,6 +14,11 @@ struct PlaybackCommands: View {
         !meetings.isCorrecting && meetings.shownMeeting.map { meetings.canCorrect($0.id) } ?? false
     }
 
+    private var canSeeEngineText: Bool {
+        guard !meetings.isCorrecting, let meeting = meetings.shownMeeting else { return false }
+        return meetings.text(of: meeting.id)?.layout.hasCorrectedPlaces == true
+    }
+
     var body: some View {
         Group {
             button(.toggle, playback.isPlaying ? Text("Pause", bundle: .module) : Text("Play", bundle: .module))
@@ -30,6 +35,12 @@ struct PlaybackCommands: View {
         }
         .keyboardShortcut("e", modifiers: .command)
         .disabled(!canCorrect || !navigation.acceptsCommands)
+        Button {
+            meetings.corrector?.showEngineTextAtPlayback()
+        } label: {
+            Text("See the Engine’s Text", bundle: .module)
+        }
+        .disabled(!canSeeEngineText || !navigation.acceptsCommands)
         Button {
             meetings.voiceNamer?.openAtPlayback()
         } label: {

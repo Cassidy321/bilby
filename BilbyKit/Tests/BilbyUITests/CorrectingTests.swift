@@ -163,6 +163,28 @@ struct CorrectingTests {
         #expect(try await onDisk(id)?.segments.count == 1)
     }
 
+    @Test func theEngineTextComesBackAndUndoKeepsTheCorrection() async throws {
+        model.undoManager = undo
+        let id = try await opened()
+        undoable { model.correct(0, of: id, to: "On attend Mahaut. Ensuite on signe.") }
+        #expect(model.text(of: id)?.engineText(of: 0) == "On attend la réponse de Mao. Ensuite on signe.")
+
+        undoable { model.restoreEngineText(0, of: id) }
+
+        #expect(passages(id).first == "On attend la réponse de Mao. Ensuite on signe.")
+        #expect(model.text(of: id)?.layout.hasCorrectedPlaces == false)
+        #expect(undo.undoActionName == localized("Engine’s Text"))
+        #expect(said.withLock { $0 }.last == localized("Engine’s text restored"))
+        #expect(try await onDisk(id)?.segments.isEmpty == true)
+        undo.undo()
+        #expect(passages(id).first == "On attend Mahaut. Ensuite on signe.")
+        #expect(said.withLock { $0 }.last == localized("Undone: engine’s text"))
+        #expect(try await onDisk(id)?.segments.count == 1)
+        undo.redo()
+        #expect(passages(id).first == "On attend la réponse de Mao. Ensuite on signe.")
+        #expect(said.withLock { $0 }.last == localized("Redone: engine’s text"))
+    }
+
     @Test func aTextAbandonedWithEscapeComesBackWithRedo() async throws {
         let events = UndoManager()
         model.undoManager = events

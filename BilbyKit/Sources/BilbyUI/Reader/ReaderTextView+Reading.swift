@@ -11,7 +11,7 @@ extension ReaderTextView {
         guard selectedRange().length == 0, editing == nil else { return true }
         guard let window else { return false }
         return window.attachedSheet != nil || PlaybackKeys.showsAList(window)
-            || window.childWindows?.contains { $0 is VoiceNamePanel } == true
+            || window.childWindows?.contains { $0 is ReaderPanel } == true
     }
 
     private var shownHeight: CGFloat {
@@ -32,6 +32,18 @@ extension ReaderTextView {
         scrollView.jump { [weak self] in
             guard let self, let frame = self.frame(of: range) else { return nil }
             return frame.minY - shownHeight * Self.readingLine
+        }
+    }
+
+    func makeRoom(beside range: NSRange, for height: CGFloat) {
+        guard let scrollView = enclosingScrollView as? ReaderScrollView, let frame = frame(of: range) else { return }
+        let needed = height + Self.topMargin
+        let above = frame.minY - shownTop
+        let below = shownHeight - (frame.maxY - shownTop)
+        guard above < Self.topMargin || below < 0 || (above < needed && below < needed) else { return }
+        scrollView.jump { [weak self] in
+            guard let self, let frame = self.frame(of: range) else { return nil }
+            return min(frame.maxY + needed - shownHeight, frame.minY - Self.topMargin)
         }
     }
 

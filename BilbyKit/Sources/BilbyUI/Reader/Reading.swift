@@ -51,6 +51,10 @@ struct TranscriptText: Equatable {
         TranscriptText(transcript, missing: missing, edits: edits, structure: structure, labels: labels)
     }
 
+    func engineText(of place: Int) -> String? {
+        structure.indices.contains(place) ? structure[place].text : nil
+    }
+
     func voiceName(at time: TimeInterval) -> String? {
         passage(at: time)?.voiceName(names)
     }

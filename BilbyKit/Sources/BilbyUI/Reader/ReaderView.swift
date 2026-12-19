@@ -54,6 +54,7 @@ struct ReaderView<Header: View, Player: View>: NSViewRepresentable {
         textView.play = play
         textView.namer = canName ? namer : nil
         textView.corrector = canCorrect ? corrector : nil
+        textView.engineTexts = corrector
         textView.header.rootView = AnyView(
             header
                 .fixedSize(horizontal: false, vertical: true)
@@ -240,6 +241,9 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         }
     }
 
+    weak var engineTexts: Corrector?
+    private var inkedMark: NSRange?
+
     weak var namer: VoiceNamer? {
         didSet {
             guard (namer == nil) != (oldValue == nil) else { return }
@@ -250,8 +254,15 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     var namedHead: Head? {
         didSet {
             guard namedHead != oldValue else { return }
-            light(namedHead)
+            relight()
             showHints()
+        }
+    }
+
+    var engineTextPlace: Int? {
+        didSet {
+            guard engineTextPlace != oldValue else { return }
+            relight()
         }
     }
 
@@ -332,8 +343,11 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
 
     func show(_ layout: TranscriptLayout?) {
         if let layout, layout.version == transcript?.version { return }
+        engineTexts?.closeEngineText()
         if editing != nil { corrector?.close() }
         if let layout, layout.version == transcript?.version { return }
+        ink(nil)
+        drawing.lit = nil
         if let layout, let renames = layout.renames, renames.from == transcript?.version {
             return rename(to: layout, renames.changes)
         }
@@ -363,7 +377,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         }
         transcript = layout
         namedHead = namedHead.flatMap { head in layout.heads.first { $0.line.location == shift(head.line.location) } }
-        light(namedHead)
+        relight()
         mark = kept
         showHints()
     }
@@ -381,7 +395,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         }
         transcript = layout
         namedHead = namedHead.flatMap { head in layout.heads.first { $0.line.location == shift(head.line.location) } }
-        light(namedHead)
+        relight()
         setSelectedRange(NSRange(location: min(shift(selection.location), textStorage?.length ?? 0), length: 0))
         mark = kept.flatMap { kept in
             let length = textStorage?.length ?? 0
@@ -403,13 +417,27 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         redrawText()
     }
 
-    private func light(_ head: Head?) {
-        let range = head?.name
-        let isOpen = head != nil && head == namedHead
+    private func relight(hovered: NSRange? = nil) {
+        let open = namedHead?.name ?? engineTextPlace.flatMap { transcript?.places[safe: $0]?.mark }
+        let range = open ?? hovered
+        let isOpen = open != nil
         guard range != drawing.lit || isOpen != drawing.isLitOpen else { return }
         drawing.lit = range
         drawing.isLitOpen = isOpen
+        ink(range.flatMap { range in transcript?.head(at: range.location)?.name == range ? nil : range })
         redrawText()
+    }
+
+    private func ink(_ mark: NSRange?) {
+        guard mark != inkedMark else { return }
+        let length = textStorage?.length ?? 0
+        if let old = inkedMark, old.upperBound <= length, let range = textRange(old) {
+            textLayoutManager?.removeRenderingAttribute(.foregroundColor, for: range)
+        }
+        inkedMark = mark
+        if let mark, mark.upperBound <= length, let range = textRange(mark) {
+            textLayoutManager?.addRenderingAttribute(.foregroundColor, value: NSColor(resource: .text), for: range)
+        }
     }
 
     func nameFrame(of head: Head) -> CGRect? {
@@ -445,6 +473,9 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         if event.clickCount == 1, event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]) {
             if let head = head(at: point), let namer { return namer.open(head) }
             if let place = putBack(at: point), let corrector { return corrector.restore(place) }
+            if let mark = correctedMark(at: point), let engineTexts {
+                return engineTexts.showEngineText(at: mark.place)
+            }
         }
         if event.clickCount == 2, event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
             let corrector, let (place, word) = correctable(at: point)
@@ -478,15 +509,15 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         guard editing == nil else { return }
         let point = convert(event.locationInWindow, from: nil)
         pointAt(point)
-        let hovered = isShown(point) ? head(at: point) : nil
+        let hovered = isShown(point) ? head(at: point)?.name ?? correctedMark(at: point)?.range : nil
         if hovered != nil { NSCursor.pointingHand.set() }
-        light(namedHead ?? hovered)
+        relight(hovered: hovered)
     }
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         pointAt(nil)
-        light(namedHead)
+        relight()
     }
 
     func pointAt(_ point: CGPoint?) {
@@ -604,6 +635,15 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
             actions.append(
                 NSAccessibilityCustomAction(name: isRemoved ? localized("Put Back") : localized("Correct")) {
                     isRemoved ? corrector.restore(index) : corrector.begin(at: index)
+                    return true
+                })
+        }
+        if let engineTexts, let index = transcript?.placeIndex(at: selectedRange().location),
+            transcript?.places[index].isCorrected == true
+        {
+            actions.append(
+                NSAccessibilityCustomAction(name: localized("See the Engine’s Text")) {
+                    engineTexts.showEngineText(at: index)
                     return true
                 })
         }

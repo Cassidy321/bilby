@@ -40,8 +40,7 @@ final class PlaybackKeys {
     }
 
     func consumes(_ event: NSEvent, sentTo target: NSWindow?, main window: NSWindow?) -> Bool {
-        if Self.deletesText(event), target is VoiceNamePanel || (target?.firstResponder as? NSText)?.isEditable == true
-        {
+        if Self.deletesText(event), target is ReaderPanel || (target?.firstResponder as? NSText)?.isEditable == true {
             target?.sendEvent(event)
             return true
         }
@@ -50,8 +49,12 @@ final class PlaybackKeys {
                 characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags),
             let target
         else { return false }
-        if target is VoiceNamePanel {
-            target.sendEvent(event)
+        if let panel = target as? ReaderPanel {
+            if !panel.takesTyping, let window, plays(command, in: window) {
+                if command != .toggle || !event.isARepeat { playback.perform(command) }
+            } else {
+                panel.sendEvent(event)
+            }
             return true
         }
         guard !Self.showsAPanel(target) else { return false }
