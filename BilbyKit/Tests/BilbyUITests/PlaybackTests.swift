@@ -1789,7 +1789,10 @@ struct NamingInTheTextTests {
 
         let names = try #require(text.accessibilityCustomActions()).map(\.name)
         #expect(
-            names == [localized("Play from \(Wording.spokenLength(30))"), localized("Name \(localized("Voice \(2)"))")])
+            names == [
+                localized("Play from \(Wording.spokenLength(30))"), localized("Name \(localized("Voice \(2)"))"),
+                localized("Change the Voice of This Passage"),
+            ])
         let point = try center(text.frame(of: body))
         let event = try #require(
             NSEvent.mouseEvent(
@@ -1808,7 +1811,7 @@ struct NamingInTheTextTests {
 
         meetings.name(.number(2), of: id, as: "Idriss")
         refresh(text, id)
-        #expect(text.accessibilityCustomActions()?.last?.name == localized("Rename \("Idriss")"))
+        #expect(text.accessibilityCustomActions()?.contains { $0.name == localized("Rename \("Idriss")") } == true)
         _ = namer
     }
 
@@ -1823,6 +1826,105 @@ struct NamingInTheTextTests {
 
         #expect(text.mark != nil)
         #expect(follower.away == nil)
+        meetings.finishTyping()
+    }
+
+    @Test func theNamePanelLeadsToTheVoicesOfThePassageAndBack() async throws {
+        let (_, namer, text) = try await reader()
+        namer.open(try #require(text.transcript?.heads[3]))
+        let draft = try #require(namer.openDraft)
+
+        namer.showSpeakers(of: draft, byKeyboard: false)
+
+        #expect(draft.isMoving)
+        #expect(draft.speakers == [.number(1), .number(2)])
+        #expect(draft.highlighted == nil)
+        #expect(panels().first?.title == localized("This passage is by…"))
+        namer.showName(of: draft)
+        #expect(!draft.isMoving)
+        namer.showSpeakers(of: draft, byKeyboard: true)
+        #expect(draft.highlighted == 1)
+        namer.showName(of: draft)
+        #expect(panels().first?.title == localized("Name \(localized("Voice \(2)"))"))
+        meetings.finishTyping()
+    }
+
+    @Test func pickingAVoiceGivesTheTurnClosesThePanelAndKeepsTheFocusThere() async throws {
+        let (id, namer, text) = try await reader()
+        let head = try #require(text.transcript?.heads[3])
+        namer.open(head)
+        let draft = try #require(namer.openDraft)
+        draft.typed = "Lina"
+        namer.showSpeakers(of: draft, byKeyboard: false)
+
+        namer.give(draft, to: .number(1), byKeyboard: true)
+
+        #expect(panels().isEmpty)
+        #expect(namer.openDraft == nil)
+        #expect(text.transcript?.passages[3].voice == .number(1))
+        #expect(text.transcript?.passages[3].continues == true)
+        #expect(meetings.text(of: id)?.names.isNamed(.number(2)) == false)
+        #expect(window.firstResponder === text)
+        #expect(text.selectedRange().location == text.transcript?.places[3].range.location)
+    }
+
+    @Test func aNameTypedBeforeChoosingAnotherVoiceIsNotKeptByAClickOutside() async throws {
+        let (id, namer, text) = try await reader()
+        namer.open(try #require(text.transcript?.heads[3]))
+        let draft = try #require(namer.openDraft)
+        draft.typed = "Lina"
+        namer.showSpeakers(of: draft, byKeyboard: false)
+
+        meetings.finishTyping()
+
+        #expect(panels().isEmpty)
+        #expect(meetings.text(of: id)?.names.isNamed(.number(2)) == false)
+    }
+
+    @Test func aRemovedPassageOffersNoVoiceToChange() async throws {
+        let (id, _, text) = try await reader()
+        meetings.give(5, of: id, to: .number(1))
+        meetings.correct(6, of: id, to: "")
+        refresh(text, id)
+        let place = try #require(text.transcript?.places[6])
+        #expect(text.transcript.map { $0.head(of: place) != nil } == true)
+        #expect(place.isRemoved)
+        text.setSelectedRange(NSRange(location: place.range.location + 1, length: 0))
+
+        let names = text.accessibilityCustomActions()?.map(\.name) ?? []
+
+        #expect(!names.contains(localized("Change the Voice of This Passage")))
+    }
+
+    @Test func aNewVoiceOpensItsNameAtOnce() async throws {
+        let (_, namer, text) = try await reader()
+        namer.open(try #require(text.transcript?.heads[3]), moving: true)
+        let draft = try #require(namer.openDraft)
+        #expect(draft.isMoving)
+
+        namer.give(draft, to: nil, byKeyboard: false)
+
+        #expect(panels().count == 1)
+        let named = try #require(namer.openDraft)
+        #expect(named.voice == .number(3))
+        #expect(!named.isMoving)
+        #expect(text.namedHead?.voice == .number(3))
+        #expect(text.namedHead?.line.location == text.transcript?.places[3].range.location)
+        meetings.finishTyping()
+    }
+
+    @Test func voiceOverChangesTheVoiceOfAPassage() async throws {
+        let (_, namer, text) = try await reader()
+        let place = try #require(text.transcript?.places[5])
+        text.setSelectedRange(NSRange(location: place.body.location + 2, length: 0))
+
+        let action = try #require(
+            text.accessibilityCustomActions()?.first { $0.name == localized("Change the Voice of This Passage") })
+        #expect(action.handler?() == true)
+
+        #expect(namer.openDraft?.isMoving == true)
+        #expect(namer.openDraft?.voice == .number(2))
+        #expect(text.namedHead == text.transcript?.heads[5])
         meetings.finishTyping()
     }
 

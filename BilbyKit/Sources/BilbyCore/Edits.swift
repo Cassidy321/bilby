@@ -5,11 +5,21 @@ public struct VoiceLabel: Hashable, Sendable {
 
     public let track: Recording.Track?
     public let speaker: String?
+    public let added: Int?
 
     public init(track: Recording.Track?, speaker: String?) {
         self.track = track
         self.speaker = speaker
+        added = nil
     }
+
+    public init(added id: Int) {
+        track = nil
+        speaker = nil
+        added = id
+    }
+
+    public var isAdded: Bool { added != nil }
 
     public init?(of segment: Segment) {
         if segment.track == .microphone {
@@ -42,9 +52,11 @@ public struct Edits: Codable, Hashable, Sendable {
             self.sameAs = sameAs
         }
 
-        public var label: VoiceLabel? {
-            track == nil && speaker == nil ? nil : VoiceLabel(track: track, speaker: speaker)
+        public var label: VoiceLabel {
+            track == nil && speaker == nil ? VoiceLabel(added: id) : VoiceLabel(track: track, speaker: speaker)
         }
+
+        public var isAdded: Bool { label.isAdded }
     }
 
     public struct SegmentEdit: Codable, Hashable, Sendable {
@@ -90,7 +102,7 @@ public struct Edits: Codable, Hashable, Sendable {
             guard ids.insert(voice.id).inserted, voice.name.map({ Self.cleaned($0) == $0 }) != false else {
                 return false
             }
-            if let label = voice.label, !labels.contains(label) || !named.insert(label).inserted { return false }
+            if !voice.isAdded, !labels.contains(voice.label) || !named.insert(voice.label).inserted { return false }
         }
         let byID = Dictionary(uniqueKeysWithValues: voices.map { ($0.id, $0) })
         for voice in voices {
@@ -132,6 +144,61 @@ public struct Edits: Codable, Hashable, Sendable {
         Dictionary(segments.compactMap { segment in segment.text.map { (segment.index, $0) } }) { first, _ in first }
     }
 
+    public var givenVoices: [Int: VoiceLabel] {
+        let labels = Dictionary(uniqueKeysWithValues: voices.map { ($0.id, $0.label) })
+        return Dictionary(
+            segments.compactMap { segment in segment.voice.flatMap { labels[$0] }.map { (segment.index, $0) } }
+        ) { first, _ in first }
+    }
+
+    public var addedLabels: [VoiceLabel] {
+        voices.filter(\.isAdded).sorted { $0.id < $1.id }.map(\.label)
+    }
+
+    public func voice(of index: Int, in transcript: Transcript) -> VoiceLabel? {
+        if let id = segments.first(where: { $0.index == index })?.voice,
+            let voice = voices.first(where: { $0.id == id })
+        {
+            return voice.label
+        }
+        return transcript.segments.indices.contains(index) ? VoiceLabel(of: transcript.segments[index]) : nil
+    }
+
+    public func addingVoice() -> (edits: Edits, label: VoiceLabel) {
+        var edits = self
+        let id = (voices.map(\.id).max() ?? 0) + 1
+        edits.voices.append(Voice(id: id))
+        return (edits, VoiceLabel(added: id))
+    }
+
+    public func giving(_ indexes: [Int], of transcript: Transcript, to target: VoiceLabel) -> Edits {
+        var edits = self
+        let group = root(of: target)?.label ?? target
+        var targetID: Int?
+        for index in Set(indexes).sorted() where transcript.segments.indices.contains(index) {
+            let own = VoiceLabel(of: transcript.segments[index])
+            let isOwn = own.map { (root(of: $0)?.label ?? $0) == group } ?? false
+            let voice: Int?
+            if isOwn {
+                voice = nil
+            } else if let targetID {
+                voice = targetID
+            } else {
+                targetID = edits.entry(for: target)
+                voice = targetID
+            }
+            if let place = edits.segments.firstIndex(where: { $0.index == index }) {
+                edits.segments[place].voice = voice
+                if voice == nil, edits.segments[place].text == nil { edits.segments.remove(at: place) }
+            } else if let voice {
+                edits.segments.append(SegmentEdit(index: index, voice: voice))
+            }
+        }
+        edits.segments.sort { $0.index < $1.index }
+        for id in edits.voices.map(\.id) { edits.dropIfSilent(id) }
+        return edits
+    }
+
     public func correcting(_ index: Int, to text: String?) -> Edits {
         var edits = self
         if let place = edits.segments.firstIndex(where: { $0.index == index }) {
@@ -150,7 +217,7 @@ public struct Edits: Codable, Hashable, Sendable {
 
     public func joinedLabels(to label: VoiceLabel) -> [VoiceLabel] {
         guard let root = root(of: label) else { return [] }
-        return voices.filter { $0.sameAs == root.id }.compactMap(\.label)
+        return voices.filter { $0.sameAs == root.id }.map(\.label)
     }
 
     public func ownName(of label: VoiceLabel) -> String? {
@@ -189,20 +256,13 @@ public struct Edits: Codable, Hashable, Sendable {
     public func voiceCount(in transcript: Transcript) -> Int? {
         guard let voices = transcript.voices else { return nil }
         let labels = Set(transcript.segments.compactMap(VoiceLabel.init(of:)))
-        let ids = Set(self.voices.filter { $0.label.map(labels.contains) ?? false }.map(\.id))
-        let joined = self.voices.filter { voice in
-            voice.label.map(labels.contains) == true && voice.sameAs.map(ids.contains) == true
-        }
         let removed = Set(segments.filter { $0.text == "" }.map(\.index))
+        let given = givenVoices
         let speaking = Set(
-            transcript.segments.indices.filter { !removed.contains($0) }.compactMap {
-                VoiceLabel(of: transcript.segments[$0])
+            transcript.segments.indices.filter { !removed.contains($0) }.compactMap { index in
+                (given[index] ?? VoiceLabel(of: transcript.segments[index])).map { rootLabel(of: $0) ?? $0 }
             })
-        let groups = Dictionary(grouping: labels) { label in
-            joined.contains { $0.label == label } ? rootLabel(of: label) ?? label : label
-        }
-        let silent = groups.values.count { $0.allSatisfy { !speaking.contains($0) } }
-        return max(1, voices - joined.count - silent)
+        return max(1, voices - labels.count + speaking.count)
     }
 
     public func naming(_ label: VoiceLabel, _ typed: String?) -> Edits {
@@ -246,6 +306,13 @@ public struct Edits: Codable, Hashable, Sendable {
     private func root(of label: VoiceLabel) -> Voice? {
         guard let voice = voices.first(where: { $0.label == label }) else { return nil }
         return voice.sameAs.flatMap { target in voices.first { $0.id == target } } ?? voice
+    }
+
+    private mutating func dropIfSilent(_ id: Int) {
+        guard let voice = voices.first(where: { $0.id == id }), voice.isAdded,
+            !voices.contains(where: { $0.sameAs == id }), !segments.contains(where: { $0.voice == id })
+        else { return dropIfUnused(id) }
+        voices.removeAll { $0.id == id }
     }
 
     private mutating func dropIfUnused(_ id: Int) {

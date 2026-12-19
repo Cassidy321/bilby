@@ -287,4 +287,91 @@ struct EditsTests {
                 == 1)
     }
 
+    @Test func aSegmentGivenToAnotherVoicePointsToItAndBackToItsOwnLeavesNoEntry() {
+        let transcript = call()
+        let blank = Edits(transcriptCreatedAt: created)
+
+        let given = blank.giving([2], of: transcript, to: camille)
+
+        #expect(given.voices == [.init(id: 1, track: .system, speaker: "speaker_1")])
+        #expect(given.segments == [.init(index: 2, voice: 1)])
+        #expect(given.givenVoices == [2: camille])
+        #expect(given.voice(of: 2, in: transcript) == camille)
+        #expect(given.voice(of: 0, in: transcript) == camille)
+        #expect(given.hasCorrections)
+        #expect(given.fits(transcript))
+        #expect(given.giving([2], of: transcript, to: other) == blank)
+        #expect(
+            given.correcting(2, to: "Bonsoir.").giving([2], of: transcript, to: other).segments == [
+                .init(index: 2, text: "Bonsoir.")
+            ])
+        #expect(blank.giving([0], of: transcript, to: camille) == blank)
+    }
+
+    @Test func givingToAJoinedVoiceOfTheSameGroupIsGivingItBack() {
+        let transcript = call()
+        let joined = Edits(transcriptCreatedAt: created).naming(camille, "Camille").joining(other, to: camille)
+
+        #expect(joined.giving([2], of: transcript, to: camille) == joined)
+        let given = joined.giving([0], of: transcript, to: .microphone)
+        #expect(given.name(of: given.voice(of: 0, in: transcript) ?? camille) == nil)
+        #expect(given.giving([0], of: transcript, to: other).segments.isEmpty)
+    }
+
+    @Test func anAddedVoiceHasNeitherTrackNorSpeakerAndGoesWhenItNoLongerSpeaks() throws {
+        let transcript = call()
+        let (added, label) = Edits(transcriptCreatedAt: created).naming(camille, "Camille").addingVoice()
+        #expect(label == VoiceLabel(added: 2))
+
+        let given = added.giving([2], of: transcript, to: label).naming(label, "Lina")
+
+        #expect(given.voices.last == .init(id: 2, name: "Lina"))
+        #expect(given.addedLabels == [label])
+        #expect(given.name(of: label) == "Lina")
+        #expect(given.fits(transcript))
+        let json = try #require(String(data: BilbyJSON.encoder().encode(given), encoding: .utf8))
+        #expect(json.contains(#""id" : 2,"#))
+        #expect(!json.contains("added"))
+        let read = try BilbyJSON.decoder().decode(Edits.self, from: BilbyJSON.encoder().encode(given))
+        #expect(read == given)
+        #expect(given.losesWorkWhenTranscribedAgain)
+        let back = given.giving([2], of: transcript, to: other)
+        #expect(back.voices == [.init(id: 1, track: .system, speaker: "speaker_1", name: "Camille")])
+        #expect(back.segments.isEmpty)
+        #expect(added.giving([2], of: transcript, to: other).voices.count == 1)
+    }
+
+    @Test func anAddedVoiceThatOthersJoinStaysWhenItNoLongerSpeaks() {
+        let transcript = call()
+        let (added, label) = Edits(transcriptCreatedAt: created).addingVoice()
+        let joined = added.giving([2], of: transcript, to: label).naming(label, "Lina").joining(camille, to: label)
+
+        let back = joined.giving([2], of: transcript, to: other)
+
+        #expect(back.name(of: camille) == "Lina")
+        #expect(back.addedLabels == [label])
+    }
+
+    @Test func givenAndAddedVoicesAreCountedByWhoStillSpeaks() {
+        let transcript = call()
+        let blank = Edits(transcriptCreatedAt: created)
+        let (added, label) = blank.addingVoice()
+
+        #expect(blank.giving([2], of: transcript, to: camille).voiceCount(in: transcript) == 2)
+        #expect(blank.giving([0], of: transcript, to: other).voiceCount(in: transcript) == 2)
+        #expect(added.giving([2], of: transcript, to: label).voiceCount(in: transcript) == 3)
+        #expect(added.giving([0], of: transcript, to: label).voiceCount(in: transcript) == 3)
+        #expect(added.giving([0, 2], of: transcript, to: label).voiceCount(in: transcript) == 2)
+        #expect(
+            blank.giving([2], of: transcript, to: camille).correcting(2, to: "").voiceCount(in: transcript) == 2)
+    }
+
+    @Test func aSegmentPointingToAnUnknownVoiceDoesNotFit() {
+        let voices = [Edits.Voice(id: 1, name: "Lina")]
+
+        #expect(Edits(transcriptCreatedAt: created, voices: voices, segments: [.init(index: 0, voice: 1)]).fits(call()))
+        #expect(
+            !Edits(transcriptCreatedAt: created, voices: voices, segments: [.init(index: 0, voice: 2)]).fits(call()))
+    }
+
 }

@@ -196,4 +196,27 @@ struct StoredEditsTests {
         #expect(try await store.meeting(id).transcription.result?.voices == nil)
     }
 
+    @Test func aPassageGivenToAnAddedVoiceIsReadBackAndCounted() async throws {
+        let id = try await meeting()
+        try await store.update(id) {
+            $0.transcription = TranscriptionStatus(
+                state: .done,
+                result: TranscriptionResult(
+                    engine: transcript().engine, timing: .segment, voices: 2, finishedAt: created, elapsed: 1))
+        }
+        let (added, label) = Edits(transcriptCreatedAt: created).addingVoice()
+        let given = added.giving([0], of: transcript(), to: label).naming(label, "Lina")
+
+        let counted = try await store.save(given, for: id, settingAside: false)
+
+        #expect(counted == nil)
+        #expect(await store.edits(for: id, fitting: transcript()) == .edits(given))
+        let json = try String(contentsOf: file(MeetingStore.editsFile, of: id), encoding: .utf8)
+        #expect(json.contains(#""voice" : 1"#))
+        #expect(!json.contains(#""track" : null"#))
+        let both = given.giving([1], of: transcript(), to: label)
+        #expect(try await store.save(both, for: id, settingAside: false) == 1)
+        #expect(try await store.meeting(id).transcription.result?.voices == 1)
+    }
+
 }
