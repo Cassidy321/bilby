@@ -166,7 +166,10 @@ final class Departure {
             host.show()
             meetings.reveal(failed)
             let title = meetings.meeting(failed)?.title ?? ""
-            meetings.failure = localized("Bilby didn’t quit: the voice names of “\(title)” couldn’t be saved.")
+            meetings.failure =
+                meetings.hasUnsavedCorrections(failed)
+                ? localized("Bilby didn’t quit: the corrections of “\(title)” couldn’t be saved.")
+                : localized("Bilby didn’t quit: the voice names of “\(title)” couldn’t be saved.")
         }
     }
 

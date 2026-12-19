@@ -8,7 +8,7 @@ extension ReaderTextView {
     private static let readingLine: CGFloat = 0.28
 
     var isBusy: Bool {
-        guard selectedRange().length == 0 else { return true }
+        guard selectedRange().length == 0, editing == nil else { return true }
         guard let window else { return false }
         return window.attachedSheet != nil || PlaybackKeys.showsAList(window)
             || window.childWindows?.contains { $0 is VoiceNamePanel } == true

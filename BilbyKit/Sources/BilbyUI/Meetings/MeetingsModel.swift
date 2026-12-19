@@ -26,7 +26,9 @@ public final class MeetingsModel {
     private(set) var meetings: [Meeting] = []
     private(set) var deleted: [Meeting] = []
     private(set) var today = Date.now
-    private(set) var section: SidebarSection = .meetings
+    private(set) var section: SidebarSection = .meetings {
+        willSet { if newValue != section { finishTyping() } }
+    }
     private(set) var jobs: [UUID: MeetingJob] = [:]
     private(set) var refusedImports: [RefusedImport] = []
     private(set) var retryDates: [UUID: Date] = [:]
@@ -39,6 +41,7 @@ public final class MeetingsModel {
     private var newerRecordings: Set<UUID> = []
     var namesNotSaved: [UUID: String] = [:]
     var isNamingVoice = false
+    var isCorrecting = false
     var writtenEdits: [UUID: StoredEdits] = [:]
     var unsavedEdits: [UUID: Edits] = [:]
     var setsNamesAside: Set<UUID> = []
@@ -47,12 +50,17 @@ public final class MeetingsModel {
     @ObservationIgnored var namesScan: Task<Void, Never>?
     @ObservationIgnored var endTyping: (() -> Void)?
     @ObservationIgnored weak var voiceNamer: VoiceNamer?
-    private(set) var showsRecording = false
+    @ObservationIgnored weak var corrector: Corrector?
+    private(set) var showsRecording = false {
+        willSet { if newValue != showsRecording { finishTyping() } }
+    }
     var recordingAwaitsFocus = false
     private(set) var recordingInProgress: UUID? {
         didSet { notices.isDuringARecording = recordingInProgress != nil }
     }
-    var selectedID: UUID?
+    var selectedID: UUID? {
+        willSet { if newValue != selectedID { finishTyping() } }
+    }
     var deletedSelectionID: UUID?
     var hover: FileHover?
     var failure: String?
@@ -74,6 +82,7 @@ public final class MeetingsModel {
     private var loading: Task<Void, Never>?
     private var diskWork: [UUID: Task<Void, Never>] = [:]
     private var undoTargets: [UUID: UndoTarget] = [:]
+    private var editTargets: [UUID: UndoTarget] = [:]
     private var dayObserver: (any NSObjectProtocol)?
     private var activity: (any NSObjectProtocol)?
     private var copyFeedback: Task<Void, Never>?
@@ -280,6 +289,7 @@ public final class MeetingsModel {
     }
 
     func transcribe(_ ids: [UUID], with engine: Engine?) {
+        finishTyping()
         for id in ids {
             if let job = jobs[id] {
                 job.engineID = job.engineID ?? engine?.id
@@ -458,7 +468,11 @@ public final class MeetingsModel {
     }
 
     func cancel(_ id: UUID) {
-        guard let job = jobs[id], let meeting = meeting(id), !job.isOnlyAssembling else { return }
+        guard let job = jobs[id], let meeting = meeting(id), !job.isOnlyAssembling, !job.isSaving else { return }
+        if job.work == .transcribing, !transcriber.cancel(id) {
+            job.isSaving = true
+            return
+        }
         if job.work == .assembling { job.engineID = nil } else { stop(job) }
         if job.isImporting {
             remove(id)
@@ -472,6 +486,10 @@ public final class MeetingsModel {
     func remove(_ engine: Engine) {
         for job in jobs(using: engine) {
             if job.work == .transcribing {
+                guard transcriber.cancel(job.id) else {
+                    job.isSaving = true
+                    continue
+                }
                 stop(job)
             } else {
                 job.engineID = nil
@@ -486,6 +504,7 @@ public final class MeetingsModel {
     }
 
     func startRenaming(_ id: UUID) {
+        finishTyping()
         guard let meeting = meeting(id), canRename(meeting) else { return }
         open(id)
         renamingID = id
@@ -566,6 +585,7 @@ public final class MeetingsModel {
         if renamingID == id { renamingID = nil }
         let job = jobs[id]
         let source = job?.isImporting == true ? job?.source : nil
+        let cancels = job.map { $0.work != .transcribing || (!$0.isSaving && transcriber.cancel(id)) } ?? false
         if let job { stop(job) }
         guard let meeting = meeting(id) else { return }
         remove(id)
@@ -584,7 +604,7 @@ public final class MeetingsModel {
         trashed.deletedAt = BilbyJSON.wholeSeconds(date)
         insertDeleted(trashed)
         announce(
-            job?.engineID == nil
+            job?.engineID == nil || !cancels
                 ? localized("\(meeting.title) moved to Recently Deleted")
                 : localized("\(meeting.title) moved to Recently Deleted. Transcription cancelled."), .high)
         onDisk(id) { [store] in
@@ -677,11 +697,11 @@ public final class MeetingsModel {
     private final class UndoTarget {}
 
     func registerUndo(
-        _ name: String, for id: UUID, _ action: @escaping @MainActor (MeetingsModel) -> Void
+        _ name: String, for id: UUID, ofEdits: Bool = false, _ action: @escaping @MainActor (MeetingsModel) -> Void
     ) {
         guard let undoManager else { return }
-        let target = undoTargets[id] ?? UndoTarget()
-        undoTargets[id] = target
+        let target = (ofEdits ? editTargets[id] : undoTargets[id]) ?? UndoTarget()
+        if ofEdits { editTargets[id] = target } else { undoTargets[id] = target }
         undoManager.registerUndo(withTarget: target) { [weak self] _ in
             MainActor.assumeIsolated {
                 if let self { action(self) }
@@ -691,7 +711,13 @@ public final class MeetingsModel {
     }
 
     private func forgetUndo(of id: UUID) {
+        forgetEditsUndo(of: id)
         guard let target = undoTargets.removeValue(forKey: id) else { return }
+        undoManager?.removeAllActions(withTarget: target)
+    }
+
+    private func forgetEditsUndo(of id: UUID) {
+        guard let target = editTargets.removeValue(forKey: id) else { return }
         undoManager?.removeAllActions(withTarget: target)
     }
 
@@ -960,6 +986,7 @@ public final class MeetingsModel {
             }
             replace(done)
             forgetUnsavedNames(of: job.id)
+            if isCurrent(job) { forgetEditsUndo(of: job.id) }
             if isCurrent(job), let meeting = self.meeting(job.id) {
                 announce(localized("\(meeting.title): transcript ready"), .medium)
                 tell(meeting, localized("Transcript ready · \(Wording.audioLength(meeting.duration)) of audio"))
@@ -980,6 +1007,7 @@ public final class MeetingsModel {
         let uploading = localized("\(title): uploading to \(endpoint.engine.name)")
         switch phase {
         case .answered: break
+        case .saving: job.isSaving = true
         case .preparing(let done):
             job.step = .preparing(done)
         case .uploading(let sent, let chunk, let plan):

@@ -13,6 +13,8 @@ struct SuggestedName: Hashable {
 struct LosingNames {
     let id: UUID
     let microphoneName: String?
+    var corrections = 0
+    var losesNames = true
     let start: @MainActor () -> Void
 }
 
@@ -24,9 +26,13 @@ extension MeetingsModel {
         reading?.key.id == id ? reading?.voices : nil
     }
 
+    func showsLatestText(of meeting: Meeting) -> Bool {
+        reading?.key == readingKey(of: meeting)
+    }
+
     func canName(_ id: UUID) -> Bool {
-        guard let meeting = meeting(id), !meeting.isReadOnly, jobs[id] == nil, let text = text(of: id),
-            text.timing != .none, !text.labels.isEmpty
+        guard let meeting = meeting(id), !meeting.isReadOnly, jobs[id] == nil, showsLatestText(of: meeting),
+            let text = text(of: id), text.timing != .none, !text.labels.isEmpty
         else { return false }
         return voiceEditing(of: id)?.state.isWritable == true
     }
@@ -83,13 +89,15 @@ extension MeetingsModel {
         return voiceEditing(of: id)?.edits.ownName(of: label) ?? voice.name
     }
 
-    private func change(
-        _ id: UUID, from previous: Edits, to edits: Edits, undoName: String, announcing: String? = nil
+    func change(
+        _ id: UUID, from previous: Edits, to edits: Edits, undoName: String, announcing: String? = nil,
+        undone: String? = nil, redone: String? = nil
     ) {
         show(edits, of: id, announcing: announcing)
-        registerUndo(undoName, for: id) { model in
+        registerUndo(undoName, for: id, ofEdits: true) { model in
             guard model.meeting(id) != nil, model.jobs[id] == nil else { return }
-            model.change(id, from: edits, to: previous, undoName: undoName)
+            model.change(
+                id, from: edits, to: previous, undoName: undoName, announcing: undone, undone: redone, redone: undone)
         }
         save(edits, of: id)
     }
@@ -100,9 +108,10 @@ extension MeetingsModel {
         else { return }
         let before = text.names
         let after = VoiceNames(edits, labels: text.labels)
+        let corrects = voices.edits.segments != edits.segments
         voices.edits = edits
         shown.voices = voices
-        let renamed = text.renamed(after)
+        let renamed = corrects ? text.corrected(edits) : text.renamed(after)
         shown.content = .text(renamed)
         show(shown)
         if let announcing { return announce(announcing, .medium) }
@@ -151,8 +160,9 @@ extension MeetingsModel {
             Self.namesLogger.error("Voice names dropped: the meeting changed on disk")
         } catch {
             Self.namesLogger.error("Voice names not saved: \(String(describing: type(of: error)), privacy: .public)")
-            namesNotSaved[id] = Self.notSaved(error)
-            announce(Self.notSaved(error), .high)
+            let notSaved = Self.notSaved(error, corrections: hasUnsavedCorrections(id))
+            namesNotSaved[id] = notSaved
+            announce(notSaved, .high)
             return error
         }
         if unsavedEdits[id] == edits { unsavedEdits[id] = nil }
@@ -160,10 +170,22 @@ extension MeetingsModel {
         return nil
     }
 
-    nonisolated static func notSaved(_ error: any Error) -> String {
-        (error as? CocoaError)?.code == .fileWriteOutOfSpace
+    nonisolated static func notSaved(_ error: any Error, corrections: Bool = false) -> String {
+        let isFull = (error as? CocoaError)?.code == .fileWriteOutOfSpace
+        guard !corrections else {
+            return isFull
+                ? localized("Correction not saved: your Mac is out of space.")
+                : localized("Correction not saved: Bilby can’t write to the meeting’s folder.")
+        }
+        return isFull
             ? localized("Voice names not saved: your Mac is out of space.")
             : localized("Voice names not saved: Bilby can’t write to the meeting’s folder.")
+    }
+
+    func hasUnsavedCorrections(_ id: UUID) -> Bool {
+        guard let unsaved = unsavedEdits[id] else { return false }
+        guard case .edits(let written) = writtenEdits[id] else { return unsaved.hasCorrections }
+        return unsaved.segments != written.segments
     }
 
     func saveAllNames() async -> UUID? {
@@ -219,7 +241,7 @@ extension MeetingsModel {
         let edits: Edits
         if let unsaved = unsavedEdits[id] {
             if namesNotSaved[id] != nil {
-                return unsaved.losesNamesWhenTranscribedAgain || unsaved.name(of: .microphone) != nil
+                return unsaved.losesWorkWhenTranscribedAgain || unsaved.name(of: .microphone) != nil
             }
             edits = unsaved
         } else if let shown = voiceEditing(of: id) {
@@ -233,7 +255,7 @@ extension MeetingsModel {
             case nil: return namesScan == nil ? nil : false
             }
         }
-        return edits.losesNamesWhenTranscribedAgain || (lacksTimes && edits.name(of: .microphone) != nil)
+        return edits.losesWorkWhenTranscribedAgain || (lacksTimes && edits.name(of: .microphone) != nil)
     }
 
     func blocksTranscribing(_ id: UUID) -> Bool {
@@ -244,6 +266,7 @@ extension MeetingsModel {
     func transcribeAgain(
         _ id: UUID, with engine: Engine?, navigation: AppNavigation, _ start: @escaping @MainActor () -> Void
     ) {
+        finishTyping()
         let lacksTimes = engine.map(engines.lacksTimes) ?? false
         if let risks = risksNames(id, lacksTimes: lacksTimes) {
             return risks ? askToLoseNames(id, lacksTimes: lacksTimes, navigation: navigation, start) : start()
@@ -263,8 +286,15 @@ extension MeetingsModel {
         _ id: UUID, lacksTimes: Bool, navigation: AppNavigation, _ start: @escaping @MainActor () -> Void
     ) {
         guard navigation.isMainWindowFree else { return }
+        let edits = knownEdits(of: id)
+        let microphone = lacksTimes ? nil : microphoneName(id)
         afterLosingNames = LosingNames(
-            id: id, microphoneName: lacksTimes ? nil : microphoneName(id), start: start)
+            id: id, microphoneName: microphone, corrections: corrections(of: id, in: edits),
+            losesNames: edits.map {
+                $0.losesNamesWhenTranscribedAgain || ($0.name(of: .microphone) != nil && microphone == nil)
+            }
+                ?? true,
+            start: start)
         navigation.confirmLosingNames(of: id)
     }
 
@@ -282,6 +312,20 @@ extension MeetingsModel {
     func mayTranscribe(_ id: UUID, with engine: Engine?) -> Bool {
         let lacksTimes = engine.map(engines.lacksTimes) ?? false
         return namesConsented.contains(id) || risksNames(id, lacksTimes: lacksTimes) != true
+    }
+
+    private func knownEdits(of id: UUID) -> Edits? {
+        if let edits = unsavedEdits[id] ?? voiceEditing(of: id).flatMap({ $0.state == .writable ? $0.edits : nil }) {
+            return edits
+        }
+        guard case .edits(let written) = writtenEdits[id] else { return nil }
+        return written
+    }
+
+    private func corrections(of id: UUID, in edits: Edits?) -> Int {
+        guard let edits else { return 0 }
+        if let text = text(of: id), voiceEditing(of: id)?.edits == edits { return text.layout.correctedCount }
+        return edits.segments.count { $0.text != nil || $0.voice != nil }
     }
 
     private func microphoneName(_ id: UUID) -> String? {

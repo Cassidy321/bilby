@@ -120,6 +120,30 @@ public struct Edits: Codable, Hashable, Sendable {
         voices.contains { ($0.name != nil || $0.sameAs != nil) && $0.label != .microphone }
     }
 
+    public var hasCorrections: Bool {
+        segments.contains { $0.text != nil || $0.voice != nil }
+    }
+
+    public var losesWorkWhenTranscribedAgain: Bool {
+        losesNamesWhenTranscribedAgain || hasCorrections
+    }
+
+    public var corrections: [Int: String] {
+        Dictionary(segments.compactMap { segment in segment.text.map { (segment.index, $0) } }) { first, _ in first }
+    }
+
+    public func correcting(_ index: Int, to text: String?) -> Edits {
+        var edits = self
+        if let place = edits.segments.firstIndex(where: { $0.index == index }) {
+            edits.segments[place].text = text
+            if text == nil, edits.segments[place].voice == nil { edits.segments.remove(at: place) }
+        } else if let text {
+            edits.segments.append(SegmentEdit(index: index, text: text))
+            edits.segments.sort { $0.index < $1.index }
+        }
+        return edits
+    }
+
     public func rootLabel(of label: VoiceLabel) -> VoiceLabel? {
         root(of: label)?.label
     }
@@ -169,7 +193,16 @@ public struct Edits: Codable, Hashable, Sendable {
         let joined = self.voices.filter { voice in
             voice.label.map(labels.contains) == true && voice.sameAs.map(ids.contains) == true
         }
-        return max(1, voices - joined.count)
+        let removed = Set(segments.filter { $0.text == "" }.map(\.index))
+        let speaking = Set(
+            transcript.segments.indices.filter { !removed.contains($0) }.compactMap {
+                VoiceLabel(of: transcript.segments[$0])
+            })
+        let groups = Dictionary(grouping: labels) { label in
+            joined.contains { $0.label == label } ? rootLabel(of: label) ?? label : label
+        }
+        let silent = groups.values.count { $0.allSatisfy { !speaking.contains($0) } }
+        return max(1, voices - joined.count - silent)
     }
 
     public func naming(_ label: VoiceLabel, _ typed: String?) -> Edits {

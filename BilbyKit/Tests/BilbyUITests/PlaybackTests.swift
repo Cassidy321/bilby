@@ -1784,8 +1784,9 @@ struct NamingInTheTextTests {
                 with: .rightMouseDown, location: text.convert(point, to: nil), modifierFlags: [], timestamp: 0,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         #expect(
-            text.menu(for: event)?.items.prefix(2).map(\.title) == [
-                localized("Play from \(Wording.position(30))"), "\(localized("Name \(localized("Voice \(2)"))"))…",
+            text.menu(for: event)?.items.filter { !$0.isSeparatorItem }.prefix(3).map(\.title) == [
+                localized("Play from \(Wording.position(30))"), localized("Copy Passage"),
+                "\(localized("Name \(localized("Voice \(2)"))"))…",
             ])
 
         let action = try #require(text.accessibilityCustomActions()?.last)
@@ -1822,5 +1823,234 @@ struct NamingInTheTextTests {
         #expect(text.namedHead?.voice == .number(2))
         #expect(text.namedHead == text.transcript?.heads[5])
         meetings.finishTyping()
+    }
+}
+
+@MainActor
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
+struct CorrectingInTheTextTests {
+    private let stage: Stage
+    private let window = NSWindow(
+        contentRect: CGRect(x: 0, y: 0, width: 700, height: 500), styleMask: [], backing: .buffered, defer: true)
+
+    private var meetings: MeetingsModel { stage.meetings }
+    private var playback: PlaybackModel { stage.playback }
+
+    init() throws {
+        stage = try Stage()
+        window.isReleasedWhenClosed = false
+    }
+
+    private func reader(_ given: [Segment]? = nil) async throws -> (UUID, Corrector, ReaderTextView) {
+        let segments =
+            given
+            ?? (0..<12).map { index in
+                let start = Double(index) * 10
+                return Segment(
+                    start: start, end: start + 6, speaker: "speaker_\(index % 2)",
+                    text: "Passage \(index), on reprend le budget de la scène pour samedi.")
+            }
+        let id = try await stage.readMeeting(segments)
+        let corrector = Corrector(meetings: meetings, playback: playback, meeting: id)
+        let follower = TranscriptFollower(playback: playback, meeting: id)
+        let host = NSHostingView(
+            rootView: ReaderView(
+                header: Color.clear.frame(height: 80), player: Color.clear, layout: meetings.text(of: id)?.layout,
+                play: { playback.play(from: $0) }, follower: follower, corrector: corrector,
+                canCorrect: meetings.canCorrect(id)))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let text = try #require(textView(in: host))
+        return (id, corrector, text)
+    }
+
+    private func textView(in view: NSView) -> ReaderTextView? {
+        view as? ReaderTextView ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
+    }
+
+    private func type(_ typed: String, in text: ReaderTextView) throws {
+        let range = try #require(text.editedRange)
+        text.insertText(typed, replacementRange: range)
+    }
+
+    @Test func returnKeepsTheTextMarksItAndSavesIt() async throws {
+        let (id, corrector, text) = try await reader()
+        playback.play()
+
+        corrector.begin(at: 2)
+        #expect(!playback.isPlaying)
+        #expect(text.isEditable)
+        #expect(!text.correctionBar.isHidden)
+        #expect(meetings.isCorrecting)
+        try type("Passage 2, on reprend le budget de la scène pour dimanche.", in: text)
+        text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+
+        #expect(text.editing == nil)
+        #expect(!text.isEditable)
+        #expect(text.correctionBar.isHidden)
+        #expect(!meetings.isCorrecting)
+        #expect(text.string == meetings.text(of: id)?.layout.text.string)
+        #expect(text.string.contains("pour dimanche."))
+        #expect(text.string.contains(TranscriptLayout.correctedWord))
+        #expect(!playback.isPlaying)
+        await meetings.diskWorkDone(for: id)
+        let transcript = try #require(try await stage.store.transcript(for: id))
+        let stored = await stage.store.edits(for: id, fitting: transcript)
+        guard case .edits(let edits) = stored else {
+            Issue.record("No edits")
+            return
+        }
+        #expect(edits.segments.map(\.index) == [2])
+    }
+
+    @Test func escapeGivesBackTheTextAsItWas() async throws {
+        let (id, corrector, text) = try await reader()
+        let before = text.string
+
+        corrector.begin(at: 1)
+        try type("Autre chose.", in: text)
+        text.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+
+        #expect(text.editing == nil)
+        #expect(text.string == before)
+        #expect(meetings.text(of: id)?.layout.correctedCount == 0)
+    }
+
+    @Test func leavingTheTextKeepsWhatWasTyped() async throws {
+        let (id, corrector, text) = try await reader()
+        corrector.begin(at: 3)
+        try type("Passage 3, corrigé en partant.", in: text)
+
+        window.makeFirstResponder(nil)
+
+        #expect(text.editing == nil)
+        #expect(meetings.text(of: id)?.layout.passages[3].text == "Passage 3, corrigé en partant.")
+    }
+
+    @Test func openingAnotherMeetingKeepsWhatWasTyped() async throws {
+        let (id, corrector, text) = try await reader()
+        let other = try await stage.addMeeting("Autre")
+        await meetings.load()
+        corrector.begin(at: 4)
+        try type("Passage 4, avant de changer de réunion.", in: text)
+
+        meetings.open(other)
+
+        #expect(text.editing == nil)
+        await meetings.diskWorkDone(for: id)
+        let transcript = try #require(try await stage.store.transcript(for: id))
+        guard case .edits(let edits) = await stage.store.edits(for: id, fitting: transcript) else {
+            Issue.record("No edits")
+            return
+        }
+        #expect(edits.segments.map(\.index) == [4])
+    }
+
+    @Test func tabPlaysTheSentenceUnderTheCursorAndPlaysNoMore() async throws {
+        let (_, corrector, text) = try await reader()
+        corrector.begin(at: 5)
+
+        text.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        #expect(playback.sample != nil)
+        #expect(playback.position == 50)
+        text.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        #expect(playback.sample == nil)
+        #expect(text.editing != nil)
+    }
+
+    @Test func copyingWhileTypingCopiesWhatWasTyped() async throws {
+        let (_, corrector, text) = try await reader()
+        corrector.begin(at: 2)
+        try type("Passage 2, avec Mahaut.", in: text)
+
+        meetings.copyTranscript(of: try #require(meetings.selectedID))
+
+        #expect(text.editing == nil)
+        #expect(meetings.pasteboard.string(forType: .string)?.contains("Passage 2, avec Mahaut.") == true)
+    }
+
+    @Test func closingTheWindowKeepsWhatWasTyped() async throws {
+        let (id, corrector, text) = try await reader()
+        corrector.begin(at: 6)
+        try type("Passage 6, juste avant de fermer.", in: text)
+
+        window.contentView = nil
+
+        #expect(meetings.text(of: id)?.layout.passages[6].text == "Passage 6, juste avant de fermer.")
+    }
+
+    @Test func tabStillPlaysTheSentenceAfterWordsAddedBeforeIt() async throws {
+        let (_, corrector, text) = try await reader([
+            Segment(start: 0, end: 3, speaker: "a", text: "On commence par le budget de la scène."),
+            Segment(start: 3, end: 6, speaker: "a", text: "Ensuite le camion."),
+            Segment(start: 20, end: 22, speaker: "b", text: "Oui."),
+        ])
+        corrector.begin(at: 0)
+        let body = try #require(text.editedRange)
+        text.insertText("Alors, très vite, ", replacementRange: NSRange(location: body.location, length: 0))
+        text.setSelectedRange(NSRange(location: body.location + 45, length: 0))
+
+        text.doCommand(by: #selector(NSResponder.insertTab(_:)))
+
+        #expect(playback.position == 0)
+    }
+
+    @Test func startingToCorrectAVisiblePassageDoesNotScroll() async throws {
+        let (_, corrector, text) = try await reader()
+        let scroll = try #require(text.enclosingScrollView)
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 120))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let top = scroll.contentView.bounds.minY
+        let shown = text.visibleRect
+        let layout = try #require(text.transcript)
+        let place = try #require(
+            layout.places.indices.first { index in
+                text.frame(of: layout.places[index].body).map { $0.minY > shown.minY + 40 && $0.maxY < shown.midY }
+                    == true
+            })
+
+        corrector.begin(at: place, selecting: NSRange(location: layout.places[place].body.location, length: 7))
+
+        #expect(scroll.contentView.bounds.minY == top)
+    }
+
+    @Test func theContextMenuOffersToCorrectEvenWithoutAudio() async throws {
+        let (_, _, text) = try await reader()
+        text.play = nil
+        let body = try #require(text.transcript?.places[3].body)
+        let frame = try #require(text.frame(of: body))
+        let event = try #require(
+            NSEvent.mouseEvent(
+                with: .rightMouseDown, location: text.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil),
+                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1))
+
+        let titles = text.menu(for: event)?.items.map(\.title) ?? []
+
+        #expect(titles.prefix(2) == [localized("Correct"), localized("Copy Passage")])
+    }
+
+    @Test func commandEStartsAtThePassageBeingPlayed() async throws {
+        let (_, corrector, text) = try await reader()
+        playback.move(to: 72)
+
+        corrector.correctAtPlayback()
+
+        #expect(text.editing?.place == 7)
+        #expect(text.selectedRange().location == text.transcript?.places[7].body.upperBound)
+    }
+
+    @Test func aDoubleClickOnlyCorrectsInsideTheText() async throws {
+        let (_, _, text) = try await reader()
+        let layout = try #require(text.transcript)
+        let body = layout.places[2].body
+        let word = (text.string as NSString).range(of: "budget", options: [], range: body)
+        let inside = try #require(text.frame(of: word))
+        let head = try #require(text.frame(of: layout.heads[2].line))
+
+        let found = text.correctable(at: CGPoint(x: inside.midX, y: inside.midY))
+        #expect(found?.0 == 2)
+        #expect(found?.1 == word)
+        #expect(text.correctable(at: CGPoint(x: head.midX, y: head.midY)) == nil)
     }
 }

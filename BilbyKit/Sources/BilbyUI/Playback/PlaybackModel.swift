@@ -95,12 +95,12 @@ public final class PlaybackModel {
         loading = Task { await load(next) }
     }
 
-    func playSample(_ span: ClosedRange<TimeInterval>) {
+    func playSample(_ span: ClosedRange<TimeInterval>, whole: Bool = false) {
         guard canPlay else { return }
         let back = sample?.back ?? currentPosition
         let resumes = sample?.resumes ?? isPlaying
         sampleEnd?.cancel()
-        let end = min(span.upperBound, span.lowerBound + Self.sampleLength, length)
+        let end = min(span.upperBound, whole ? span.upperBound : span.lowerBound + Self.sampleLength, length)
         sample = Sample(back: back, resumes: resumes)
         position = min(max(span.lowerBound, 0), length)
         isPlaying = true
@@ -207,7 +207,7 @@ public final class PlaybackModel {
     }
 
     private var passages: [Passage]? {
-        text?.passages.filter { $0.start != nil }
+        text?.passages.filter { $0.start != nil && !$0.isRemoved }
     }
 
     private func step(to choose: ([TimeInterval], TimeInterval) -> TimeInterval?) {

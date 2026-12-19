@@ -53,6 +53,7 @@ public enum TranscriptionPhase: Hashable, Sendable {
     case preparingCall(Double)
     case uploadingCall([TrackUpload])
     case transcribingCall([TrackUpload])
+    case saving
     case answered(timing: Timing, speakers: Bool)
 }
 
@@ -88,14 +89,40 @@ extension TranscriptionStatus {
 }
 
 private final class RunningTranscriptions: Sendable {
-    private let ids = OSAllocatedUnfairLock(initialState: Set<UUID>())
+    private enum State {
+        case running
+        case cancelled
+        case saving
+    }
+
+    private let states = OSAllocatedUnfairLock(initialState: [UUID: State]())
 
     func start(_ id: UUID) -> Bool {
-        ids.withLock { $0.insert(id).inserted }
+        states.withLock { states in
+            guard states[id] == nil else { return false }
+            states[id] = .running
+            return true
+        }
+    }
+
+    func save(_ id: UUID) -> Bool {
+        states.withLock { states in
+            guard states[id] == .running else { return false }
+            states[id] = .saving
+            return true
+        }
+    }
+
+    func cancel(_ id: UUID) -> Bool {
+        states.withLock { states in
+            guard states[id] != .saving else { return false }
+            if states[id] != nil { states[id] = .cancelled }
+            return true
+        }
     }
 
     func finish(_ id: UUID) {
-        ids.withLock { _ = $0.remove(id) }
+        states.withLock { _ = $0.removeValue(forKey: id) }
     }
 }
 
@@ -198,6 +225,10 @@ public struct Transcriber: Sendable {
         received.forget(id)
     }
 
+    public func cancel(_ id: UUID) -> Bool {
+        running.cancel(id)
+    }
+
     public func removeLeftovers() async {
         try? FileManager.default.removeItem(at: workFolder)
     }
@@ -222,6 +253,9 @@ public struct Transcriber: Sendable {
                 meeting.origin.kind == .recorded && !lacksTimes
                 ? try await transcribeCall(meeting, with: endpoint, in: folder, phase: phase)
                 : try await transcribeWhole(meeting, with: endpoint, in: folder, phase: phase)
+            try Task.checkCancellation()
+            guard running.save(meeting.id) else { throw CancellationError() }
+            phase(.saving)
             let transcript = Transcript(
                 createdAt: Date(),
                 engine: EngineReference(

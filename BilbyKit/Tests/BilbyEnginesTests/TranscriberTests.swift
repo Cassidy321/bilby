@@ -225,6 +225,49 @@ struct TranscriberTests {
         #expect(stored.transcription.result == first.transcription.result)
     }
 
+    @Test func aCancelOnceTheTranscriptIsBeingSavedIsRefusedAndTheNewTextIsKept() async throws {
+        StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
+        let store = MeetingStore(root: root)
+        let meeting = try await importedMeeting(store, parts: [(2, true)])
+        let transcriber = transcriber(store)
+        let first = try await transcriber.transcribe(meeting, with: stub.endpoint())
+        StubProtocol.respond(host: stub.host, fixture: "groq-verbose")
+        let refused = OSAllocatedUnfairLock(initialState: [Bool]())
+
+        let second = try await transcriber.transcribe(first, with: stub.endpoint(model: "whisper-large-v3")) {
+            phase in
+            if phase == .saving { refused.withLock { $0.append(!transcriber.cancel(meeting.id)) } }
+        }
+
+        #expect(refused.withLock { $0 } == [true])
+        #expect(second.transcription.state == .done)
+        #expect(try await store.transcript(for: meeting.id)?.engine.model == "whisper-large-v3")
+    }
+
+    @Test func aCancelBeforeTheSaveKeepsTheTranscriptEvenIfTheTaskGoesOn() async throws {
+        StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
+        let store = MeetingStore(root: root)
+        let meeting = try await importedMeeting(store, parts: [(2, true)])
+        let transcriber = transcriber(store)
+        let first = try await transcriber.transcribe(meeting, with: stub.endpoint())
+        let transcript = try fileData(MeetingStore.transcriptFile, of: meeting, in: store)
+        StubProtocol.respond(host: stub.host, fixture: "groq-verbose")
+        let accepted = OSAllocatedUnfairLock(initialState: [Bool]())
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await transcriber.transcribe(first, with: stub.endpoint(model: "whisper-large-v3")) { phase in
+                guard case .uploading = phase, accepted.withLock({ $0.isEmpty }) else { return }
+                accepted.withLock { $0.append(transcriber.cancel(meeting.id)) }
+            }
+        }
+
+        #expect(accepted.withLock { $0 } == [true])
+        #expect(try fileData(MeetingStore.transcriptFile, of: meeting, in: store) == transcript)
+        let stored = try #require(try await store.meetings().first)
+        #expect(stored.transcription.state == .done)
+        #expect(stored.transcription.result == first.transcription.result)
+    }
+
     @Test func aSuccessfulRetranscriptionReplacesTheTranscriptAndItsResult() async throws {
         StubProtocol.respond(host: stub.host, fixture: "mistral-diarize")
         let store = MeetingStore(root: root)

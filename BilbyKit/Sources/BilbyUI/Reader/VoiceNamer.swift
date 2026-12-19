@@ -58,6 +58,7 @@ final class VoiceNamer {
 
     func open(_ head: Head) {
         session?.end(keeping: true)
+        meetings.finishTyping()
         guard meetings.canName(meeting), let reader, let text = meetings.text(of: meeting),
             let index = reader.transcript?.heads.firstIndex(of: head)
         else { return }

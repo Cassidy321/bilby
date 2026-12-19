@@ -10,6 +10,10 @@ struct PlaybackCommands: View {
         meetings.shownMeeting.map { meetings.canName($0.id) } ?? false
     }
 
+    private var canCorrect: Bool {
+        !meetings.isCorrecting && meetings.shownMeeting.map { meetings.canCorrect($0.id) } ?? false
+    }
+
     var body: some View {
         Group {
             button(.toggle, playback.isPlaying ? Text("Pause", bundle: .module) : Text("Play", bundle: .module))
@@ -19,6 +23,13 @@ struct PlaybackCommands: View {
             button(.nextPassage, Text("Next Passage", bundle: .module))
         }
         Divider()
+        Button {
+            meetings.corrector?.correctAtPlayback()
+        } label: {
+            Text("Correct", bundle: .module)
+        }
+        .keyboardShortcut("e", modifiers: .command)
+        .disabled(!canCorrect || !navigation.acceptsCommands)
         Button {
             meetings.voiceNamer?.openAtPlayback()
         } label: {
