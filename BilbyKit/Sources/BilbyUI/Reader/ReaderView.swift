@@ -630,6 +630,13 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
                     return true
                 })
         }
+        if !place.isRemoved, let head = head(of: place), namer != nil {
+            actions.append(
+                NSAccessibilityCustomAction(name: localized("Change the Voice of This Passage")) { [weak self] in
+                    self?.namer?.open(head, moving: true)
+                    return true
+                })
+        }
         if let corrector, let index = transcript?.placeIndex(at: selectedRange().location) {
             let isRemoved = transcript?.places[index].isRemoved == true
             actions.append(

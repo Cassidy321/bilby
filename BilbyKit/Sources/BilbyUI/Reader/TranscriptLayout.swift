@@ -172,6 +172,20 @@ struct TranscriptLayout {
         passages.count { $0.isCorrected || $0.isRemoved }
     }
 
+    var givenCount: Int {
+        passages.indices.count { index in
+            let passage = passages[index]
+            return passage.isGiven && (index == 0 || !passage.continues || !passages[index - 1].isGiven)
+        }
+    }
+
+    func turn(at place: Int) -> Range<Int>? {
+        guard passages.indices.contains(place) else { return nil }
+        var end = place + 1
+        while end < passages.count, passages[end].continues { end += 1 }
+        return place..<end
+    }
+
     func renamed(_ names: VoiceNames) -> TranscriptLayout {
         let shown = text.string as NSString
         let changes = heads.compactMap { head -> Rename? in

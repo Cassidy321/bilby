@@ -722,7 +722,7 @@ struct VoiceNameTests {
             edits: Edits(transcriptCreatedAt: created).naming(camille, "Lina").naming(idriss, "Lina"))
         let text = try #require(model.text(of: id))
         let namer = VoiceNamer(meetings: model, playback: PlaybackModel(meetings: model), meeting: id)
-        let draft = NamingDraft(voice: .number(2), names: text.names, passages: 2, sample: nil)
+        let draft = NamingDraft(voice: .number(2), place: 2, names: text.names, passages: 2, sample: nil)
 
         #expect(namer.twin(for: draft) == nil)
         draft.typed = "lina "
@@ -733,7 +733,7 @@ struct VoiceNameTests {
         let id = try await opened(edits: Edits(transcriptCreatedAt: created).naming(camille, "Camille"))
         let text = try #require(model.text(of: id))
         let namer = VoiceNamer(meetings: model, playback: PlaybackModel(meetings: model), meeting: id)
-        let draft = NamingDraft(voice: .number(2), names: text.names, passages: 2, sample: nil)
+        let draft = NamingDraft(voice: .number(2), place: 2, names: text.names, passages: 2, sample: nil)
         let suggestions = model.suggestedNames(for: .number(2), of: id, typed: "")
         draft.highlighted = try #require(suggestions.firstIndex { $0.name == "Camille" })
 

@@ -1107,6 +1107,16 @@
         }
       }
     },
+    "Back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour"
+          }
+        }
+      }
+    },
     "Back 5 s" : {
       "localizations" : {
         "fr" : {
@@ -1703,6 +1713,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer la clé…"
+          }
+        }
+      }
+    },
+    "Change the Voice of This Passage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer la voix du passage"
           }
         }
       }
@@ -3163,6 +3183,16 @@
         }
       }
     },
+    "New Voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle voix"
+          }
+        }
+      }
+    },
     "Next" : {
       "localizations" : {
         "fr" : {
@@ -3583,6 +3613,16 @@
         }
       }
     },
+    "Passage moved to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage attribué à %@"
+          }
+        }
+      }
+    },
     "Passage removed" : {
       "localizations" : {
         "fr" : {
@@ -3609,6 +3649,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passages"
+          }
+        }
+      }
+    },
+    "Passage’s Voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix du passage"
           }
         }
       }
@@ -4049,6 +4099,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rétabli : passage remis"
+          }
+        }
+      }
+    },
+    "Redone: passage’s voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétabli : voix du passage"
           }
         }
       }
@@ -4993,6 +5053,26 @@
         }
       }
     },
+    "This passage is by someone else" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce passage est de quelqu’un d’autre"
+          }
+        }
+      }
+    },
+    "This passage is by…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce passage est de…"
+          }
+        }
+      }
+    },
     "This text stays here until it’s done. Meanwhile, you can read and listen, but not correct." : {
       "localizations" : {
         "fr" : {
@@ -5329,6 +5409,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annulé : passage remis"
+          }
+        }
+      }
+    },
+    "Undone: passage’s voice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulé : voix du passage"
           }
         }
       }

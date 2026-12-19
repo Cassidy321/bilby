@@ -13,6 +13,7 @@ struct TranscriptText: Equatable {
     let timing: Timing
     let engine: EngineReference
     let labels: [Voice: VoiceLabel]
+    private let engineLabels: [Voice: VoiceLabel]
     private(set) var layout: TranscriptLayout
 
     var names: VoiceNames { layout.names }
@@ -33,7 +34,13 @@ struct TranscriptText: Equatable {
         self.missing = missing
         self.structure = structure
         corrections = transcript.timing == .none ? [:] : edits?.corrections ?? [:]
-        passages = Passage.applying(corrections, to: structure, of: transcript)
+        engineLabels = labels
+        let labels =
+            transcript.timing == .none || edits == nil
+            ? labels : Passage.labels(labels, adding: edits?.addedLabels ?? [])
+        let voices = Dictionary(labels.map { ($1, $0) }) { first, _ in first }
+        let given = (edits?.givenVoices ?? [:]).compactMapValues { voices[$0] }
+        passages = Passage.applying(corrections, given: given, to: structure, of: transcript)
         timing = transcript.timing
         engine = transcript.engine
         self.labels = labels
@@ -47,8 +54,12 @@ struct TranscriptText: Equatable {
         return text
     }
 
+    func labels(for edits: Edits) -> [Voice: VoiceLabel] {
+        timing == .none ? engineLabels : Passage.labels(engineLabels, adding: edits.addedLabels)
+    }
+
     func corrected(_ edits: Edits) -> TranscriptText {
-        TranscriptText(transcript, missing: missing, edits: edits, structure: structure, labels: labels)
+        TranscriptText(transcript, missing: missing, edits: edits, structure: structure, labels: engineLabels)
     }
 
     func engineText(of place: Int) -> String? {

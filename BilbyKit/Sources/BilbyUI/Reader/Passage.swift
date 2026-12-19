@@ -74,6 +74,7 @@ struct Passage: Equatable, Sendable {
     var text: String
     var continues = false
     var pieces: [Piece] = []
+    var isGiven = false
 
     var hasHead: Bool { !continues && !isRemoved && (voice != nil || start != nil) }
 
@@ -84,16 +85,41 @@ struct Passage: Equatable, Sendable {
     static let pause: TimeInterval = 2
     static let longParagraph = 500
 
-    static func passages(of transcript: Transcript, corrections: [Int: String] = [:]) -> [Passage] {
-        applying(corrections, to: structure(of: transcript), of: transcript)
+    static func passages(
+        of transcript: Transcript, corrections: [Int: String] = [:], given: [Int: Voice] = [:]
+    ) -> [Passage] {
+        applying(corrections, given: given, to: structure(of: transcript), of: transcript)
     }
 
-    static func applying(_ corrections: [Int: String], to passages: [Passage], of transcript: Transcript)
-        -> [Passage]
-    {
-        guard !corrections.isEmpty, transcript.timing != .none else { return passages }
-        let lines = CorrectedLines(transcript, corrections: corrections)
-        return headsMoved(passages.map { $0.corrected(by: lines) })
+    static func applying(
+        _ corrections: [Int: String], given: [Int: Voice] = [:], to passages: [Passage], of transcript: Transcript
+    ) -> [Passage] {
+        guard !corrections.isEmpty || !given.isEmpty, transcript.timing != .none else { return passages }
+        var changed = given.isEmpty ? passages : regrouped(passages.map { $0.given(given) })
+        if !corrections.isEmpty {
+            let lines = CorrectedLines(transcript, corrections: corrections)
+            changed = changed.map { $0.corrected(by: lines) }
+        }
+        return headsMoved(changed)
+    }
+
+    private func given(_ voices: [Int: Voice]) -> Passage {
+        guard let voice = pieces.lazy.compactMap({ voices[$0.segment] }).first else { return self }
+        var passage = self
+        passage.voice = voice
+        passage.isGiven = true
+        return passage
+    }
+
+    private static func regrouped(_ passages: [Passage]) -> [Passage] {
+        var grouped = passages
+        for index in grouped.indices {
+            let followsItsSegment = (grouped[index].pieces.first?.paragraph ?? 0) > 0
+            let voice = grouped[index].voice
+            grouped[index].continues =
+                followsItsSegment || (index > 0 && voice != nil && voice == grouped[index - 1].voice)
+        }
+        return grouped
     }
 
     private func corrected(by lines: CorrectedLines) -> Passage {
@@ -186,6 +212,17 @@ struct Passage: Equatable, Sendable {
             previous = (segment, voice)
         }
         return passages
+    }
+
+    static func labels(_ engine: [Voice: VoiceLabel], adding added: [VoiceLabel]) -> [Voice: VoiceLabel] {
+        guard !added.isEmpty else { return engine }
+        let first =
+            engine.keys.compactMap { voice in
+                if case .number(let number) = voice { number } else { nil }
+            }.max() ?? 0
+        var labels = engine
+        for (offset, label) in added.enumerated() { labels[.number(first + offset + 1)] = label }
+        return labels
     }
 
     static func labels(of transcript: Transcript) -> [Voice: VoiceLabel] {

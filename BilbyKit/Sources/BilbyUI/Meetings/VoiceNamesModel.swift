@@ -75,6 +75,40 @@ extension MeetingsModel {
             announcing: localized("\(ownName(of: voice, in: id)) is a separate voice again"))
     }
 
+    func speakers(of id: UUID) -> [Voice] {
+        guard let text = text(of: id) else { return [] }
+        let names = text.names
+        return Set(text.layout.passages.filter { !$0.isRemoved }.compactMap(\.voice).map(names.root))
+            .sorted { $0.rank < $1.rank }
+    }
+
+    @discardableResult
+    func give(_ place: Int, of id: UUID, to voice: Voice?, madeOn transcript: Date? = nil) -> Voice? {
+        guard canName(id), let current = voiceEditing(of: id)?.edits, let text = text(of: id),
+            transcript.map({ $0 == text.transcript.createdAt }) != false, let turn = text.layout.turn(at: place),
+            text.layout.passages[place].voice != nil
+        else { return nil }
+        let start: Edits
+        let target: VoiceLabel
+        if let voice {
+            guard let label = text.labels[voice] else { return nil }
+            (start, target) = (current, label)
+        } else {
+            (start, target) = current.addingVoice()
+        }
+        let segments = text.layout.passages[turn].flatMap { $0.pieces.map(\.segment) }
+        let edits = start.giving(segments, of: text.transcript, to: target)
+        guard edits != current else { return voice }
+        let labels = text.labels(for: edits)
+        let given = labels.first { $0.value == target }?.key
+        let name = given.map { VoiceNames(edits, labels: labels).name(of: $0) } ?? ""
+        change(
+            id, from: current, to: edits, undoName: localized("Passage’s Voice"),
+            announcing: localized("Passage moved to \(name)"), undone: localized("Undone: passage’s voice"),
+            redone: localized("Redone: passage’s voice"))
+        return given
+    }
+
     func twin(of voice: Voice, in id: UUID, typed: String) -> Voice? {
         guard let text = text(of: id), let name = Edits.cleaned(typed)?.lowercased() else { return nil }
         let own = text.names.root(of: voice)
@@ -375,7 +409,9 @@ extension MeetingsModel {
 
     private func corrections(of id: UUID, in edits: Edits?) -> Int {
         guard let edits else { return 0 }
-        if let text = text(of: id), voiceEditing(of: id)?.edits == edits { return text.layout.correctedCount }
+        if let text = text(of: id), voiceEditing(of: id)?.edits == edits {
+            return text.layout.correctedCount + text.layout.givenCount
+        }
         return edits.segments.count { $0.text != nil || $0.voice != nil }
     }
 
