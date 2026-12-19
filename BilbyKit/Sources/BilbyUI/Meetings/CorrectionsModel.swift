@@ -43,7 +43,22 @@ extension MeetingsModel {
     }
 
     func restore(_ place: Int, of id: UUID) {
+        restoring(
+            place, of: id, undoName: localized("Put Back"), undone: localized("Undone: passage put back"),
+            redone: localized("Redone: passage put back"))
+    }
+
+    func restoreEngineText(_ place: Int, of id: UUID, madeOn transcript: Date? = nil) {
+        restoring(
+            place, of: id, undoName: localized("Engine’s Text"), undone: localized("Undone: engine’s text"),
+            redone: localized("Redone: engine’s text"), madeOn: transcript)
+    }
+
+    private func restoring(
+        _ place: Int, of id: UUID, undoName: String, undone: String, redone: String, madeOn transcript: Date? = nil
+    ) {
         guard canCorrect(id), let current = voiceEditing(of: id)?.edits, let text = text(of: id),
+            transcript.map({ $0 == text.transcript.createdAt }) != false,
             text.layout.passages.indices.contains(place)
         else { return }
         let texts = Correction.restored(
@@ -51,9 +66,8 @@ extension MeetingsModel {
         let edits = texts.reduce(current) { $0.correcting($1.key, to: $1.value) }
         guard edits != current else { return }
         change(
-            id, from: current, to: edits, undoName: localized("Put Back"),
-            announcing: localized("Engine’s text restored"), undone: localized("Undone: passage put back"),
-            redone: localized("Redone: passage put back"))
+            id, from: current, to: edits, undoName: undoName, announcing: localized("Engine’s text restored"),
+            undone: undone, redone: redone)
     }
 
     private func corrected(_ place: Int, of id: UUID, to typed: String, madeOn transcript: Date?) -> (Edits, Edits)? {

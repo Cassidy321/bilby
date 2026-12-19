@@ -9,6 +9,7 @@ final class Corrector {
     let playback: PlaybackModel
     let meeting: UUID
     private var startedOn: Date?
+    private var engineText: PanelSession?
 
     init(meetings: MeetingsModel, playback: PlaybackModel, meeting: UUID) {
         self.meetings = meetings
@@ -17,6 +18,8 @@ final class Corrector {
     }
 
     var isOpen: Bool { reader?.editing != nil }
+
+    var showsEngineText: Bool { engineText != nil }
 
     private var playsThisMeeting: Bool { playback.meeting?.id == meeting }
 
@@ -52,6 +55,7 @@ final class Corrector {
     }
 
     func close() {
+        closeEngineText()
         finish(keeping: true)
     }
 
@@ -72,8 +76,82 @@ final class Corrector {
         if let layout = meetings.text(of: meeting)?.layout { reader?.show(layout) }
     }
 
+    func showEngineText(at place: Int) {
+        engineText?.end(keeping: true)
+        meetings.finishTyping()
+        guard let reader, let text = meetings.text(of: meeting) else { return }
+        if reader.transcript?.version != text.layout.version { reader.show(text.layout) }
+        let layout = text.layout
+        guard layout.places.indices.contains(place), layout.places[place].isCorrected,
+            let engine = text.engineText(of: place)
+        else { return }
+        let shown = layout.places[place]
+        let canRestore = meetings.canCorrect(meeting)
+        let note = canRestore || meetings.jobs[meeting] == nil ? nil : EngineTextView.duringTranscription
+        reader.makeRoom(beside: shown.range, for: EngineTextView.height(of: engine))
+        reader.layoutSubtreeIfNeeded()
+        guard let window = reader.window, let anchor = reader.panelAnchor(of: shown.mark, beside: shown.range) else {
+            return
+        }
+        let madeOn = text.transcript.createdAt
+        let session = PanelSession(
+            label: localized("Engine’s text"), takesTyping: false, anchor: anchor, floor: reader.panelFloor,
+            parent: window
+        ) { [weak self] _, byKeyboard in
+            self?.endedEngineText(place, byKeyboard: byKeyboard)
+        }
+        session.setContent(
+            EngineTextView(engine: text.engine.name, text: engine, canRestore: canRestore, note: note) {
+                [weak self] in
+                self?.restoreEngineText(place, madeOn: madeOn)
+            } resized: { [weak session] height in
+                session?.fit(height)
+            })
+        session.cancelOnEscape()
+        if let edge = reader.columnEdge { session.stay(leftOf: edge) }
+        session.closeOnClick { [weak reader] point in
+            guard let reader else { return false }
+            return reader.correctedMark(at: reader.convert(point, from: nil))?.place == place
+        }
+        engineText = session
+        reader.engineTextPlace = place
+        meetings.endTyping = { [weak session] in session?.end(keeping: true) }
+        session.begin()
+    }
+
+    func showEngineTextAtPlayback() {
+        guard let reader, let layout = reader.transcript else { return }
+        let time = playsThisMeeting ? playback.currentPosition : 0
+        let shown = layout.places.indices.filter { !layout.places[$0].isRemoved }
+        let spoken = shown.last { (layout.places[$0].start ?? .infinity) <= time + 0.05 } ?? shown.first ?? 0
+        let corrected = layout.places.indices.filter { layout.places[$0].isCorrected }
+        guard let target = corrected.first(where: { $0 >= spoken }) ?? corrected.last else { return }
+        showEngineText(at: target)
+    }
+
+    func closeEngineText() {
+        engineText?.end(keeping: true)
+    }
+
+    func restoreEngineText(_ place: Int, madeOn transcript: Date? = nil) {
+        engineText?.end(keeping: true, byKeyboard: true)
+        meetings.restoreEngineText(place, of: meeting, madeOn: transcript)
+        if let layout = meetings.text(of: meeting)?.layout { reader?.show(layout) }
+    }
+
+    private func endedEngineText(_ place: Int, byKeyboard: Bool) {
+        engineText = nil
+        meetings.endTyping = nil
+        guard let reader else { return }
+        reader.engineTextPlace = nil
+        guard byKeyboard, let layout = reader.transcript, layout.places.indices.contains(place) else { return }
+        reader.window?.makeFirstResponder(reader)
+        reader.setSelectedRange(NSRange(location: layout.places[place].range.location, length: 0))
+    }
+
     func correctAtPlayback() {
         guard let reader, let layout = reader.transcript else { return }
+        if let place = reader.engineTextPlace { return begin(at: place) }
         let time = playsThisMeeting ? playback.currentPosition : 0
         let shown = layout.places.indices.filter { !layout.places[$0].isRemoved }
         let spoken = shown.last { (layout.places[$0].start ?? .infinity) <= time + 0.05 } ?? shown.first

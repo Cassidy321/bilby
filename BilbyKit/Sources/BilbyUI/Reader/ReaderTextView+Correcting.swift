@@ -69,6 +69,13 @@ extension ReaderTextView {
         return nil
     }
 
+    func correctedMark(at point: CGPoint) -> (place: Int, range: NSRange)? {
+        guard engineTexts != nil, let layout = transcript, let place = placeIndex(at: point) else { return nil }
+        let mark = layout.places[place].mark
+        guard mark.length > 0, frame(of: mark)?.insetBy(dx: -3, dy: -3).contains(point) == true else { return nil }
+        return (place, mark)
+    }
+
     func isInEditedText(_ point: CGPoint) -> Bool {
         guard let range = editedRange, let box = frame(of: range) else { return false }
         return box.insetBy(dx: -Self.boxOutset, dy: -4).contains(point)
@@ -230,7 +237,9 @@ extension ReaderTextView {
     }
 
     override func responds(to selector: Selector!) -> Bool {
-        if selector == #selector(undo(_:)) || selector == #selector(redo(_:)) { return editing != nil }
+        if selector == #selector(undo(_:)) || selector == #selector(redo(_:)) {
+            return Thread.isMainThread && MainActor.assumeIsolated { editing != nil }
+        }
         return super.responds(to: selector)
     }
 

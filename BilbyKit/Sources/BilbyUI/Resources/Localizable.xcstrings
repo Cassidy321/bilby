@@ -1677,6 +1677,16 @@
         }
       }
     },
+    "Can’t restore this text while the meeting is being transcribed again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de revenir à ce texte pendant que la réunion est retranscrite."
+          }
+        }
+      }
+    },
     "Can’t undo while this meeting is being transcribed again" : {
       "localizations" : {
         "fr" : {
@@ -2203,6 +2213,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteurs, regroupés par compte"
+          }
+        }
+      }
+    },
+    "Engine’s text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte du moteur"
+          }
+        }
+      }
+    },
+    "Engine’s Text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte du moteur"
           }
         }
       }
@@ -4003,6 +4033,16 @@
         }
       }
     },
+    "Redone: engine’s text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétabli : texte du moteur"
+          }
+        }
+      }
+    },
     "Redone: passage put back" : {
       "localizations" : {
         "fr" : {
@@ -4103,6 +4143,16 @@
         }
       }
     },
+    "Restore This Text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à ce texte"
+          }
+        }
+      }
+    },
     "Save a new key for the %@ account, and Bilby starts the transcription again." : {
       "localizations" : {
         "fr" : {
@@ -4159,6 +4209,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sections"
+          }
+        }
+      }
+    },
+    "See the Engine’s Text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir le texte du moteur"
           }
         }
       }
@@ -4569,6 +4629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Test en cours…"
+          }
+        }
+      }
+    },
+    "Text transcribed by %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte transcrit par %@"
           }
         }
       }
@@ -5239,6 +5309,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annulé : correction"
+          }
+        }
+      }
+    },
+    "Undone: engine’s text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulé : texte du moteur"
           }
         }
       }

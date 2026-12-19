@@ -24,6 +24,7 @@ struct Place: Equatable, Sendable {
     let start: TimeInterval?
     let canStartHere: Bool
     var body = NSRange()
+    var mark = NSRange()
     var isRemoved = false
     var isCorrected = false
 }
@@ -101,6 +102,7 @@ struct TranscriptLayout {
                 turnStart = start
                 turnPassage = passage
             }
+            var mark = NSRange()
             if passage.hasHead {
                 let name = passage.voice.map { voice in
                     if let name = shownNames[voice] { return name }
@@ -115,9 +117,15 @@ struct TranscriptLayout {
                             voice: voice, name: NSRange(location: start, length: name),
                             line: NSRange(location: start, length: head.length - 1)))
                 }
+                if passage.isCorrected {
+                    mark = NSRange(location: start + head.length - 1 - style.markLength, length: style.markLength)
+                }
                 text.append(head)
             }
             let bodyStart = text.length
+            if passage.isCorrected, !passage.hasHead {
+                mark = NSRange(location: bodyStart + passage.text.utf16.count + 1, length: style.markLength)
+            }
             text.append(
                 Self.body(
                     passage.text, gap: passage.hasHead ? 0 : gap, isLast: isLast,
@@ -127,7 +135,7 @@ struct TranscriptLayout {
                     range: NSRange(location: start, length: text.length - start), voice: passage.voice,
                     start: passage.start,
                     canStartHere: !passage.hasHead && passage.start != places.last(where: { !$0.isRemoved })?.start,
-                    body: NSRange(location: bodyStart, length: passage.text.utf16.count),
+                    body: NSRange(location: bodyStart, length: passage.text.utf16.count), mark: mark,
                     isCorrected: passage.isCorrected))
             for piece in passage.pieces where piece.state != .removed { Self.add(piece, at: bodyStart, to: &sentences) }
         }
@@ -156,6 +164,10 @@ struct TranscriptLayout {
         }
     }
 
+    var hasCorrectedPlaces: Bool {
+        places.contains(where: \.isCorrected)
+    }
+
     var correctedCount: Int {
         passages.count { $0.isCorrected || $0.isRemoved }
     }
@@ -176,6 +188,7 @@ struct TranscriptLayout {
         for index in layout.places.indices {
             layout.places[index].range = shift(places[index].range)
             layout.places[index].body = shift(places[index].body)
+            layout.places[index].mark = shift(places[index].mark)
         }
         for index in layout.heads.indices {
             layout.heads[index].name = shift(heads[index].name)
@@ -333,6 +346,7 @@ private final class TranscriptStyle {
     private let smallFont = NSFont.systemFont(ofSize: 12)
     private let timeFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     private let corrected = TranscriptLayout.correctedWord
+    var markLength: Int { corrected.utf16.count }
     private var heads: [CGFloat: NSParagraphStyle] = [:]
     private var bodies: [CGFloat: [NSAttributedString.Key: Any]] = [:]
     private var smalls: [CGFloat: [NSAttributedString.Key: Any]] = [:]
@@ -384,12 +398,13 @@ private final class TranscriptStyle {
 
     func mark(_ paragraph: NSParagraphStyle) -> NSAttributedString {
         var space = gap(paragraph)
+        space[.kern] = TranscriptLayout.voiceGap
         space[.uncopied] = true
         let mark = NSMutableAttributedString(string: "\u{00A0}", attributes: space)
         mark.append(
             NSAttributedString(
                 string: corrected,
-                attributes: [.font: smallFont, .foregroundColor: faint, .paragraphStyle: paragraph, .uncopied: true]))
+                attributes: [.font: smallFont, .foregroundColor: quiet, .paragraphStyle: paragraph, .uncopied: true]))
         return mark
     }
 }

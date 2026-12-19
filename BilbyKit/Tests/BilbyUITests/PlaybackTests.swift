@@ -1233,8 +1233,20 @@ struct PlaybackKeysTests {
         #expect(playback.position == 50)
     }
 
+    @Test func aPanelWithoutAFieldLeavesTheKeysToPlayback() throws {
+        let panel = ReaderPanel(label: "", takesTyping: false)
+        window.addChildWindow(panel, ordered: .above)
+        defer { window.removeChildWindow(panel) }
+
+        #expect(try press(Self.back, in: panel))
+        #expect(playback.position == 45)
+        #expect(try press(Self.space, in: panel))
+        #expect(playback.isPlaying)
+        #expect(window.received.isEmpty)
+    }
+
     @Test func theNamePanelKeepsSpaceAndOptionArrowsForItsField() throws {
-        let panel = VoiceNamePanel()
+        let panel = ReaderPanel(label: "", takesTyping: true)
         let field = NSTextView(frame: CGRect(x: 0, y: 0, width: 100, height: 20))
         panel.contentView?.addSubview(field)
         #expect(panel.makeFirstResponder(field))
@@ -1651,7 +1663,7 @@ struct NamingInTheTextTests {
     }
 
     private func panels() -> [NSWindow] {
-        window.childWindows?.filter { $0 is VoiceNamePanel } ?? []
+        window.childWindows?.filter { $0 is ReaderPanel } ?? []
     }
 
     @Test func aNameAndItsHintOpenThePanelAndClosingGivesTheNameBack() async throws {
@@ -2052,5 +2064,449 @@ struct CorrectingInTheTextTests {
         #expect(found?.0 == 2)
         #expect(found?.1 == word)
         #expect(text.correctable(at: CGPoint(x: head.midX, y: head.midY)) == nil)
+    }
+}
+
+@MainActor
+@Suite(.serialized, .timeLimit(.minutes(5)), .scratch)
+struct EngineTextTests {
+    private let stage: Stage
+    private let kept = Kept()
+
+    final class Kept {
+        var namer: VoiceNamer?
+    }
+    private let window = NSWindow(
+        contentRect: CGRect(x: 0, y: 0, width: 700, height: 500), styleMask: [], backing: .buffered, defer: true)
+
+    private var meetings: MeetingsModel { stage.meetings }
+    private var playback: PlaybackModel { stage.playback }
+
+    init() throws {
+        stage = try Stage()
+        window.isReleasedWhenClosed = false
+    }
+
+    private static let engineText = "on reprend le budget de la scène pour samedi."
+
+    private func reader(canCorrect: Bool = true) async throws -> (UUID, Corrector, ReaderTextView) {
+        let segments = (0..<12).map { index in
+            let start = Double(index) * 10
+            return Segment(
+                start: start, end: start + 6, speaker: "speaker_\(index / 2 % 2)",
+                text: "Passage \(index), \(Self.engineText)")
+        }
+        let id = try await stage.readMeeting(segments)
+        let corrector = Corrector(meetings: meetings, playback: playback, meeting: id)
+        let namer = VoiceNamer(meetings: meetings, playback: playback, meeting: id)
+        kept.namer = namer
+        let follower = TranscriptFollower(playback: playback, meeting: id)
+        let screen = try #require(NSScreen.main).visibleFrame
+        window.setFrame(CGRect(x: screen.minX + 40, y: screen.minY + 100, width: 700, height: 500), display: false)
+        let host = NSHostingView(
+            rootView: ReaderView(
+                header: Color.clear.frame(height: 80), player: Color.clear, layout: meetings.text(of: id)?.layout,
+                play: { playback.play(from: $0) }, follower: follower, namer: namer, canName: meetings.canName(id),
+                corrector: corrector, canCorrect: canCorrect && meetings.canCorrect(id)))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let text = try #require(textView(in: host))
+        return (id, corrector, text)
+    }
+
+    private func textView(in view: NSView) -> ReaderTextView? {
+        view as? ReaderTextView ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
+    }
+
+    private func onScreen(_ range: NSRange, in text: ReaderTextView) throws -> CGRect {
+        let frame = try #require(text.frame(of: range))
+        return try #require(text.window).convertToScreen(text.convert(frame, to: nil))
+    }
+
+    private func corrected(_ places: [Int], of id: UUID, in text: ReaderTextView) {
+        for place in places { meetings.correct(place, of: id, to: "Passage \(place), corrigé à la main.") }
+        text.show(meetings.text(of: id)?.layout)
+    }
+
+    private func panels() -> [NSWindow] {
+        window.childWindows?.filter { $0 is ReaderPanel } ?? []
+    }
+
+    private func center(_ rect: CGRect?) throws -> CGPoint {
+        let rect = try #require(rect)
+        return CGPoint(x: rect.midX, y: rect.midY)
+    }
+
+    private func clickMark(at point: CGPoint, in text: ReaderTextView) throws {
+        try #require(text.correctedMark(at: point) != nil)
+        text.mouseDown(
+            with: try #require(
+                NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: text.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+    }
+
+    @Test func theMarkSitsAfterTheTimeOrAtTheEndOfAParagraphThatContinues() async throws {
+        let (id, _, text) = try await reader()
+        corrected([2, 3], of: id, in: text)
+        let layout = try #require(text.transcript)
+        let shown = layout.text.string as NSString
+
+        #expect(layout.places[2].mark.upperBound < layout.places[2].body.location)
+        #expect(layout.places[3].mark.location > layout.places[3].body.upperBound)
+        for place in [2, 3] {
+            #expect(shown.substring(with: layout.places[place].mark) == TranscriptLayout.correctedWord)
+        }
+        #expect(layout.places.indices.filter { layout.places[$0].mark.length > 0 } == [2, 3])
+
+        meetings.name(.number(2), of: id, as: "Bérénice-Apolline")
+        let renamed = try #require(meetings.text(of: id)?.layout)
+        let renamedText = renamed.text.string as NSString
+        for place in [2, 3] {
+            #expect(renamedText.substring(with: renamed.places[place].mark) == TranscriptLayout.correctedWord)
+        }
+    }
+
+    @Test func clickingTheMarkOpensTheEngineTextAndLightsTheMark() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([3], of: id, in: text)
+        let layout = try #require(text.transcript)
+        let mark = try #require(text.frame(of: layout.places[3].mark))
+
+        #expect(text.correctedMark(at: CGPoint(x: mark.midX, y: mark.midY))?.place == 3)
+        #expect(text.correctedMark(at: CGPoint(x: mark.maxX + 30, y: mark.midY)) == nil)
+        #expect(text.correctedMark(at: try center(text.frame(of: layout.places[2].body))) == nil)
+        #expect(text.correctedMark(at: try center(text.frame(of: layout.places[3].body))) == nil)
+        #expect(text.correctedMark(at: try center(text.frame(of: NSRange(location: 0, length: 1)))) == nil)
+
+        try clickMark(at: CGPoint(x: mark.midX, y: mark.midY), in: text)
+
+        #expect(panels().count == 1)
+        try await wait { (panels().first?.frame.height ?? 0) > 60 }
+        #expect(corrector.showsEngineText)
+        #expect(text.engineTextPlace == 3)
+        #expect(text.drawing.lit == layout.places[3].mark)
+        #expect(text.drawing.isLitOpen)
+        #expect(text.isBusy)
+        #expect(try ink(of: layout.places[3].mark, in: text) == NSColor(resource: .text))
+        #expect(meetings.text(of: id)?.engineText(of: 3) == "Passage 3, \(Self.engineText)")
+        meetings.finishTyping()
+        #expect(panels().isEmpty)
+        #expect(text.engineTextPlace == nil)
+        #expect(text.drawing.lit == nil)
+        #expect(try ink(of: layout.places[3].mark, in: text) == nil)
+        #expect(meetings.endTyping == nil)
+    }
+
+    private func ink(of range: NSRange, in text: ReaderTextView) throws -> NSColor? {
+        let manager = try #require(text.textLayoutManager)
+        let mark = try #require(text.textRange(range))
+        var color: NSColor?
+        manager.enumerateRenderingAttributes(from: mark.location, reverse: false) { _, attributes, found in
+            if found.contains(mark.location) { color = attributes[.foregroundColor] as? NSColor }
+            return false
+        }
+        return color
+    }
+
+    private func press(_ characters: String, keyCode: UInt16, in panel: NSWindow) throws {
+        panel.sendEvent(
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                    context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                    keyCode: keyCode)))
+    }
+
+    @Test func escapeClosesThePanelAndGivesThePassageTheFocus() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([5], of: id, in: text)
+
+        corrector.showEngineText(at: 5)
+        try press("\u{1B}", keyCode: 53, in: try #require(panels().first))
+
+        #expect(panels().isEmpty)
+        #expect(window.firstResponder === text)
+        #expect(text.selectedRange().location == text.transcript?.places[5].range.location)
+    }
+
+    @Test func restoringPutsTheEngineTextBackAndClosesThePanel() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([5], of: id, in: text)
+        corrector.showEngineText(at: 5)
+
+        try press("\r", keyCode: 36, in: try #require(panels().first))
+
+        #expect(panels().isEmpty)
+        #expect(text.string.contains("Passage 5, \(Self.engineText)"))
+        #expect(text.transcript?.places[5].isCorrected == false)
+        #expect(!text.string.contains(TranscriptLayout.correctedWord))
+        #expect(text.string == meetings.text(of: id)?.layout.text.string)
+    }
+
+    @Test func aNewTextClosesThePanel() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([5, 7], of: id, in: text)
+        corrector.showEngineText(at: 5)
+
+        meetings.correct(7, of: id, to: "Passage 7, encore autre chose.")
+        text.show(meetings.text(of: id)?.layout)
+
+        #expect(panels().isEmpty)
+        #expect(!corrector.showsEngineText)
+    }
+
+    @Test func onlyACorrectedPassageOpensThePanel() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([5], of: id, in: text)
+        meetings.correct(6, of: id, to: "")
+        text.show(meetings.text(of: id)?.layout)
+
+        corrector.showEngineText(at: 4)
+        corrector.showEngineText(at: 6)
+        corrector.showEngineText(at: 40)
+
+        #expect(panels().isEmpty)
+    }
+
+    @Test func theMenuOpensThePassageReadOrTheNextCorrectedOne() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([3, 8], of: id, in: text)
+
+        playback.move(to: 32)
+        corrector.showEngineTextAtPlayback()
+        #expect(text.engineTextPlace == 3)
+        playback.move(to: 52)
+        corrector.showEngineTextAtPlayback()
+        #expect(text.engineTextPlace == 8)
+        #expect(panels().count == 1)
+        playback.move(to: 112)
+        corrector.showEngineTextAtPlayback()
+        #expect(text.engineTextPlace == 8)
+        #expect(meetings.text(of: id)?.layout.hasCorrectedPlaces == true)
+    }
+
+    @Test func voiceOverOffersTheEngineTextOnlyOnACorrectedPassage() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([3], of: id, in: text)
+        let layout = try #require(text.transcript)
+
+        text.setSelectedRange(NSRange(location: layout.places[2].body.location, length: 0))
+        #expect(text.accessibilityCustomActions()?.contains { $0.name == localized("See the Engine’s Text") } == false)
+        text.setSelectedRange(NSRange(location: layout.places[3].body.location, length: 0))
+        let action = try #require(
+            text.accessibilityCustomActions()?.first { $0.name == localized("See the Engine’s Text") })
+        #expect(action.handler?() == true)
+        #expect(corrector.showsEngineText)
+        #expect(text.engineTextPlace == 3)
+        corrector.closeEngineText()
+    }
+
+    @Test func aPanelNearTheRightEdgeStaysInsideItsWindow() throws {
+        let screen = try #require(NSScreen.main).visibleFrame
+        window.setFrame(CGRect(x: screen.minX + 40, y: screen.minY + 200, width: 700, height: 500), display: false)
+        let anchor = CGRect(x: window.frame.maxX - 30, y: window.frame.midY, width: 40, height: 16)
+        let session = PanelSession(
+            label: "", takesTyping: false, anchor: anchor, floor: window.frame.minY, parent: window
+        ) { _, _ in }
+        session.setContent(Color.clear.frame(width: ReaderSize.panel, height: 80))
+        session.begin()
+        session.fit(80)
+        defer { session.end(keeping: true) }
+
+        let panel = try #require(panels().first)
+        #expect(panel.frame.width == ReaderSize.panel)
+        #expect(panel.frame.maxX <= window.frame.maxX)
+        #expect(panel.frame.minX >= window.frame.minX)
+    }
+
+    @Test func thePanelOpensBesideTheParagraphWithoutCoveringIt() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([2, 3, 11], of: id, in: text)
+
+        for place in [2, 3, 11] {
+            corrector.showEngineText(at: place)
+            let panel = try #require(panels().first)
+            try await wait { panel.frame.height > 60 }
+            let layout = try #require(text.transcript)
+            let paragraph = try onScreen(layout.places[place].range, in: text)
+            #expect(!panel.frame.intersects(paragraph.insetBy(dx: 0, dy: 1)))
+            #expect(panel.frame.maxX <= (text.columnEdge ?? 0) + 0.5)
+            #expect(try shown(in: text).contains(try #require(text.frame(of: layout.places[place].range))))
+            corrector.closeEngineText()
+        }
+    }
+
+    private func shown(in text: ReaderTextView) throws -> CGRect {
+        let scrollView = try #require(text.enclosingScrollView)
+        var shown = scrollView.contentView.bounds
+        shown.size.height -= scrollView.contentInsets.bottom
+        return shown.insetBy(dx: -1, dy: -1)
+    }
+
+    private func transcribingAgain(_ id: UUID) throws -> String {
+        let host = "\(UUID().uuidString.lowercased()).test"
+        let account = Account(name: "Service", baseURL: URL(string: "https://\(host)/v1") ?? URL(filePath: "/"))
+        meetings.engines.add(
+            Engine(name: "Mini", accountID: account.id, model: "voxtral"), account: account, key: "key", testing: false)
+        StubProtocol.hold(host: host)
+        let navigation = AppNavigation()
+        meetings.retranscribe(id, navigation: navigation)
+        navigation.finishDialog()
+        meetings.loseNames(of: id)
+        return host
+    }
+
+    private func height(of engine: String, canRestore: Bool, note: String?) -> CGFloat {
+        NSHostingView(
+            rootView: EngineTextView(
+                engine: "Mini", text: engine, canRestore: canRestore, note: note, restore: {}, resized: { _ in })
+        ).fittingSize.height
+    }
+
+    @Test func duringATranscriptionThePanelSaysWhyItCannotRestore() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([5], of: id, in: text)
+        let engine = try #require(meetings.text(of: id)?.engineText(of: 5))
+        let host = try transcribingAgain(id)
+        defer { StubProtocol.release(host: host) }
+        #expect(meetings.jobs[id] != nil)
+
+        corrector.showEngineText(at: 5)
+        let panel = try #require(panels().first)
+        try await wait { panel.frame.height > 60 }
+        let withNote = height(of: engine, canRestore: false, note: EngineTextView.duringTranscription)
+        #expect(abs(panel.frame.height - withNote) < 1)
+        try press("\r", keyCode: 36, in: panel)
+        #expect(panels().count == 1)
+        #expect(text.transcript?.places[5].isCorrected == true)
+        corrector.closeEngineText()
+        meetings.cancel(id)
+        try await wait { meetings.jobs.isEmpty }
+
+        corrector.showEngineText(at: 5)
+        let open = try #require(panels().first)
+        try await wait { open.frame.height > 60 }
+        #expect(abs(open.frame.height - height(of: engine, canRestore: true, note: nil)) < 1)
+    }
+
+    @Test func theMarkOpensTheEngineTextEvenWhenCorrectingIsOff() async throws {
+        let (id, corrector, text) = try await reader(canCorrect: false)
+        meetings.correct(3, of: id, to: "Passage 3, corrigé à la main.")
+        text.show(meetings.text(of: id)?.layout)
+        let layout = try #require(text.transcript)
+
+        try clickMark(at: try center(text.frame(of: layout.places[3].mark)), in: text)
+
+        #expect(corrector.showsEngineText)
+        corrector.closeEngineText()
+        text.setSelectedRange(NSRange(location: layout.places[3].body.location, length: 0))
+        #expect(text.accessibilityCustomActions()?.map(\.name).contains(localized("See the Engine’s Text")) == true)
+        #expect(text.accessibilityCustomActions()?.map(\.name).contains(localized("Correct")) == false)
+    }
+
+    @Test func commandEAndShiftCommandEFollowTheOpenPanel() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([7], of: id, in: text)
+        playback.move(to: 0)
+
+        corrector.showEngineText(at: 7)
+        corrector.correctAtPlayback()
+        #expect(text.editing?.place == 7)
+        meetings.finishTyping()
+
+        corrector.showEngineText(at: 7)
+        try #require(kept.namer).openAtPlayback()
+        let layout = try #require(text.transcript)
+        #expect(text.namedHead == layout.head(of: layout.places[7]))
+        meetings.finishTyping()
+    }
+
+    @Test func aReaderBehindTheModelShowsTheNewTextAndOpens() async throws {
+        let (id, corrector, text) = try await reader()
+        meetings.correct(5, of: id, to: "Passage 5, corrigé à la main.")
+
+        corrector.showEngineText(at: 5)
+
+        #expect(corrector.showsEngineText)
+        #expect(text.string.contains("Passage 5, corrigé à la main."))
+        corrector.closeEngineText()
+    }
+
+    @Test func closingTheReaderClosesThePanel() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([5], of: id, in: text)
+        corrector.showEngineText(at: 5)
+
+        corrector.close()
+
+        #expect(panels().isEmpty)
+        #expect(!corrector.showsEngineText)
+    }
+
+    @Test func restoringATextFromAnOlderTranscriptDoesNothing() async throws {
+        let (id, corrector, text) = try await reader()
+        corrected([5], of: id, in: text)
+
+        corrector.restoreEngineText(5, madeOn: .distantPast)
+
+        #expect(text.transcript?.places[5].isCorrected == true)
+        #expect(meetings.text(of: id)?.layout.places[5].isCorrected == true)
+    }
+
+    @Test func aClickOnTheOpenMarkClosesThePanelAndGoesNoFurther() throws {
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        let anchor = CGRect(x: window.frame.minX + 100, y: window.frame.midY, width: 40, height: 16)
+        let click = try #require(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown, location: CGPoint(x: 10, y: 10), modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        for isOnMark in [true, false] {
+            let session = PanelSession(
+                label: "", takesTyping: false, anchor: anchor, floor: window.frame.minY, parent: window
+            ) { _, _ in }
+            session.closeOnClick { _ in isOnMark }
+            session.begin()
+
+            #expect((session.handle(click) == nil) == isOnMark)
+            #expect(panels().isEmpty)
+        }
+    }
+
+    @Test func closingFromThePanelClosesItsWindow() throws {
+        let titled = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false)
+        titled.isReleasedWhenClosed = false
+        titled.orderFront(nil)
+        let panel = ReaderPanel(label: "", takesTyping: false)
+        titled.addChildWindow(panel, ordered: .above)
+
+        panel.performClose(nil)
+
+        #expect(!titled.isVisible)
+    }
+
+    @Test func aTallPanelStaysBelowTheTopOfItsWindow() throws {
+        let screen = try #require(NSScreen.main).visibleFrame
+        window.setFrame(CGRect(x: screen.minX + 40, y: screen.minY + 100, width: 700, height: 500), display: false)
+        let anchor = CGRect(x: window.frame.minX + 100, y: window.frame.minY + 60, width: 40, height: 16)
+        let session = PanelSession(
+            label: "", takesTyping: false, anchor: anchor, floor: window.frame.minY, parent: window
+        ) { _, _ in }
+        session.setContent(Color.clear.frame(width: ReaderSize.panel, height: 600))
+        session.begin()
+        session.fit(600)
+        defer { session.end(keeping: true) }
+
+        let panel = try #require(panels().first)
+        #expect(panel.frame.height > 300)
+        #expect(panel.frame.maxY <= window.convertToScreen(window.contentLayoutRect).maxY)
+    }
+
+    @Test func aLongEngineTextScrollsInsideThePanel() {
+        #expect(!EngineTextView.isLong("Passage 3, \(Self.engineText)"))
+        #expect(EngineTextView.isLong(String(repeating: "\(Self.engineText) ", count: 60)))
     }
 }
