@@ -380,6 +380,17 @@ struct UpdateMenuTests {
                 ])
     }
 
+    @Test(arguments: ["file:///Applications/Calculator.app", "http://example.com/notes", "x-other-app://open"])
+    func onlyAnHTTPSPageIsOfferedAsTheNews(link: String) {
+        let offer = UpdateOffer(version: "0.2.0", size: nil, isSecurityFix: false, notes: URL(string: link))
+        #expect(offer.notes == nil)
+        let session = Session()
+        session.model.found(offer, stage: .notDownloaded) { _ in }
+        #expect(
+            titles(UpdateMenu.entries(session.model) { _ in }).contains(localized("What’s New in \("0.2.0") ↗"))
+                == false)
+    }
+
     @Test func aSecurityFixSaysSoInsteadOfTheSize() {
         let session = Session()
         session.find(security: true)

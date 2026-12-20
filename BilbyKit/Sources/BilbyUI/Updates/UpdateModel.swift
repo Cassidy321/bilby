@@ -11,7 +11,7 @@ public struct UpdateOffer: Equatable, Sendable {
         self.version = version
         self.size = size
         self.isSecurityFix = isSecurityFix
-        self.notes = notes
+        self.notes = notes?.scheme?.lowercased() == "https" ? notes : nil
     }
 }
 
