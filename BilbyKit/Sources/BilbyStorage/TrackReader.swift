@@ -31,6 +31,25 @@ struct TrackSegment: Hashable, Sendable {
 
     var duration: TimeInterval { Double(frames) / sampleRate }
     var end: TimeInterval { start + duration }
+
+    func hasSound() throws -> Bool {
+        let file = try AVAudioFile(forReading: url)
+        guard
+            let buffer = AVAudioPCMBuffer(
+                pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(Resampler.blockSize))
+        else { throw AudioTranscoderError.unreadable(url.lastPathComponent) }
+        while Int(file.framePosition) < frames {
+            let left = frames - Int(file.framePosition)
+            try file.read(into: buffer, frameCount: AVAudioFrameCount(min(left, Resampler.blockSize)))
+            guard buffer.frameLength > 0, let channel = buffer.floatChannelData?[0] else {
+                throw AudioTranscoderError.unreadable(url.lastPathComponent)
+            }
+            if UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)).contains(where: { $0 != 0 }) {
+                return true
+            }
+        }
+        return false
+    }
 }
 
 final class TrackReader {

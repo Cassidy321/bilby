@@ -56,6 +56,7 @@ A writer outside the real-time audio thread appends the captured audio at least 
   - `muted`: Bilby's own microphone mute (ADR 1);
   - `paused`: a pause closes the files and the end of the pause opens new segments. The recorder can do it, but no screen offers it: Stop ends the recording at once.
 - `stopReason` is written when the recording ends: `user`, `lowDisk` or `interrupted`.
+- `heardNothingFromTheCall` is `true` when a call was found and not a single sound came from it in the 45 seconds after it was found or in the rest of the recording, the rule of the "Nothing heard from the call" alert. It is written as soon as that alert would show, removed if the call is heard after it, and set again when the recording ends. Otherwise the field is absent: no call, a call heard, or a folder written before the field, which reads as `false`. Bilby cannot know why the call was silent, so the field never names a cause. A Bilby that predates the field ignores it, and `formatVersion` stays 1.
 - The file is replaced atomically at each change and follows the version rules of ADR 3. It stays in the folder after assembly as the record of the gaps.
 
 ### After the stop
@@ -100,7 +101,7 @@ The folder is locked with `flock`, by the recorder until the recording stops, th
 
 A crash, a force quit or a power cut leaves the CAF files in the meeting folder. At launch, once the list is shown, Bilby finds these folders and, outside the main actor:
 1. reads each CAF file to its end, the last complete frame written, whatever its header says;
-2. ends the recording at the latest segment end, closes any open gap there, and sets `stopReason` to `interrupted` unless a reason is already there;
+2. ends the recording at the latest segment end, closes any open gap there, and sets `stopReason` to `interrupted` unless a reason is already there. A `heardNothingFromTheCall` written during the call is removed if a system segment holds a single sample that is not zero, so a crash just after the call was first heard never claims it was not;
 3. assembles the tracks as after a stop, or only deletes the CAF files left if `duration` is set.
 
 Stop and Quit, from ⌘Q during a recording, closes the files, writes `stopReason` `user` and quits at once. The next launch assembles that recording the same way. If transcriptions are running, Bilby asks about them before quitting. Logging out or shutting down never waits: the next launch finds the recording as after a crash.
@@ -162,6 +163,8 @@ Each gap is also said at its place in the text, before the first passage that st
 Two gaps less than 10 seconds apart count as one. When both tracks miss the same moment, as when the Mac sleeps, one sentence names both. "No microphone" is only said of a gap that the call does not share, at any point. The other track is called complete only when the user stopped the recording, the transcript has words from that track and it has no gap at all, however short: a denied System Audio Recording permission leaves a silent track without a gap.
 
 A recording that ended by itself says so first, with the time given by `startedAt` and the duration: "The recording was cut off at 11:04." for `interrupted`, and the missing space for `lowDisk`.
+
+A recording with `heardNothingFromTheCall` and no words from the call in its transcript says so next, before the gaps: "Nothing heard from the call: only your voice was recorded." It names no cause, and the sentence on the gaps of the call alone is left out, since the whole call is missing.
 
 ### Alternatives considered
 

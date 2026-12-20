@@ -13,9 +13,10 @@ struct RecordingNoteTests {
 
     private func notes(
         of gaps: [Gap], stopped reason: Recording.StopReason = .user, lasting duration: TimeInterval = 1_320,
-        heard: Set<Recording.Track> = Set(Recording.Track.allCases)
+        heard: Set<Recording.Track> = Set(Recording.Track.allCases), callNeverHeard: Bool = false
     ) throws -> [RecordingNote] {
         var recording = Recording(startedAt: start)
+        recording.heardNothingFromTheCall = callNeverHeard
         for gap in gaps {
             try recording.openGap(gap.track, gap.reason, at: gap.range.lowerBound)
             recording.closeGap(gap.track, at: gap.range.upperBound)
@@ -104,6 +105,31 @@ struct RecordingNoteTests {
         let call = RecordingNote.callMissing([600...720], isVoiceComplete: false)
         #expect(try notes(of: [gap, (.system, .unavailable, 600...720)]) == [alone, call])
         #expect(try notes(of: [(.microphone, .muted, 60...180), (.system, .unavailable, 600...720)]) == [call])
+    }
+
+    @Test func aCallNeverHeardIsSaidWithoutACause() throws {
+        let notes = try notes(of: [], heard: [.microphone], callNeverHeard: true)
+
+        #expect(notes == [.callNeverHeard])
+        #expect(notes.map(said) == [localized("Nothing heard from the call: only your voice was recorded.")])
+    }
+
+    @Test func aCallNeverHeardComesAfterTheEndAndReplacesTheGapsOfTheCall() throws {
+        let gaps: [Gap] = [(.microphone, .unavailable, 60...180), (.system, .unavailable, 300...420)]
+
+        let notes = try notes(of: gaps, stopped: .interrupted, heard: [.microphone], callNeverHeard: true)
+
+        #expect(
+            notes == [
+                .interrupted(at: start.addingTimeInterval(1_320)), .callNeverHeard,
+                .voiceMissing([60...180], isForLackOfMicrophone: true, isCallComplete: false),
+            ])
+    }
+
+    @Test func aCallWithWordsOrWithoutTheFactIsNeverSaidUnheard() throws {
+        #expect(try notes(of: [], callNeverHeard: true).isEmpty)
+        #expect(try notes(of: [], heard: [.microphone]).isEmpty)
+        #expect(try notes(of: [], heard: [], callNeverHeard: true) == [.callNeverHeard])
     }
 
     @Test func aRecordingThatEndedByItselfSaysWhen() throws {

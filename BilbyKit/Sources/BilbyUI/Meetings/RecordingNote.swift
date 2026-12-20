@@ -4,6 +4,7 @@ import Foundation
 enum RecordingNote: Hashable {
     case interrupted(at: Date)
     case outOfSpace(at: Date)
+    case callNeverHeard
     case voiceMissing([ClosedRange<TimeInterval>], isForLackOfMicrophone: Bool, isCallComplete: Bool)
     case callMissing([ClosedRange<TimeInterval>], isVoiceComplete: Bool)
     case bothMissing([ClosedRange<TimeInterval>])
@@ -11,7 +12,9 @@ enum RecordingNote: Hashable {
     static func notes(
         of recording: Recording, lasting duration: TimeInterval, missing: RecordingGaps, heard: Set<Recording.Track>
     ) -> [RecordingNote] {
-        ending(of: recording, lasting: duration) + gaps(missing, in: recording, heard: heard)
+        let isCallNeverHeard = recording.heardNothingFromTheCall && !heard.contains(.system)
+        return ending(of: recording, lasting: duration) + (isCallNeverHeard ? [.callNeverHeard] : [])
+            + gaps(missing, in: recording, heard: heard, isCallNeverHeard: isCallNeverHeard)
     }
 
     private static func ending(of recording: Recording, lasting duration: TimeInterval) -> [RecordingNote] {
@@ -24,7 +27,7 @@ enum RecordingNote: Hashable {
     }
 
     private static func gaps(
-        _ missing: RecordingGaps, in recording: Recording, heard: Set<Recording.Track>
+        _ missing: RecordingGaps, in recording: Recording, heard: Set<Recording.Track>, isCallNeverHeard: Bool
     ) -> [RecordingNote] {
         let spans = { (source: SoundGap.Source) in missing.named.filter { $0.source == source }.map(\.span) }
         let (both, onlyVoice, onlyCall) = (spans(.both), spans(.voice), spans(.call))
@@ -39,7 +42,9 @@ enum RecordingNote: Hashable {
                 .voiceMissing(
                     onlyVoice, isForLackOfMicrophone: isForLackOfMicrophone, isCallComplete: isComplete(.system)))
         }
-        if !onlyCall.isEmpty { notes.append(.callMissing(onlyCall, isVoiceComplete: isComplete(.microphone))) }
+        if !onlyCall.isEmpty, !isCallNeverHeard {
+            notes.append(.callMissing(onlyCall, isVoiceComplete: isComplete(.microphone)))
+        }
         return notes
     }
 }
