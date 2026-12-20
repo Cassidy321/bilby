@@ -2,7 +2,9 @@ import SwiftUI
 
 struct Sidebar: View {
     let meetings: MeetingsModel
+    let recording: RecordingModel
     let navigation: AppNavigation
+    let updates: UpdateModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,6 +28,12 @@ struct Sidebar: View {
             }
             .padding(.top, 2)
             Spacer(minLength: Spacing.space2)
+            if recording.current == nil, updates.showsLine, let offer = updates.offer,
+                let text = UpdateText.line(updates.stage, offer: offer)
+            {
+                UpdateLine(updates: updates, offer: offer, text: text)
+                    .padding(.bottom, 2)
+            }
             EngineButton(engines: meetings.engines, navigation: navigation)
         }
         .padding(.horizontal, 10)

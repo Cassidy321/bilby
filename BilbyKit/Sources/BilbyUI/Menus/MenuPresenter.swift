@@ -15,10 +15,14 @@ final class MenuPresenter: AnchoredPresenter {
     @ObservationIgnored weak var anchor: NSView?
     @ObservationIgnored private var session: MenuSession?
 
-    func open(_ entries: [MenuEntry], label: String, placement: MenuPlacement, whileTyping: Bool = false) {
+    func open(
+        _ entries: [MenuEntry], label: String, placement: MenuPlacement, whileTyping: Bool = false,
+        showsIconSlot: Bool = true
+    ) {
         guard session == nil, let anchor, anchor.window != nil else { return }
         let session = MenuSession(
-            entries: entries, label: label, placement: placement, anchor: anchor, whileTyping: whileTyping
+            entries: entries, label: label, placement: placement, anchor: anchor, whileTyping: whileTyping,
+            showsIconSlot: showsIconSlot
         ) { [weak self] in
             self?.session = nil
             self?.isOpen = false
@@ -41,6 +45,7 @@ final class MenuSession {
     private let navigator: MenuNavigator
     private let placement: MenuPlacement
     private let whileTyping: Bool
+    private let showsIconSlot: Bool
     private weak var anchor: NSView?
     private weak var parent: NSWindow?
     private var monitor: Any?
@@ -49,16 +54,17 @@ final class MenuSession {
 
     init(
         entries: [MenuEntry], label: String, placement: MenuPlacement, anchor: NSView, whileTyping: Bool,
-        ended: @escaping () -> Void
+        showsIconSlot: Bool, ended: @escaping () -> Void
     ) {
         self.entries = entries
         self.placement = placement
         self.whileTyping = whileTyping
+        self.showsIconSlot = showsIconSlot
         self.anchor = anchor
         self.ended = ended
         parent = anchor.window
         navigator = MenuNavigator(entries)
-        list = MenuListView(entries: entries, label: label, navigator: navigator)
+        list = MenuListView(entries: entries, label: label, navigator: navigator, showsIconSlot: showsIconSlot)
         panel = MenuPanel(list: list, label: label, takesKeyboard: !whileTyping)
     }
 
@@ -70,7 +76,8 @@ final class MenuSession {
         let anchorFrame = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let frame = placement.frame(
             anchor: anchorFrame, contentHeight: MenuLayout(entries).height,
-            contentWidth: placement.fitsContent ? MenuListView.idealWidth(of: entries) : 0, screen: screen.visibleFrame)
+            contentWidth: placement.fitsContent
+                ? MenuListView.idealWidth(of: entries, showsIconSlot: showsIconSlot) : 0, screen: screen.visibleFrame)
         list.choose = { [weak self] index in self?.choose(index) }
         panel.appearance = parent.effectiveAppearance
         panel.show(at: frame)

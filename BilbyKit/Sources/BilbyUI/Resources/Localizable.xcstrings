@@ -71,6 +71,26 @@
         }
       }
     },
+    "%@ couldn’t be installed. Its signature was rejected." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %@ n’a pas pu s’installer. La signature est refusée."
+          }
+        }
+      }
+    },
+    "%@ couldn’t be installed. The connection was lost." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %@ n’a pas pu s’installer. La connexion est perdue."
+          }
+        }
+      }
+    },
     "%@ deleted forever" : {
       "localizations" : {
         "fr" : {
@@ -161,6 +181,16 @@
         }
       }
     },
+    "%@ is available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %@ est disponible"
+          }
+        }
+      }
+    },
     "%@ is neither audio nor video." : {
       "localizations" : {
         "fr" : {
@@ -187,6 +217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ devient %2$@, 1 passage"
+          }
+        }
+      }
+    },
+    "%@ is ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %@ est prête"
           }
         }
       }
@@ -411,6 +451,16 @@
         }
       }
     },
+    "%@ requires macOS %@ and your Mac has %@. Your version keeps working." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %1$@ demande macOS %2$@, ton Mac a la %3$@. Ta version continue de marcher."
+          }
+        }
+      }
+    },
     "%@ since %@" : {
       "localizations" : {
         "fr" : {
@@ -437,6 +487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ deviendra le moteur par défaut."
+          }
+        }
+      }
+    },
+    "%@ will install when you quit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La %@ s’installera à la fermeture"
           }
         }
       }
@@ -1507,6 +1567,16 @@
         }
       }
     },
+    "Bilby is running from the disk image. Drag it to the Applications folder to get updates." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby est ouvert depuis l’image disque. Glisse-le dans le dossier Applications pour recevoir les mises à jour."
+          }
+        }
+      }
+    },
     "Bilby keeps a copy. It needs an engine to be transcribed." : {
       "localizations" : {
         "fr" : {
@@ -1737,12 +1807,32 @@
         }
       }
     },
+    "Check" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher"
+          }
+        }
+      }
+    },
     "Check automatically" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechercher automatiquement"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher les mises à jour…"
           }
         }
       }
@@ -1783,6 +1873,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérifie ta connexion, puis réessaie."
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche…"
           }
         }
       }
@@ -1977,6 +2077,36 @@
         }
       }
     },
+    "Couldn’t check: %@ isn’t responding (error %@)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche impossible : %1$@ ne répond pas (erreur %2$@)."
+          }
+        }
+      }
+    },
+    "Couldn’t check: %@ isn’t responding." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche impossible : %@ ne répond pas."
+          }
+        }
+      }
+    },
+    "Couldn’t check: your Mac isn’t connected to the internet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche impossible : ton Mac n’est pas connecté à Internet."
+          }
+        }
+      }
+    },
     "Couldn’t prepare" : {
       "localizations" : {
         "fr" : {
@@ -2133,6 +2263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne pas quitter"
+          }
+        }
+      }
+    },
+    "Downloading %@ · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de la %1$@ · %2$@"
           }
         }
       }
@@ -2303,6 +2443,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fichier"
+          }
+        }
+      }
+    },
+    "Fixes a security flaw" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrige une faille de sécurité"
           }
         }
       }
@@ -2603,6 +2753,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dans cette réunion"
+          }
+        }
+      }
+    },
+    "Install and Relaunch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer et relancer"
+          }
+        }
+      }
+    },
+    "Install on Quit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer à la fermeture"
           }
         }
       }
@@ -3353,6 +3523,16 @@
         }
       }
     },
+    "Not checked yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore vérifié"
+          }
+        }
+      }
+    },
     "Not enough space to record" : {
       "localizations" : {
         "fr" : {
@@ -3763,6 +3943,16 @@
         }
       }
     },
+    "Possible after the recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Possible après l’enregistrement"
+          }
+        }
+      }
+    },
     "Preparation" : {
       "localizations" : {
         "fr" : {
@@ -4123,6 +4313,16 @@
         }
       }
     },
+    "Relaunch Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relancer maintenant"
+          }
+        }
+      }
+    },
     "Remove" : {
       "localizations" : {
         "fr" : {
@@ -4189,6 +4389,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommer %@"
+          }
+        }
+      }
+    },
+    "Report the Problem ↗" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler le problème ↗"
           }
         }
       }
@@ -4883,6 +5093,16 @@
         }
       }
     },
+    "The connection was lost" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion est perdue"
+          }
+        }
+      }
+    },
     "The file may be damaged, or in a format your Mac can’t open. Nothing was imported." : {
       "localizations" : {
         "fr" : {
@@ -4939,6 +5159,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le serveur a répondu, mais sans transcription : vérifie le modèle de %@."
+          }
+        }
+      }
+    },
+    "The signature was rejected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La signature est refusée"
           }
         }
       }
@@ -5503,12 +5733,82 @@
         }
       }
     },
+    "Up to date, checked %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À jour, vérifié %@"
+          }
+        }
+      }
+    },
+    "Up to date, checked just now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À jour, vérifié à l’instant"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour"
+          }
+        }
+      }
+    },
+    "Update %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour %@"
+          }
+        }
+      }
+    },
     "Update Bilby to read it." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mets Bilby à jour pour la lire."
+          }
+        }
+      }
+    },
+    "Update Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour prête"
+          }
+        }
+      }
+    },
+    "Update Stopped" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour arrêtée"
+          }
+        }
+      }
+    },
+    "Update · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour · %@"
           }
         }
       }
@@ -5599,6 +5899,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utiliser par défaut"
+          }
+        }
+      }
+    },
+    "Verifying…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification…"
           }
         }
       }
@@ -5699,6 +6009,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce que tu avais corrigé ou nommé ne correspond plus à ce texte : rien n’a été remis."
+          }
+        }
+      }
+    },
+    "What’s New in %@ ↗" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveautés de la %@ ↗"
           }
         }
       }

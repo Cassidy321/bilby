@@ -8,6 +8,7 @@ public struct MainWindow: View {
     let recording: RecordingModel
     let playback: PlaybackModel
     let navigation: AppNavigation
+    let updates: UpdateModel
     let automaticUpdates: Binding<Bool>
     @State private var listFocusRequests = 0
     @State private var listFrame = CGRect(x: 0, y: 0, width: ColumnWidth.listIdeal, height: 0)
@@ -23,18 +24,19 @@ public struct MainWindow: View {
 
     public init(
         meetings: MeetingsModel, recording: RecordingModel, playback: PlaybackModel, navigation: AppNavigation,
-        automaticUpdates: Binding<Bool>
+        updates: UpdateModel, automaticUpdates: Binding<Bool>
     ) {
         self.meetings = meetings
         self.recording = recording
         self.playback = playback
         self.navigation = navigation
+        self.updates = updates
         self.automaticUpdates = automaticUpdates
     }
 
     public var body: some View {
         NavigationSplitView(columnVisibility: shownColumns) {
-            Sidebar(meetings: meetings, navigation: navigation)
+            Sidebar(meetings: meetings, recording: recording, navigation: navigation, updates: updates)
                 .navigationSplitViewColumnWidth(
                     min: ColumnWidth.sidebar.lowerBound, ideal: ColumnWidth.sidebarIdeal,
                     max: ColumnWidth.sidebar.upperBound)
@@ -92,7 +94,9 @@ public struct MainWindow: View {
                 .ignoresSafeArea()
         }
         .sheet(isPresented: settingsShown) {
-            SettingsSheet(navigation: navigation, meetings: meetings, automaticUpdates: automaticUpdates)
+            SettingsSheet(
+                navigation: navigation, meetings: meetings, recording: recording, updates: updates,
+                automaticUpdates: automaticUpdates)
         }
         .background {
             Color.clear
@@ -430,6 +434,7 @@ private struct WindowChrome: NSViewRepresentable {
         recording: RecordingModel(meetings: meetings),
         playback: PlaybackModel(meetings: meetings),
         navigation: AppNavigation(),
+        updates: UpdateModel(installedVersion: "0.1.0"),
         automaticUpdates: .constant(true)
     )
     .frame(width: 1180, height: 720)

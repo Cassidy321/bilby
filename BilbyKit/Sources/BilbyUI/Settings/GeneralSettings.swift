@@ -4,6 +4,8 @@ import SwiftUI
 struct GeneralSettings: View {
     let automaticUpdates: Binding<Bool>
     let notices: Notices
+    let updates: UpdateModel
+    let isRecording: Bool
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .automatic
     @AppStorage("IncludeTestVersions") private var includeTestVersions = false
 
@@ -22,6 +24,8 @@ struct GeneralSettings: View {
             }
             divider
             FormRow(label: "Updates:", speaksLabel: true, spacing: 9) {
+                UpdateSettings(updates: updates, isRecording: isRecording)
+                    .padding(.bottom, 3)
                 Toggle(isOn: automaticUpdates) {
                     Text("Check automatically", bundle: .module)
                 }
