@@ -46,7 +46,7 @@ struct MeetingList: View {
             RecordingBand(model: recording, listIsFocused: $isFocused, isDimmed: dropped != nil)
             if !meetings.meetings.isEmpty || dropped != nil {
                 list
-            } else if meetings.isLoaded {
+            } else if meetings.hasNoMeetings {
                 EmptyColumn(
                     title: Text("No meetings yet", bundle: .module),
                     message: Text("Drag an audio or video file into the window.", bundle: .module))

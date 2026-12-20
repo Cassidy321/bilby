@@ -7,8 +7,10 @@ extension RecordingText {
 
     static func title(of alert: RecordingAlert) -> String {
         switch alert {
-        case .voiceLost(let since):
+        case .voiceLost(let since?):
             localized("Your voice hasn’t been recorded since \(Wording.clock(since))")
+        case .voiceLost(nil):
+            localized("Your voice hasn’t been recorded since the start")
         case .nothingHeard:
             localized("Nothing heard from the call since the start")
         case .lowDisk(let available, _):
@@ -23,13 +25,16 @@ extension RecordingText {
     @MainActor
     static func explanation(of alert: RecordingAlert, in recording: OngoingRecording) -> String {
         switch alert {
-        case .voiceLost:
+        case .voiceLost(let since):
             return [
-                localized("Bilby can’t find a microphone anymore."),
+                since == nil
+                    ? localized("Bilby can’t find a microphone.") : localized("Bilby can’t find a microphone anymore."),
                 recording.isCallRecorded
                     ? stillRecorded(recording.call)
                     : recording.hasHeardNothing ? localized("Nothing heard from the call either.") : nil,
-                localized("Connect a microphone or a headset, and your voice comes back by itself."),
+                since == nil
+                    ? localized("Connect a microphone or a headset, and Bilby records your voice right away.")
+                    : localized("Connect a microphone or a headset, and your voice comes back by itself."),
             ].compactMap { $0 }.joined(separator: " ")
         case .nothingHeard:
             let length = Wording.audioLength(wholeMinutes(Double(recording.seconds)))
@@ -48,7 +53,9 @@ extension RecordingText {
 
     static func short(_ alert: RecordingAlert) -> String? {
         switch alert.kind {
-        case .voiceLost: localized("Your voice isn’t being recorded")
+        case .voiceLost:
+            alert == .voiceLost(since: nil)
+                ? localized("Your voice isn’t recorded") : localized("Your voice isn’t being recorded")
         case .nothingHeard: localized("Nothing heard from the call")
         case .lowDisk: localized("Low on space")
         case .microphoneChanged: nil
@@ -66,8 +73,11 @@ extension RecordingText {
     @MainActor
     static func notice(of alert: RecordingAlert, in recording: OngoingRecording) -> String? {
         switch alert {
-        case .voiceLost:
-            let lost = localized("Your voice isn’t being recorded anymore.")
+        case .voiceLost(let since):
+            let lost =
+                since == nil
+                ? localized("Your voice isn’t recorded: no microphone.")
+                : localized("Your voice isn’t being recorded anymore.")
             return recording.isCallRecorded ? "\(lost) \(stillRecorded(recording.call))" : lost
         case .nothingHeard:
             return localized("Nothing heard from the call since the start. Open Bilby to check.")

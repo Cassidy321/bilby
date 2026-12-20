@@ -22,7 +22,7 @@ enum RecordingAlert: Equatable {
 
     static let changeIsShownFor: TimeInterval = 60
 
-    case voiceLost(since: Date)
+    case voiceLost(since: Date?)
     case nothingHeard
     case lowDisk(available: Int64, minutesLeft: Int)
     case microphoneChanged(at: Date, interruption: TimeInterval, from: String, to: String)
@@ -31,7 +31,7 @@ enum RecordingAlert: Equatable {
     private init?(_ alert: CallAlert, in status: CallStatus, from start: Date) {
         switch alert {
         case .microphoneLost(let since):
-            self = .voiceLost(since: start.addingTimeInterval(since))
+            self = .voiceLost(since: since > 0 ? start.addingTimeInterval(since) : nil)
         case .heardNothingFromTheCall:
             self = .nothingHeard
         case .lowDisk(let available, let recordingLeft):

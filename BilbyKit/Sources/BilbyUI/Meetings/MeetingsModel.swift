@@ -120,6 +120,8 @@ public final class MeetingsModel {
         }
     }
 
+    var hasNoMeetings: Bool { isLoaded && meetings.isEmpty && recordingInProgress == nil }
+
     var isBusy: Bool { !jobs.isEmpty || recordingInProgress != nil }
 
     var selected: Meeting? { meeting(openID) }

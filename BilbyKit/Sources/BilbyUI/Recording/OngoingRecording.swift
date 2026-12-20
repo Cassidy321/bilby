@@ -9,7 +9,7 @@ final class OngoingRecording {
     enum Voice: Equatable {
         case opening
         case heard(microphone: String?, since: Date?)
-        case lost(since: Date)
+        case lost(since: Date?)
         case muted(since: Date)
     }
 
@@ -130,7 +130,7 @@ final class OngoingRecording {
         switch status.microphone {
         case .recording: heard(in: status)
         case .muted: status.microphoneName == nil ? microphone : heard(in: status)
-        case .lost(let since): .lost(since: clockStart.addingTimeInterval(since))
+        case .lost(let since): .lost(since: since > 0 ? clockStart.addingTimeInterval(since) : nil)
         case .starting, .interrupted, .stopped: microphone
         }
     }
