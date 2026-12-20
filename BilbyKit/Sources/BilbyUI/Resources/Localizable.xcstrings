@@ -1257,6 +1257,16 @@
         }
       }
     },
+    "Bilby can’t find a microphone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilby ne trouve aucun micro."
+          }
+        }
+      }
+    },
     "Bilby can’t read the audio of this meeting" : {
       "localizations" : {
         "fr" : {
@@ -1893,6 +1903,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer"
+          }
+        }
+      }
+    },
+    "Connect a microphone or a headset, and Bilby records your voice right away." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branche un micro ou un casque, et Bilby enregistre ta voix aussitôt."
           }
         }
       }
@@ -4713,6 +4733,16 @@
         }
       }
     },
+    "Since the start" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis le début"
+          }
+        }
+      }
+    },
     "So Bilby can’t tell your voice from the call." : {
       "localizations" : {
         "fr" : {
@@ -6283,6 +6313,16 @@
         }
       }
     },
+    "Your voice hasn’t been recorded since the start" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est pas enregistrée depuis le début"
+          }
+        }
+      }
+    },
     "Your voice is already transcribed: only the call is going to %@." : {
       "localizations" : {
         "fr" : {
@@ -6403,12 +6443,32 @@
         }
       }
     },
+    "Your voice isn’t recorded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est pas enregistrée"
+          }
+        }
+      }
+    },
     "Your voice isn’t recorded here · %@ – %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta voix n’est pas enregistrée ici · %1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "Your voice isn’t recorded: no microphone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta voix n’est pas enregistrée : aucun micro."
           }
         }
       }

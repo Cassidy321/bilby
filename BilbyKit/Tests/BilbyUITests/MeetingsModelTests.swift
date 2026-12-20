@@ -392,6 +392,17 @@ struct MeetingsModelTests {
         #expect(model.meetings.first?.transcription.state == .done)
     }
 
+    @Test func aRecordingIsNotTakenForAnEmptyList() async throws {
+        await model.load()
+        #expect(model.hasNoMeetings)
+
+        model.startsRecording(UUID())
+        #expect(!model.hasNoMeetings)
+
+        model.recordingDidNotStart()
+        #expect(model.hasNoMeetings)
+    }
+
     @Test func reopeningTheWindowDoesNotLoadAgain() async throws {
         addEngine("Slow", .silent)
         await model.load()

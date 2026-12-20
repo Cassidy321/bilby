@@ -31,8 +31,10 @@ enum RecordingText {
                 localized("Your voice"),
                 recording.call == .none ? microphone : localized("\(microphone), even if you’re muted in the call")
             )
-        case .lost(let since):
+        case .lost(let since?):
             return (localized("No microphone"), localized("Since \(Wording.clock(since))"))
+        case .lost(nil):
+            return (localized("No microphone"), localized("Since the start"))
         case .muted(let since):
             let since = Wording.clock(since)
             let source =

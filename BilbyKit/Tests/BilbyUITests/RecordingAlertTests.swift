@@ -137,6 +137,39 @@ struct RecordingAlertTests {
         #expect(try reassurance(heard: 0.1, now: 0, isInCall: false) == Self.macAudioIsRecorded)
     }
 
+    private func lostVoiceTexts(since: TimeInterval) throws -> [String?] {
+        recording.show(Self.status([.microphoneLost(since: since)], microphone: .lost(since: since)))
+        let alert = try #require(recording.alert)
+        return [
+            RecordingText.title(of: alert), RecordingText.explanation(of: alert, in: recording),
+            RecordingText.short(alert), RecordingText.notice(of: alert, in: recording),
+            RecordingText.voice(in: recording).source,
+        ]
+    }
+
+    @Test func aMicrophoneMissingFromTheStartWasNeverLost() throws {
+        #expect(
+            try lostVoiceTexts(since: 0) == [
+                localized("Your voice hasn’t been recorded since the start"),
+                localized("Bilby can’t find a microphone.") + " "
+                    + localized("Connect a microphone or a headset, and Bilby records your voice right away."),
+                localized("Your voice isn’t recorded"),
+                localized("Your voice isn’t recorded: no microphone."),
+                localized("Since the start"),
+            ])
+
+        let clock = Wording.clock(Self.start.addingTimeInterval(590))
+        #expect(
+            try lostVoiceTexts(since: 590) == [
+                localized("Your voice hasn’t been recorded since \(clock)"),
+                localized("Bilby can’t find a microphone anymore.") + " "
+                    + localized("Connect a microphone or a headset, and your voice comes back by itself."),
+                localized("Your voice isn’t being recorded"),
+                localized("Your voice isn’t being recorded anymore."),
+                localized("Since \(clock)"),
+            ])
+    }
+
     @Test func bothSidesMissingAreSaidTogether() throws {
         recording.show(
             Self.status([.heardNothingFromTheCall, .microphoneLost(since: 590)], microphone: .lost(since: 590)))
