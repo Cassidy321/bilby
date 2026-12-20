@@ -7,6 +7,8 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
     public let recording: RecordingModel
     public let playback: PlaybackModel
     public let navigation: AppNavigation
+    public let updates: UpdateModel
+    public private(set) var launch = Launch.sameVersion
     let departure: Departure
     private var isPoweringOff = false
     private var powerObserver: (any NSObjectProtocol)?
@@ -22,6 +24,9 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
         self.recording = recording
         playback = PlaybackModel(meetings: meetings)
         self.navigation = navigation
+        updates = UpdateModel(
+            installedVersion: Self.version, problemReport: URL(string: "https://github.com/Cassidy321/bilby/issues/new")
+        ) { RelaunchGuard.isClear(recording: recording, navigation: navigation) }
         departure = Departure(
             meetings: meetings, recording: recording,
             host: QuitAlert(
@@ -31,6 +36,7 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
 
     public func applicationWillFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        launch = LaunchHistory.record(Self.version)
         powerObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -84,6 +90,10 @@ public final class BilbyAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
         NSApp.unhide(nil)
         navigation.openMainWindow?()
         NSApp.activate()
+    }
+
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     static func comesFromTheSystem(_ event: NSAppleEventDescriptor?) -> Bool {

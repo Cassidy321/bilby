@@ -10,18 +10,16 @@ struct BilbyApp: App {
         Window("Bilby", id: "main") {
             MainWindow(
                 meetings: app.meetings, recording: app.recording, playback: app.playback, navigation: app.navigation,
-                automaticUpdates: $updater.automaticallyChecks
+                updates: app.updates, automaticUpdates: $updater.automaticallyChecks
             )
-            .onAppear(perform: updater.start)
+            .onAppear { updater.start(app.updates) }
         }
         .defaultSize(width: 1180, height: 720)
         .commands {
             SidebarCommands()
-            CommandGroup(after: .appInfo) {
-                CheckForUpdatesButton(updater: updater)
-            }
             BilbyCommands(
-                meetings: app.meetings, recording: app.recording, playback: app.playback, navigation: app.navigation)
+                meetings: app.meetings, recording: app.recording, playback: app.playback, navigation: app.navigation,
+                updates: app.updates)
         }
     }
 }

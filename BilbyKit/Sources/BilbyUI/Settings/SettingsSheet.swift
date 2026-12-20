@@ -4,6 +4,8 @@ import SwiftUI
 struct SettingsSheet: View {
     let navigation: AppNavigation
     let meetings: MeetingsModel
+    let recording: RecordingModel
+    let updates: UpdateModel
     let automaticUpdates: Binding<Bool>
 
     private var engines: EnginesModel { meetings.engines }
@@ -14,7 +16,10 @@ struct SettingsSheet: View {
             tabs
             Group {
                 switch tab {
-                case .general: GeneralSettings(automaticUpdates: automaticUpdates, notices: meetings.notices)
+                case .general:
+                    GeneralSettings(
+                        automaticUpdates: automaticUpdates, notices: meetings.notices, updates: updates,
+                        isRecording: recording.current != nil)
                 case .engines: EnginesPane(navigation: navigation, meetings: meetings)
                 }
             }

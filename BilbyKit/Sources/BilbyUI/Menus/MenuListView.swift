@@ -19,11 +19,12 @@ final class MenuListView: NSView {
     private let drawing: NSHostingView<MenuRows>
     private var targets: [MenuTarget] = []
 
-    init(entries: [MenuEntry], label: String, navigator: MenuNavigator) {
+    init(entries: [MenuEntry], label: String, navigator: MenuNavigator, showsIconSlot: Bool = true) {
         self.entries = entries
         self.navigator = navigator
         layout = MenuLayout(entries)
-        drawing = NSHostingView(rootView: MenuRows(entries: entries, highlight: state))
+        drawing = NSHostingView(
+            rootView: MenuRows(entries: entries, highlight: state, showsIconSlot: showsIconSlot))
         super.init(frame: .zero)
         drawing.sizingOptions = []
         drawing.setAccessibilityHidden(true)
@@ -45,8 +46,9 @@ final class MenuListView: NSView {
 
     var highlighted: Int? { state.index }
 
-    static func idealWidth(of entries: [MenuEntry]) -> CGFloat {
-        let measure = NSHostingView(rootView: MenuRows(entries: entries, highlight: MenuHighlight()).fixedSize())
+    static func idealWidth(of entries: [MenuEntry], showsIconSlot: Bool = true) -> CGFloat {
+        let measure = NSHostingView(
+            rootView: MenuRows(entries: entries, highlight: MenuHighlight(), showsIconSlot: showsIconSlot).fixedSize())
         return measure.fittingSize.width.rounded(.up)
     }
 
@@ -152,11 +154,12 @@ final class MenuTarget: NSView {
 private struct MenuRows: View {
     let entries: [MenuEntry]
     let highlight: MenuHighlight
+    let showsIconSlot: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(entries.indices, id: \.self) { index in
-                MenuRow(entry: entries[index], isActive: highlight.index == index)
+                MenuRow(entry: entries[index], isActive: highlight.index == index, showsIconSlot: showsIconSlot)
             }
         }
         .padding(MenuLayout.padding)
@@ -168,6 +171,7 @@ private struct MenuRows: View {
 private struct MenuRow: View {
     let entry: MenuEntry
     let isActive: Bool
+    let showsIconSlot: Bool
 
     var body: some View {
         Group {
@@ -194,19 +198,7 @@ private struct MenuRow: View {
 
     private func label(_ item: MenuItem) -> some View {
         HStack(spacing: 6) {
-            ZStack {
-                Color.clear
-                if item.isChecked {
-                    Image(systemName: "checkmark")
-                        .icon(IconSize.checkmark, weight: .semibold)
-                        .foregroundStyle(Color(.text))
-                } else if let symbol = item.symbol {
-                    Image(systemName: symbol)
-                        .icon(IconSize.small)
-                        .foregroundStyle(Color(.text2))
-                }
-            }
-            .frame(width: IconSize.slot, height: IconSize.slot)
+            if showsIconSlot { iconSlot(item) }
             Text(item.title)
                 .textStyle(.body)
                 .foregroundStyle(Color(.text))
@@ -226,5 +218,21 @@ private struct MenuRow: View {
         .frame(maxHeight: .infinity)
         .background(isActive ? Color(.bgPress) : .clear, in: .rect(cornerRadius: Radius.option))
         .opacity(item.isEnabled ? 1 : 0.4)
+    }
+
+    private func iconSlot(_ item: MenuItem) -> some View {
+        ZStack {
+            Color.clear
+            if item.isChecked {
+                Image(systemName: "checkmark")
+                    .icon(IconSize.checkmark, weight: .semibold)
+                    .foregroundStyle(Color(.text))
+            } else if let symbol = item.symbol {
+                Image(systemName: symbol)
+                    .icon(IconSize.small)
+                    .foregroundStyle(Color(.text2))
+            }
+        }
+        .frame(width: IconSize.slot, height: IconSize.slot)
     }
 }

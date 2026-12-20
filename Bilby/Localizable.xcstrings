@@ -1,11 +1,7 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "Check for Updates…": {
-      "localizations": {
-        "fr": { "stringUnit": { "state": "translated", "value": "Rechercher les mises à jour…" } }
-      }
-    }
+  "sourceLanguage" : "en",
+  "strings" : {
+
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

@@ -85,7 +85,11 @@ jobs:
           DISPLAY_VERSION: ${{ steps.version.outputs.display }}
           BUILD: ${{ steps.version.outputs.build }}
           CHANNEL: ${{ steps.version.outputs.channel }}
+          NOTES: ${{ needs.notes.outputs.body }}
         run: |
+          CRITICAL=false
+          if printf '%s\n' "$NOTES" | grep -q '^### Security'; then CRITICAL=true; fi
+          export CRITICAL
           printf '%s' "$SPARKLE_PRIVATE_EDDSA_KEY" | ./scripts/release/appcast-item.sh \
             "$DMG" "$DISPLAY_VERSION" "$BUILD" "$GITHUB_REF_NAME" "$CHANNEL" > "$RUNNER_TEMP/appcast-item.xml"
           cat "$RUNNER_TEMP/appcast-item.xml"

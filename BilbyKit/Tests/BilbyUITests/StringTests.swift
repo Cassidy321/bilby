@@ -78,6 +78,18 @@ struct StringTests {
         ("%@ is now %@, %lld passages", "%1$@ devient %2$@, %3$lld passages"),
         ("Transcribe again and lose the voice names?", "Retranscrire et perdre les noms des voix\u{00A0}?"),
         ("Name (verb)", "Nommer"),
+        ("Update %@", "Mise à jour %@"),
+        ("Install on Quit", "Installer à la fermeture"),
+        ("Downloading %@ · %@", "Téléchargement de la %1$@ · %2$@"),
+        (
+            "Couldn’t check: %@ isn’t responding (error %@).",
+            "Recherche impossible\u{00A0}: %1$@ ne répond pas (erreur %2$@)."
+        ),
+        (
+            "%@ requires macOS %@ and your Mac has %@. Your version keeps working.",
+            "La %1$@ demande macOS %2$@, ton Mac a la %3$@. Ta version continue de marcher."
+        ),
+        ("Check for Updates…", "Rechercher les mises à jour…"),
         ("Play a sample", "Écouter un extrait"),
         (
             "Voice names not saved: your Mac is out of space.",

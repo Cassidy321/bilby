@@ -8,19 +8,25 @@ public struct BilbyCommands: Commands {
     let recording: RecordingModel
     let playback: PlaybackModel
     let navigation: AppNavigation
+    let updates: UpdateModel
 
     private var engines: EnginesModel { meetings.engines }
 
     public init(
-        meetings: MeetingsModel, recording: RecordingModel, playback: PlaybackModel, navigation: AppNavigation
+        meetings: MeetingsModel, recording: RecordingModel, playback: PlaybackModel, navigation: AppNavigation,
+        updates: UpdateModel
     ) {
         self.meetings = meetings
         self.recording = recording
         self.playback = playback
         self.navigation = navigation
+        self.updates = updates
     }
 
     public var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            CheckForUpdatesCommand(navigation: navigation, updates: updates)
+        }
         CommandGroup(replacing: .appSettings) {
             SettingsCommand(navigation: navigation)
         }
@@ -55,6 +61,23 @@ private struct SettingsCommand: View {
             Text("Settings…", bundle: .module)
         }
         .keyboardShortcut(",")
+        .disabled(navigation.dialog != nil)
+    }
+}
+
+private struct CheckForUpdatesCommand: View {
+    let navigation: AppNavigation
+    let updates: UpdateModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button {
+            navigation.openSettings(.general)
+            openWindow(id: "main")
+            updates.check()
+        } label: {
+            Text("Check for Updates…", bundle: .module)
+        }
         .disabled(navigation.dialog != nil)
     }
 }
