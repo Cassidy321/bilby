@@ -26,12 +26,7 @@ ditto -c -k --keepParent "${APP}" "${RUNNER_TEMP}/Bilby.zip"
 notarize "${RUNNER_TEMP}/Bilby.zip"
 xcrun stapler staple "${APP}"
 
-STAGE="${RUNNER_TEMP}/dmg"
-rm -rf "${STAGE}"
-mkdir -p "${STAGE}"
-ditto "${APP}" "${STAGE}/Bilby.app"
-ln -s /Applications "${STAGE}/Applications"
-hdiutil create -volname Bilby -srcfolder "${STAGE}" -fs APFS -format ULFO -ov "${DMG}"
+"$(dirname "$0")/dmg.sh" "${APP}" "${DMG}"
 
 codesign --sign "${SIGNING_IDENTITY}" --keychain "${KEYCHAIN}" --timestamp "${DMG}"
 notarize "${DMG}"
