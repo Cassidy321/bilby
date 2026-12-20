@@ -50,7 +50,7 @@ Every click, key press and menu command shows its effect within 100 ms, the limi
 - API keys live in the Keychain only.
 - Never log API keys, audio, transcripts or summaries.
 - HTTPS only, except local network addresses for local models.
-- Sparkle is the only third-party dependency. Any new dependency needs an ADR in `docs/adr/`.
+- Sparkle is the only third-party dependency of the app. The release also uses dmgbuild, a build-time tool for the DMG window (ADR 7). Any new dependency needs an ADR in `docs/adr/`.
 
 ## Git
 
