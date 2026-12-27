@@ -12,12 +12,14 @@ struct BilbyButtonStyle: ButtonStyle {
     enum Size {
         case small
         case regular
+        case field
         case large
 
         var height: CGFloat {
             switch self {
             case .small: ControlHeight.small
             case .regular: ControlHeight.regular
+            case .field: ControlHeight.field
             case .large: ControlHeight.large
             }
         }
@@ -25,7 +27,7 @@ struct BilbyButtonStyle: ButtonStyle {
         var padding: CGFloat {
             switch self {
             case .small: 9
-            case .regular: Spacing.space3
+            case .regular, .field: Spacing.space3
             case .large: 22
             }
         }

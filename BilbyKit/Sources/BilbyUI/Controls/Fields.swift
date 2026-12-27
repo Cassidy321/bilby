@@ -182,12 +182,12 @@ private struct SelectButtonStyle: ButtonStyle {
         @Environment(\.isFocused) private var isFocused
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: Radius.control)
+            let shape = RoundedRectangle(cornerRadius: Radius.field)
             configuration.label
                 .foregroundStyle(Color(.text))
                 .padding(.leading, 9)
                 .padding(.trailing, 8)
-                .frame(height: ControlHeight.regular)
+                .frame(height: ControlHeight.field)
                 .background {
                     shape.fill(Color(.bgSunken))
                     if configuration.isPressed { shape.fill(Color(.bgPress)) }
@@ -195,7 +195,7 @@ private struct SelectButtonStyle: ButtonStyle {
                 }
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: Radius.control)
+                .pressableFocus(isFocused, radius: Radius.field)
                 .onHover { isHovered = $0 }
         }
     }
@@ -236,18 +236,18 @@ private struct FieldFrame: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.control)
+        let shape = RoundedRectangle(cornerRadius: Radius.field)
         content
             .textStyle(.body)
             .foregroundStyle(Color(.text))
-            .frame(height: ControlHeight.regular)
+            .frame(height: ControlHeight.field)
             .background {
                 shape.fill(Color(.bgSunken))
                 shape.strokeBorder(isInvalid ? Color(.dangerInk) : isFocused ? Color(.focus) : Color(.text3))
             }
             .contentShape(.rect)
             .opacity(isEnabled ? 1 : 0.75)
-            .fieldHalo(isFocused, radius: Radius.control)
+            .fieldHalo(isFocused, radius: Radius.field)
     }
 }
 
@@ -267,7 +267,7 @@ struct TitleEditor: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.control)
+        let shape = RoundedRectangle(cornerRadius: Radius.field)
         TextField(text: $draft, axis: .vertical) { Text(label) }
             .textFieldStyle(.plain)
             .labelsHidden()
@@ -289,7 +289,7 @@ struct TitleEditor: View {
                 shape.strokeBorder(Color(.focus))
             }
             .background(ClickOutside { finish(keeping: true, byKeyboard: false) })
-            .fieldHalo(isFocused, radius: Radius.control)
+            .fieldHalo(isFocused, radius: Radius.field)
             .padding(.horizontal, -Self.inset.width)
             .padding(.vertical, -Self.inset.height)
     }

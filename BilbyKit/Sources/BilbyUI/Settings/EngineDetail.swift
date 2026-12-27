@@ -129,6 +129,7 @@ struct EngineDetail: View {
             }
         }
         .textStyle(.body)
+        .frame(minHeight: ControlHeight.field)
         if key != nil, !shared.isEmpty {
             Caption("Shared with \(shared.map(\.name).formatted(.list(type: .and)))")
         }

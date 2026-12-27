@@ -273,7 +273,7 @@ private struct NotSavedNotice: View {
         .padding(.leading, Spacing.space3)
         .padding(.trailing, 6)
         .background {
-            let shape = RoundedRectangle(cornerRadius: Radius.panel)
+            let shape = RoundedRectangle(cornerRadius: Radius.card)
             shape.fill(Color(.bgPanel))
                 .shadow(color: Color(.shadow), radius: 16, y: 12)
             shape.stroke(Color(.separator))

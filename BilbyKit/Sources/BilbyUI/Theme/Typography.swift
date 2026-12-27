@@ -15,11 +15,11 @@ enum TextStyle {
 
     var font: Font {
         switch self {
-        case .counter: .system(size: 48, weight: .bold, design: .rounded)
-        case .title: .system(size: 28, weight: .heavy, design: .rounded)
-        case .heading: .system(size: 21, weight: .heavy, design: .rounded)
-        case .column: .system(size: 17, weight: .bold, design: .rounded)
-        case .sheet: .system(size: 15, weight: .bold, design: .rounded)
+        case .counter: .system(size: 60, weight: .semibold, design: .rounded)
+        case .title: .system(size: 25, weight: .bold)
+        case .heading: .system(size: 19, weight: .bold)
+        case .column: .system(size: 16, weight: .bold)
+        case .sheet: .system(size: 16, weight: .bold)
         case .read: .system(size: 14)
         case .body: .system(size: 13)
         case .control: .system(size: 13, weight: .medium)
@@ -31,11 +31,11 @@ enum TextStyle {
 
     var tracking: CGFloat {
         switch self {
-        case .counter: -0.96
-        case .title: -0.7
-        case .heading: -0.5
-        case .column: -0.34
-        case .sheet: -0.22
+        case .counter: -0.9
+        case .title: -0.3
+        case .heading: -0.23
+        case .column: -0.19
+        case .sheet: -0.19
         default: 0
         }
     }

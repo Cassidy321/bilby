@@ -119,9 +119,9 @@ extension View {
             .padding(.top, 15)
             .padding(.bottom, Spacing.space4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.bgSunken), in: .rect(cornerRadius: Radius.panel))
+            .background(Color(.bgSunken), in: .rect(cornerRadius: Radius.card))
             .overlay {
-                RoundedRectangle(cornerRadius: Radius.panel)
+                RoundedRectangle(cornerRadius: Radius.card)
                     .strokeBorder(Color(.separator))
                     .allowsHitTesting(false)
             }
