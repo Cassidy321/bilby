@@ -53,10 +53,13 @@ struct BilbyButtonStyle: ButtonStyle {
         private var isRaised: Bool { kind != .quiet }
         private var isColored: Bool { kind == .primary || kind == .stop }
 
+        private var textStyle: TextStyle {
+            size == .small ? (isColored ? .smallStrong : .smallControl) : (isColored ? .strong : .control)
+        }
+
         var body: some View {
             configuration.label
-                .textStyle(size == .small ? .small : isColored ? .strong : .control)
-                .fontWeight(isColored ? .semibold : .medium)
+                .textStyle(textStyle)
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(ink)

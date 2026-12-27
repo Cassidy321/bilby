@@ -11,21 +11,23 @@ enum TextStyle {
     case control
     case strong
     case small
+    case smallControl
     case smallStrong
 
     var font: Font {
         switch self {
         case .counter: .system(size: 60, weight: .semibold, design: .rounded)
-        case .title: .system(size: 25, weight: .bold)
-        case .heading: .system(size: 19, weight: .bold)
-        case .column: .system(size: 16, weight: .bold)
-        case .sheet: .system(size: 16, weight: .bold)
+        case .title: RoundedFont.title
+        case .heading: RoundedFont.heading
+        case .column: RoundedFont.column
+        case .sheet: RoundedFont.column
         case .read: .system(size: 14)
         case .body: .system(size: 13)
-        case .control: .system(size: 13, weight: .medium)
-        case .strong: .system(size: 13, weight: .semibold)
+        case .control: RoundedFont.control
+        case .strong: RoundedFont.strong
         case .small: .system(size: 11.5)
-        case .smallStrong: .system(size: 11.5, weight: .semibold)
+        case .smallControl: RoundedFont.smallControl
+        case .smallStrong: RoundedFont.smallStrong
         }
     }
 

@@ -131,5 +131,5 @@ enum PanelSize {
     static let generalForm: CGFloat = 520
     static let addSheet: CGFloat = 470
     static let keySheet: CGFloat = 400
-    static let confirmation: CGFloat = 320
+    static let confirmation: CGFloat = 330
 }
