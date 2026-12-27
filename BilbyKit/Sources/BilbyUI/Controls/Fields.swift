@@ -205,6 +205,29 @@ extension View {
     func fieldFrame(isFocused: Bool, isInvalid: Bool) -> some View {
         modifier(FieldFrame(isFocused: isFocused, isInvalid: isInvalid))
     }
+
+    fileprivate func fieldHalo(_ isFocused: Bool, radius: CGFloat) -> some View {
+        modifier(FieldHalo(isFocused: isFocused, radius: radius))
+    }
+}
+
+private struct FieldHalo: ViewModifier {
+    private static let width: CGFloat = 3
+
+    let isFocused: Bool
+    let radius: CGFloat
+    @Environment(\.controlActiveState) private var activeState
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if isFocused, activeState != .inactive {
+                RoundedRectangle(cornerRadius: radius + Self.width)
+                    .strokeBorder(Color(.saffron).opacity(0.42), lineWidth: Self.width)
+                    .padding(-Self.width)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
 }
 
 private struct FieldFrame: ViewModifier {
@@ -224,7 +247,7 @@ private struct FieldFrame: ViewModifier {
             }
             .contentShape(.rect)
             .opacity(isEnabled ? 1 : 0.75)
-            .focusRing(isFocused, radius: Radius.control, offset: 1)
+            .fieldHalo(isFocused, radius: Radius.control)
     }
 }
 
@@ -266,7 +289,7 @@ struct TitleEditor: View {
                 shape.strokeBorder(Color(.focus))
             }
             .background(ClickOutside { finish(keeping: true, byKeyboard: false) })
-            .focusRing(isFocused, radius: Radius.control, offset: 1)
+            .fieldHalo(isFocused, radius: Radius.control)
             .padding(.horizontal, -Self.inset.width)
             .padding(.vertical, -Self.inset.height)
     }

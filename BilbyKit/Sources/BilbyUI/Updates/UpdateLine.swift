@@ -49,7 +49,7 @@ struct UpdateLine: View {
                 Image(systemName: "arrow.down.circle.fill")
                     .icon(IconSize.regular)
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color(.onAccent), Color(.saffron))
+                    .foregroundStyle(Color(.onButton), Color(.button))
                     .accessibilityHidden(true)
             }
         }

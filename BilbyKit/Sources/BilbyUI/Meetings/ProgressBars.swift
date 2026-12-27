@@ -47,11 +47,10 @@ enum BarTrack {
 struct ShareBar: View {
     let share: Double
     let height: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Capsule()
-            .fill(Color(.track).opacity(colorScheme == .light ? BarTrack.lightOpacity : 1))
+            .fill(Color(.track))
             .frame(height: height)
             .overlay(alignment: .leading) {
                 GeometryReader { area in
@@ -67,11 +66,10 @@ private struct RunningBar: View {
     private static let period = 1.5
     private static let width = 0.28
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Capsule()
-            .fill(Color(.track).opacity(colorScheme == .light ? BarTrack.lightOpacity : 1))
+            .fill(Color(.track))
             .frame(height: BarHeight.card)
             .overlay(alignment: .leading) {
                 if reduceMotion {
@@ -99,10 +97,6 @@ private struct RunningBar: View {
 private struct Filling: View {
     var body: some View {
         Capsule()
-            .fill(Color(.saffron))
-            .overlay {
-                Capsule()
-                    .strokeBorder(Color(.accentBorder))
-            }
+            .fill(Color(.button))
     }
 }

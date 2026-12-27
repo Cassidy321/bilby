@@ -71,7 +71,7 @@ struct BilbyButtonStyle: ButtonStyle {
                     if isRaised { shape.strokeBorder(border) }
                 }
                 .brightness(
-                    isColored && isEnabled ? (configuration.isPressed ? -0.06 : isHovered ? 0.03 : 0) : 0
+                    kind == .stop && isEnabled ? (configuration.isPressed ? -0.06 : isHovered ? 0.03 : 0) : 0
                 )
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
@@ -82,7 +82,7 @@ struct BilbyButtonStyle: ButtonStyle {
         private var ink: Color {
             switch kind {
             case .normal, .quiet: Color(.text)
-            case .primary: isEnabled ? Color(.onAccent) : Color(.text3)
+            case .primary: isEnabled ? Color(.onButton) : Color(.text3)
             case .danger: Color(.dangerInk)
             case .stop: Color(.onStop)
             }
@@ -91,7 +91,7 @@ struct BilbyButtonStyle: ButtonStyle {
         private var fill: Color {
             switch kind {
             case .quiet: .clear
-            case .primary: isEnabled ? Color(.saffron) : Color(.bgSunken)
+            case .primary: isEnabled ? Color(.button) : Color(.bgSunken)
             case .normal: Color(.bgRaised)
             case .danger: isHovered && isEnabled ? Color(.bgPanel) : Color(.bgRaised)
             case .stop: Color(.stop)
@@ -99,14 +99,19 @@ struct BilbyButtonStyle: ButtonStyle {
         }
 
         private var veil: Color {
-            guard isEnabled, !isColored else { return .clear }
-            if configuration.isPressed { return Color(.bgPress) }
-            return isHovered && kind != .danger ? Color(.bgHover) : .clear
+            guard isEnabled else { return .clear }
+            switch kind {
+            case .stop: return .clear
+            case .primary: return Color(.onButton).opacity(configuration.isPressed ? 0.24 : isHovered ? 0.12 : 0)
+            case .normal, .quiet, .danger:
+                if configuration.isPressed { return Color(.bgPress) }
+                return isHovered && kind != .danger ? Color(.bgHover) : .clear
+            }
         }
 
         private var border: Color {
             switch kind {
-            case .primary: isEnabled ? Color(.accentBorder) : Color(.separator)
+            case .primary: isEnabled ? .clear : Color(.separator)
             case .stop: .clear
             default: Color(.controlBorder)
             }
