@@ -25,7 +25,7 @@ struct UpdateLine: View {
                     .frame(width: IconSize.small)
             }
         }
-        .buttonStyle(HoverButtonStyle(height: ControlHeight.engineButton, padding: 10, isOpen: menu.isOpen))
+        .buttonStyle(HoverButtonStyle(height: ControlHeight.large, padding: 10, isOpen: menu.isOpen))
         .menuAnchor(menu)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showMenu()

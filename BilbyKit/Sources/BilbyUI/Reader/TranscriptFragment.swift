@@ -110,7 +110,7 @@ final class TranscriptFragment: NSTextLayoutFragment {
             width: column.width + Self.boxOutset.width * 2, height: text.height + air * 2
         ).offsetBy(dx: point.x, dy: point.y)
         let path = CGPath(
-            roundedRect: box, cornerWidth: Radius.control, cornerHeight: Radius.control, transform: nil)
+            roundedRect: box, cornerWidth: Radius.field, cornerHeight: Radius.field, transform: nil)
         context.setFillColor(NSColor(resource: .bgSunken).cgColor)
         context.addPath(path)
         context.fillPath()
@@ -119,7 +119,7 @@ final class TranscriptFragment: NSTextLayoutFragment {
         context.addPath(
             CGPath(
                 roundedRect: box.insetBy(dx: -Self.boxLine / 2, dy: -Self.boxLine / 2),
-                cornerWidth: Radius.control + Self.boxLine / 2, cornerHeight: Radius.control + Self.boxLine / 2,
+                cornerWidth: Radius.field + Self.boxLine / 2, cornerHeight: Radius.field + Self.boxLine / 2,
                 transform: nil))
         context.strokePath()
     }

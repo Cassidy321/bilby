@@ -292,7 +292,7 @@ private struct VoiceNameView: View {
                 Button(action: submit) {
                     twin == nil ? Text(draft.verb) : Text("Merge", bundle: .module)
                 }
-                .buttonStyle(.bilby(.primary))
+                .buttonStyle(.bilby(.primary, size: .field))
                 .disabled(!draft.hasChanged)
             }
             if let twin {

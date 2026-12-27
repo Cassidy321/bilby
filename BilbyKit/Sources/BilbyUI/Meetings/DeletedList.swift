@@ -30,7 +30,7 @@ struct DeletedList: View {
             .disabled(!navigation.isMainWindowFree)
             .padding(.horizontal, 10)
             .padding(.top, Spacing.space2)
-            .padding(.bottom, 16)
+            .padding(.bottom, 19)
         }
     }
 

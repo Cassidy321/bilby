@@ -12,9 +12,12 @@ enum Spacing {
 enum Radius {
     static let option: CGFloat = 6
     static let control: CGFloat = 7
-    static let row: CGFloat = 8
+    static let field: CGFloat = 8
+    static let row: CGFloat = 9
     static let menu: CGFloat = 10
-    static let panel: CGFloat = 12
+    static let card: CGFloat = 12
+    static let panel: CGFloat = 14
+    static let stage: CGFloat = 18
     static let window: CGFloat = 12
 }
 
@@ -78,7 +81,7 @@ enum RecordingSize {
     static let dot: CGFloat = 9
     static let stageTop: CGFloat = 34
     static let blockGap: CGFloat = 26
-    static let shortWindow: CGFloat = 620
+    static let shortWindow: CGFloat = 632
     static let side: CGFloat = 196
     static let sources: CGFloat = 128
     static let stopButton: CGFloat = 116
@@ -90,8 +93,9 @@ enum ControlHeight {
     static let regular: CGFloat = 26
     static let floating: CGFloat = 28
     static let row: CGFloat = 30
+    static let field: CGFloat = 30
     static let large: CGFloat = 32
-    static let engineButton: CGFloat = 34
+    static let engineButton: CGFloat = 40
 }
 
 enum IconSize {
@@ -127,5 +131,5 @@ enum PanelSize {
     static let generalForm: CGFloat = 520
     static let addSheet: CGFloat = 470
     static let keySheet: CGFloat = 400
-    static let confirmation: CGFloat = 300
+    static let confirmation: CGFloat = 320
 }

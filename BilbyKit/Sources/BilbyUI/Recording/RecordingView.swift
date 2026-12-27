@@ -66,7 +66,7 @@ private struct RecordingStage: View {
                     .accessibilityLabel(RecordingText.state(of: recording))
                     .accessibilitySortPriority(1)
             }
-            .focusRing(isFocused, radius: Radius.panel, offset: 8)
+            .focusRing(isFocused, radius: Radius.stage, offset: 8)
             .onChange(of: model.awaitsFocus, initial: true) {
                 guard model.awaitsFocus else { return }
                 model.awaitsFocus = false
