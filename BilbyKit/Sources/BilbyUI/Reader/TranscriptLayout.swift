@@ -356,7 +356,7 @@ private final class TranscriptStyle {
     private let ink = NSColor(resource: .text)
     private let quiet = NSColor(resource: .text2)
     private let bodyFont = TranscriptLayout.bodyFont
-    private let nameFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    private let nameFont = RoundedFont.bold.font(size: 13)
     private let smallFont = NSFont.systemFont(ofSize: 12)
     private let timeFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     private let corrected = TranscriptLayout.correctedWord

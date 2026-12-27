@@ -18,7 +18,7 @@ let package = Package(
         .target(
             name: "BilbyUI",
             dependencies: ["BilbyAudio", "BilbyCore", "BilbyStorage", "BilbyEngines"],
-            resources: [.process("Resources")],
+            resources: [.process("Resources"), .copy("Licenses")],
             swiftSettings: swiftSettings
         ),
         .target(name: "BilbyCore", swiftSettings: swiftSettings),
