@@ -103,11 +103,11 @@ private struct SwitchButtonStyle: ButtonStyle {
 
         private var track: some View {
             Capsule()
-                .fill(isOn ? Color(.saffron) : Color(.bgPress))
-                .overlay { Capsule().strokeBorder(isOn ? Color(.accentBorder) : Color(.text3)) }
+                .fill(isOn ? Color(.button) : Color(.bgPress))
+                .overlay { Capsule().strokeBorder(isOn ? .clear : Color(.text3)) }
                 .overlay(alignment: isOn ? .trailing : .leading) {
                     Circle()
-                        .fill(Color(.switchKnob))
+                        .fill(isOn ? Color(.onButton) : Color(.switchKnob))
                         .shadow(color: Color(.shadow), radius: 1, y: 1)
                         .padding(2)
                 }
