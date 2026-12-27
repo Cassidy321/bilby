@@ -4,49 +4,73 @@ import Testing
 @testable import BilbyUI
 
 struct ColorTests {
+    private static let tokens = [
+        (ColorResource.bg, "FFFFFF", "161615"),
+        (.bgList, "FAFAF9", "1A1A19"),
+        (.bgSidebar, "F1F1EF", "1E1E1D"),
+        (.bgPanel, "FFFFFF", "242423"),
+        (.bgRaised, "FFFFFF", "2D2D2B"),
+        (.bgSunken, "F3F3F1", "0F0F0E"),
+        (.bgHover, "1A1A18@4.5", "F2F1EE@5"),
+        (.bgPress, "1A1A18@10", "F2F1EE@11"),
+        (.bgSelected, "1A1A18@7.5", "F2F1EE@8.5"),
+        (.bgCurrent, "F4C430@36", "F4C430@20"),
+        (.separator, "1A1A18@9", "F2F1EE@8"),
+        (.controlBorder, "1A1A18@17", "F2F1EE@15"),
+        (.text, "1A1A18", "F2F1EE"),
+        (.text2, "5C5B56", "A7A59F"),
+        (.text3, "6E6D67", "8D8B85"),
+        (.button, "1A1A18", "F2F1EE"),
+        (.onButton, "FFFFFF", "161615"),
+        (.saffron, "F4C430", "F4C430"),
+        (.onAccent, "1A1A18", "1A1A18"),
+        (.focus, "A67A00", "F4C430"),
+        (.track, "1A1A18@16", "F2F1EE@18"),
+        (.switchKnob, "FFFFFF", "FFFFFF"),
+        (.shadow, "000000@10", "000000@35"),
+        (.warnBg, "C48A00@11", "E9B44C@10"),
+        (.warnInk, "8A5A00", "E9B44C"),
+        (.dangerInk, "B3261E", "FF8A80"),
+        (.record, "FF383C", "FF383C"),
+        (.stop, "D70015", "D70015"),
+        (.onStop, "FFFFFF", "FFFFFF"),
+        (.stage, "141413", "0E0E0D"),
+        (.stageRaised, "201F1D", "1A1A18"),
+        (.onStage, "F2F1EE", "F2F1EE"),
+        (.onStage2, "A7A59F", "A7A59F"),
+        (.stageSeparator, "F2F1EE@11", "F2F1EE@11"),
+        (.stageControl, "F2F1EE@7", "F2F1EE@7"),
+        (.waveCall, "B4B2AD", "B4B2AD"),
+        (.stageWarn, "E9B44C", "E9B44C"),
+        (.stageDanger, "FF8A80", "FF8A80"),
+        (.selectedLine, "B08000@35", "F4C430@55"),
+        (.selectedIcon, "5C5B56", "F4C430"),
+        (.accentBorder, "785500@35", "785500@35"),
+        (.earFlat, "3C2D14@30", "FFF0D7@28"),
+        (.timeInk, "1A1A18", "F4C430"),
+        (.playingMark, "F4C430", "000000@0"),
+        (.knob, "FFFFFF", "CFCFCF"),
+    ]
+
     @Test func everyTokenHasAColor() {
-        let resources: [ColorResource] = [
-            .bg, .bgSidebar, .bgPanel, .bgRaised, .bgSunken, .bgHover, .bgPress, .bgSelected, .selectedLine,
-            .selectedIcon, .bgCurrent, .separator, .controlBorder, .text, .text2, .text3, .saffron, .onAccent,
-            .accentBorder, .focus, .track, .earFlat, .switchKnob, .shadow, .timeInk, .playingMark, .button, .onButton,
-            .knob, .warnBg, .warnInk, .dangerInk, .record, .stop, .onStop,
-        ]
-        #expect(resources.count == 35)
+        #expect(Self.tokens.count == 45)
     }
 
-    @Test(arguments: [
-        (ColorResource.bg, false, "FFFFFF100"),
-        (.bg, true, "27251F100"),
-        (.bgSidebar, false, "F4F3EF100"),
-        (.bgSidebar, true, "2E2C26100"),
-        (.bgSelected, false, "F4C43030"),
-        (.bgSelected, true, "FFF0D710"),
-        (.selectedIcon, false, "6B655C100"),
-        (.selectedIcon, true, "F4C430100"),
-        (.text, false, "23201B100"),
-        (.text, true, "F8F5EE100"),
-        (.focus, false, "9C7400100"),
-        (.focus, true, "F4C430100"),
-        (.timeInk, false, "23201B100"),
-        (.timeInk, true, "F4C430100"),
-        (.playingMark, false, "F4C430100"),
-        (.playingMark, true, "0000000"),
-        (.saffron, false, "F4C430100"),
-    ])
-    func tokenValue(resource: ColorResource, dark: Bool, expected: String) {
-        #expect(srgb(resource, dark: dark) == expected)
+    @Test(arguments: tokens)
+    func tokenValue(resource: ColorResource, light: String, dark: String) {
+        #expect(srgb(resource, dark: false) == light)
+        #expect(srgb(resource, dark: true) == dark)
     }
 
     private func srgb(_ resource: ColorResource, dark: Bool) -> String {
         var result = ""
         NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
             guard let color = NSColor(resource: resource).usingColorSpace(.sRGB) else { return }
-            let channels = [color.redComponent, color.greenComponent, color.blueComponent].map {
-                Int(($0 * 255).rounded())
-            }
-            result =
-                channels.map { String(format: "%02X", $0) }.joined()
-                + String(Int((color.alphaComponent * 100).rounded()))
+            let hex = [color.redComponent, color.greenComponent, color.blueComponent]
+                .map { String(format: "%02X", Int(($0 * 255).rounded())) }
+                .joined()
+            let opacity = (color.alphaComponent * 1000).rounded() / 10
+            result = opacity == 100 ? hex : hex + "@" + String(format: "%g", opacity)
         }
         return result
     }
