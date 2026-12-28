@@ -147,26 +147,35 @@ struct RecordingAlertTests {
         ]
     }
 
+    private static let fromTheStart =
+        localized("Your voice hasn’t been recorded since the start") + ". "
+        + localized("Connect a microphone or a headset, and Bilby records your voice right away.")
+
+    private static func lostAt(_ clock: String, then middle: String? = nil) -> String {
+        [
+            localized("Your voice hasn’t been recorded since \(clock)") + ".", middle,
+            localized("Connect a microphone or a headset, and your voice comes back by itself."),
+        ].compactMap { $0 }.joined(separator: " ")
+    }
+
     @Test func aMicrophoneMissingFromTheStartWasNeverLost() throws {
         #expect(
             try lostVoiceTexts(since: 0) == [
                 localized("Your voice hasn’t been recorded since the start"),
-                localized("Bilby can’t find a microphone.") + " "
-                    + localized("Connect a microphone or a headset, and Bilby records your voice right away."),
+                Self.fromTheStart,
                 localized("Your voice isn’t recorded"),
                 localized("Your voice isn’t recorded: no microphone."),
-                localized("Since the start"),
+                Self.fromTheStart,
             ])
 
         let clock = Wording.clock(Self.start.addingTimeInterval(590))
         #expect(
             try lostVoiceTexts(since: 590) == [
                 localized("Your voice hasn’t been recorded since \(clock)"),
-                localized("Bilby can’t find a microphone anymore.") + " "
-                    + localized("Connect a microphone or a headset, and your voice comes back by itself."),
+                Self.lostAt(clock),
                 localized("Your voice isn’t being recorded"),
                 localized("Your voice isn’t being recorded anymore."),
-                localized("Since \(clock)"),
+                Self.lostAt(clock),
             ])
     }
 
@@ -176,6 +185,38 @@ struct RecordingAlertTests {
         let explanation = RecordingText.explanation(of: try #require(recording.alert), in: recording)
         #expect(explanation.contains(localized("Nothing heard from the call either.")))
         #expect(!explanation.contains(Self.callIsRecorded))
+    }
+
+    @Test func theLegendSaysWhatBecomesOfTheCallWhenTheVoiceIsLost() {
+        let clock = Wording.clock(Self.start.addingTimeInterval(590))
+        let lost = [CallAlert.microphoneLost(since: 590)]
+        func legend(_ alerts: [CallAlert], callLevel: Float?, isInCall: Bool = true) -> String {
+            recording.show(
+                Self.status(alerts, isInCall: isInCall, callLevel: callLevel, microphone: .lost(since: 590)))
+            return RecordingText.voice(in: recording).source
+        }
+
+        #expect(legend(lost, callLevel: 0) == Self.lostAt(clock))
+        #expect(
+            legend(lost + [.heardNothingFromTheCall], callLevel: 0)
+                == Self.lostAt(
+                    clock, then: localized("Nothing heard from the call either.")))
+        #expect(legend(lost, callLevel: 0.1) == Self.lostAt(clock, then: Self.callIsRecorded))
+        #expect(legend(lost, callLevel: 0.1, isInCall: false) == Self.lostAt(clock, then: Self.macAudioIsRecorded))
+        #expect(RecordingText.voice(in: recording).name == localized("No microphone"))
+    }
+
+    @Test func aLostVoiceLeavesTheCardToTheNextAlert() {
+        let lost = CallAlert.microphoneLost(since: 590)
+        let cards: [RecordingAlert.Kind?] = [
+            [lost], [lost, Self.lowDisk], [lost, .heardNothingFromTheCall, Self.lowDisk], [Self.lowDisk],
+        ].map { alerts in
+            recording.show(Self.status(alerts, microphone: .lost(since: 590)))
+            #expect(recording.alert?.kind == .voiceLost || !alerts.contains(lost))
+            return recording.cardAlert?.kind
+        }
+
+        #expect(cards == [nil, .lowDisk, .nothingHeard, .lowDisk])
     }
 
     nonisolated private static let timesLeft: [(minutes: Int, shown: Double)] = [

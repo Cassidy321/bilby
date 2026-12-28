@@ -91,12 +91,21 @@ enum RecordingSize {
     static let setupTop: CGFloat = 60
     static let buttonDot: CGFloat = 8
     static let dot: CGFloat = 9
-    static let stageTop: CGFloat = 34
-    static let blockGap: CGFloat = 26
-    static let shortWindow: CGFloat = 632
-    static let side: CGFloat = 196
-    static let sources: CGFloat = 128
-    static let stopButton: CGFloat = 116
+    static let gap: CGFloat = 20
+    static let shortWindow: CGFloat = 664
+    static let stageOutset: CGFloat = 12
+    static let stageTop: CGFloat = 22
+    static let stageSide: CGFloat = 24
+    static let stageBottom: CGFloat = 20
+    static let glowReach: CGFloat = 1.6
+    static let stageDot: CGFloat = 8
+    static let stopSquare: CGFloat = 10
+    static let waveTop: CGFloat = 14
+    static let sourcesTop: CGFloat = 10
+    static let sourcesInset: CGFloat = 15
+    static let sourcesGap: CGFloat = 28
+    static let swatch: CGFloat = 9
+    static let swatchGap: CGFloat = 9
 }
 
 enum ControlHeight {
@@ -107,6 +116,7 @@ enum ControlHeight {
     static let field: CGFloat = 30
     static let large: CGFloat = 32
     static let engineButton: CGFloat = 40
+    static let stop: CGFloat = 38
 }
 
 enum IconSize {

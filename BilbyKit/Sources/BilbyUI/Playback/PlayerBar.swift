@@ -52,7 +52,7 @@ struct PlayerBar: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
-                .buttonStyle(PlayerButtonStyle(kind: .outlined))
+                .buttonStyle(StageButtonStyle(kind: .outlined))
             }
         }
         .padding(.leading, 9)
@@ -106,7 +106,7 @@ private struct PlayerControls: View {
         } label: {
             Icon(icon, side: IconSize.large)
         }
-        .buttonStyle(PlayerButtonStyle())
+        .buttonStyle(StageButtonStyle())
         .help(help)
         .accessibilityLabel(label)
     }
@@ -119,7 +119,7 @@ private struct PlayButton: View {
         Button(action: playback.toggle) {
             Icon(playback.isPlaying ? .pause : .play, side: IconSize.regular)
         }
-        .buttonStyle(PlayerButtonStyle(kind: .play))
+        .buttonStyle(StageButtonStyle(kind: .play))
         .disabled(!playback.canPlay)
         .help(playback.isPlaying ? Text("Pause (Space)", bundle: .module) : Text("Play (Space)", bundle: .module))
         .accessibilityLabel(playback.isPlaying ? Text("Pause", bundle: .module) : Text("Play", bundle: .module))
@@ -136,7 +136,7 @@ private struct SpeedButton: View {
                 .textStyle(.smallStrong)
                 .monospacedDigit()
         }
-        .buttonStyle(PlayerButtonStyle(kind: .outlined, isOpen: menu.isOpen))
+        .buttonStyle(StageButtonStyle(kind: .outlined, isOpen: menu.isOpen))
         .menuAnchor(menu)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showMenu()
@@ -164,7 +164,7 @@ struct VolumeButton: View {
         Button(action: showBar) {
             Icon(Self.icon(for: playback.volume), side: IconSize.large)
         }
-        .buttonStyle(PlayerButtonStyle(isOpen: bar.isOpen))
+        .buttonStyle(StageButtonStyle(isOpen: bar.isOpen))
         .menuAnchor(bar)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showBar()
@@ -303,68 +303,5 @@ private struct PlayerTip<Content: View>: View {
                 .frame(width: width, height: area.size.height, alignment: .topLeading)
         }
         .allowsHitTesting(false)
-    }
-}
-
-private struct PlayerButtonStyle: ButtonStyle {
-    enum Kind {
-        case plain
-        case play
-        case outlined
-    }
-
-    var kind = Kind.plain
-    var isOpen = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        Surface(style: self, configuration: configuration)
-    }
-
-    private struct Surface: View {
-        let style: PlayerButtonStyle
-        let configuration: Configuration
-        @State private var isHovered = false
-        @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
-
-        private var isPlay: Bool { style.kind == .play && isEnabled }
-
-        private var height: CGFloat {
-            switch style.kind {
-            case .plain: PlayerSize.button
-            case .play: PlayerSize.playButton
-            case .outlined: PlayerSize.outlinedButton
-            }
-        }
-
-        private var ink: Color {
-            if isPlay { return Color(.onAccent) }
-            return isEnabled ? Color(.onStage) : Color(.onStage2)
-        }
-
-        private var fill: Color {
-            if isPlay { return Color(.saffron) }
-            if !isEnabled { return Color(.stageControl) }
-            if configuration.isPressed || style.isOpen { return Color(.stageSeparator) }
-            return isHovered ? Color(.stageControl) : .clear
-        }
-
-        var body: some View {
-            configuration.label
-                .foregroundStyle(ink)
-                .padding(.horizontal, style.kind == .outlined ? 9 : 0)
-                .frame(minWidth: style.kind == .outlined ? PlayerSize.speedWidth : height)
-                .frame(height: height)
-                .background {
-                    Capsule().fill(fill)
-                    if style.kind == .outlined { Capsule().strokeBorder(Color(nsColor: .playerOutline)) }
-                }
-                .brightness(isPlay ? (configuration.isPressed ? -0.06 : isHovered ? 0.06 : 0) : 0)
-                .contentShape(.capsule)
-                .pressableFocus(
-                    isFocused, radius: height / 2, offset: style.kind == .play ? 2 : 0, color: .saffron
-                )
-                .onHover { isHovered = $0 }
-        }
     }
 }

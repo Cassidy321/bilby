@@ -26,16 +26,7 @@ extension RecordingText {
     static func explanation(of alert: RecordingAlert, in recording: OngoingRecording) -> String {
         switch alert {
         case .voiceLost(let since):
-            return [
-                since == nil
-                    ? localized("Bilby can’t find a microphone.") : localized("Bilby can’t find a microphone anymore."),
-                recording.isCallRecorded
-                    ? stillRecorded(recording.call)
-                    : recording.hasHeardNothing ? localized("Nothing heard from the call either.") : nil,
-                since == nil
-                    ? localized("Connect a microphone or a headset, and Bilby records your voice right away.")
-                    : localized("Connect a microphone or a headset, and your voice comes back by itself."),
-            ].compactMap { $0 }.joined(separator: " ")
+            return lostVoice(since: since, in: recording)
         case .nothingHeard:
             let length = Wording.audioLength(wholeMinutes(Double(recording.seconds)))
             return localized(
@@ -49,6 +40,19 @@ extension RecordingText {
         case .microphoneCut(_, let interruption):
             return localized("Your voice is being recorded again, after a \(Wording.audioLength(interruption)) gap.")
         }
+    }
+
+    @MainActor
+    static func lostVoice(since: Date?, in recording: OngoingRecording) -> String {
+        [
+            "\(title(of: .voiceLost(since: since))).",
+            recording.isCallRecorded
+                ? stillRecorded(recording.call)
+                : recording.hasHeardNothing ? localized("Nothing heard from the call either.") : nil,
+            since == nil
+                ? localized("Connect a microphone or a headset, and Bilby records your voice right away.")
+                : localized("Connect a microphone or a headset, and your voice comes back by itself."),
+        ].compactMap { $0 }.joined(separator: " ")
     }
 
     static func short(_ alert: RecordingAlert) -> String? {

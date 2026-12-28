@@ -1,0 +1,91 @@
+import SwiftUI
+
+struct StageButtonStyle: ButtonStyle {
+    enum Kind {
+        case plain
+        case play
+        case outlined
+        case stop
+    }
+
+    var kind = Kind.plain
+    var isOpen = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(style: self, configuration: configuration)
+    }
+
+    private struct Surface: View {
+        let style: StageButtonStyle
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.isFocused) private var isFocused
+
+        private var isPlay: Bool { style.kind == .play && isEnabled }
+        private var isColored: Bool { isPlay || style.kind == .stop }
+
+        private var height: CGFloat {
+            switch style.kind {
+            case .plain: PlayerSize.button
+            case .play: PlayerSize.playButton
+            case .outlined: PlayerSize.outlinedButton
+            case .stop: ControlHeight.stop
+            }
+        }
+
+        private var radius: CGFloat { style.kind == .stop ? Radius.menu : height / 2 }
+
+        private var ink: Color {
+            if style.kind == .stop { return Color(.onStop) }
+            if isPlay { return Color(.onAccent) }
+            return isEnabled ? Color(.onStage) : Color(.onStage2)
+        }
+
+        private var fill: Color {
+            if style.kind == .stop { return Color(.stop) }
+            if isPlay { return Color(.saffron) }
+            if !isEnabled { return Color(.stageControl) }
+            if configuration.isPressed || style.isOpen { return Color(.stageSeparator) }
+            return isHovered ? Color(.stageControl) : .clear
+        }
+
+        private var padding: (leading: CGFloat, trailing: CGFloat) {
+            switch style.kind {
+            case .plain, .play: (0, 0)
+            case .outlined: (9, 9)
+            case .stop: (15, 18)
+            }
+        }
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(ink)
+                .padding(.leading, padding.leading)
+                .padding(.trailing, padding.trailing)
+                .frame(minWidth: style.kind == .outlined ? PlayerSize.speedWidth : height)
+                .frame(height: height)
+                .background {
+                    if style.kind == .stop {
+                        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        shape.fill(fill)
+                            .shadow(color: Color(.stop).opacity(0.35), radius: 7, y: 4)
+                        shape.strokeBorder(
+                            LinearGradient(
+                                colors: [Color(.onStop).opacity(0.18), .clear], startPoint: .top,
+                                endPoint: UnitPoint(x: 0.5, y: 0.12)))
+                    } else {
+                        Capsule().fill(fill)
+                        if style.kind == .outlined { Capsule().strokeBorder(Color(nsColor: .playerOutline)) }
+                    }
+                }
+                .brightness(isColored ? (configuration.isPressed ? -0.06 : isHovered ? 0.06 : 0) : 0)
+                .contentShape(.rect(cornerRadius: radius))
+                .pressableFocus(
+                    isFocused, radius: radius, offset: style.kind == .plain || style.kind == .outlined ? 0 : 2,
+                    color: .saffron
+                )
+                .onHover { isHovered = $0 }
+        }
+    }
+}

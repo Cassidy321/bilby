@@ -33,6 +33,20 @@ final class OngoingRecording {
     struct Disk: Equatable {
         var written: Int64 = 0
         var available: Int64?
+
+        static func shown(written: Int64, available: Int64?) -> Disk {
+            Disk(written: wholeMegabytes(written), available: available.map(shownSize))
+        }
+
+        private static func wholeMegabytes(_ bytes: Int64) -> Int64 {
+            Int64((Double(bytes) / 1_000_000).rounded(.toNearestOrEven)) * 1_000_000
+        }
+
+        private static func shownSize(_ bytes: Int64) -> Int64 {
+            guard bytes >= 1_000_000_000 else { return min(wholeMegabytes(bytes), 999_999_999) }
+            let step: Int64 = bytes < 10_000_000_000 ? 100_000_000 : 1_000_000_000
+            return bytes / step * step
+        }
     }
 
     let id = UUID()
@@ -74,6 +88,8 @@ final class OngoingRecording {
 
     var alert: RecordingAlert? { alerts.first }
 
+    var cardAlert: RecordingAlert? { alerts.first { $0.kind != .voiceLost } }
+
     var hasHeardNothing: Bool { alerts.contains(.nothingHeard) }
 
     var meeting: Meeting {
@@ -110,7 +126,7 @@ final class OngoingRecording {
         guard status.phase == .recording, !isStopping else { return }
         microphone = microphone(in: status)
         call = status.callApp.map { .app($0.name) } ?? (status.isInCall ? .unnamed : .none)
-        disk = Disk(written: status.bytesWritten, available: status.availableCapacity)
+        disk = .shown(written: status.bytesWritten, available: status.availableCapacity)
         if let level = status.callLevel, level > 0 { wasCallHeard = true }
         isCallRecorded = wasCallHeard && status.callLevel != nil
         isOpening = isOpening && (voice == .opening || isMuted && status.callLevel == nil)
