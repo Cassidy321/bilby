@@ -16,7 +16,7 @@ public struct MainWindow: View {
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var listWidth = ListWidth()
     @State private var foldedAt = Date.distantPast
-    @State private var growsUntil = Date.distantPast
+    @State private var growth = WindowGrowth()
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .automatic
     @Environment(\.openWindow) private var openWindow
 
@@ -68,7 +68,6 @@ public struct MainWindow: View {
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: { width in
-            guard Date.now > growsUntil else { return }
             listWidth.windowChanged(to: width)
             let fitting = ColumnFold.columns(
                 preferredColumns, from: columns, list: listWidth.preferred, fitting: width)
@@ -142,23 +141,49 @@ public struct MainWindow: View {
         } set: { reported in
             let chosen: NavigationSplitViewVisibility = reported == .detailOnly ? .detailOnly : .all
             guard chosen != columns, Date.now.timeIntervalSince(foldedAt) > ColumnFold.settling else { return }
-            preferredColumns = chosen
-            if chosen == .all { listWidth.hold() }
-            columns = chosen
-            Task { makeRoom() }
+            choose(chosen)
         }
     }
 
-    private func makeRoom() {
-        guard let window, let screen = window.screen?.visibleFrame else { return }
-        let missing = ColumnFold.neededWidth(for: columns, list: listWidth.preferred) - window.contentLayoutRect.width
-        guard missing > 0 else { return }
+    private func choose(_ chosen: NavigationSplitViewVisibility) {
+        if growth.isRunning {
+            growth.opensList.toggle()
+        } else if chosen == .all, let window, let frame = roomierFrame(of: window) {
+            grow(window, to: frame)
+        } else {
+            show(chosen)
+        }
+    }
+
+    private func show(_ chosen: NavigationSplitViewVisibility) {
+        preferredColumns = chosen
+        if chosen == .all { listWidth.hold() }
+        columns = chosen
+    }
+
+    private func roomierFrame(of window: NSWindow) -> CGRect? {
+        guard let screen = window.screen?.visibleFrame else { return nil }
+        let missing = ColumnFold.width(withList: listWidth.preferred) - window.contentLayoutRect.width
+        guard missing > 0 else { return nil }
         var frame = window.frame
         frame.size.width = min(frame.width + missing, screen.width)
         frame.origin.x = min(max(frame.minX, screen.minX), screen.maxX - frame.width)
-        growsUntil = .now.addingTimeInterval(window.animationResizeTime(frame) + ColumnFold.settling)
-        listWidth.windowChanged(to: window.contentRect(forFrameRect: frame).width)
-        window.setFrame(frame, display: true, animate: true)
+        return frame.width > window.frame.width ? frame : nil
+    }
+
+    private func grow(_ window: NSWindow, to frame: CGRect) {
+        preferredColumns = .detailOnly
+        growth.isRunning = true
+        growth.opensList = true
+        Task {
+            await NSAnimationContext.runAnimationGroup { context in
+                context.duration = window.animationResizeTime(frame)
+                window.animator().setFrame(frame, display: true)
+            }
+            growth.isRunning = false
+            guard growth.opensList else { return }
+            withAnimation { show(.all) }
+        }
     }
 
     private func focusList() {
@@ -194,6 +219,12 @@ public struct MainWindow: View {
             if !shown { navigation.closeSettings() }
         }
     }
+}
+
+@MainActor
+private final class WindowGrowth {
+    var isRunning = false
+    var opensList = false
 }
 
 extension View {

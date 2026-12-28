@@ -22,9 +22,9 @@ struct ColumnFoldTests {
     }
 
     @Test func showingTheListAsksForRoomForBothColumns() {
-        let needed = ColumnFold.neededWidth(for: .all, list: 360)
+        let needed = ColumnFold.width(withList: 360)
         #expect(ColumnFold.columns(.all, from: .detailOnly, list: 360, fitting: needed) == .all)
-        #expect(ColumnFold.neededWidth(for: .detailOnly, list: 360) == 0)
+        #expect(ColumnFold.columns(.all, from: .detailOnly, list: 360, fitting: needed - 1) == .detailOnly)
     }
 
     @Test func theListGivesItsWidthToTheMeetingBeforeFolding() {
