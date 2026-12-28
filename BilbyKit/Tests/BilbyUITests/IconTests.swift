@@ -9,12 +9,12 @@ struct IconTests {
         .waveform, .microphone, .microphoneOff, .speaker, .play, .pause, .back5, .forward5, .volume, .volumeLow,
         .volumeOff, .importFile, .copy, .check, .more, .pencil, .retry, .folder, .trash, .sliders, .plus, .minus,
         .close, .lock, .externalLink, .warning, .failure, .update, .chevronsUpDown, .chevronDown, .chevronRight,
-        .chevronLeft, .arrowUp, .arrowDown, .list,
+        .chevronLeft, .arrowUp, .arrowDown,
     ]
 
     @Test func everyIconIsListedOnce() {
-        #expect(Self.icons.count == 35)
-        #expect(Set(Self.icons).count == 35)
+        #expect(Self.icons.count == 34)
+        #expect(Set(Self.icons).count == 34)
     }
 
     @Test(arguments: icons)

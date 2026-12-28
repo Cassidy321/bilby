@@ -35,7 +35,6 @@ struct TranscriptLayout {
     static let paragraphGap: CGFloat = 8
     static let headGap: CGFloat = 0
     static let voiceGap: CGFloat = 8
-    static let measure = 72
 
     let text: NSAttributedString
     let names: VoiceNames
@@ -49,11 +48,6 @@ struct TranscriptLayout {
     private(set) var renames: (from: UUID, changes: [Rename])?
 
     static var bodyFont: NSFont { .systemFont(ofSize: 14) }
-
-    static var columnWidth: CGFloat {
-        let zero = NSAttributedString(string: "0", attributes: [.font: bodyFont]).size().width
-        return (zero * CGFloat(measure)).rounded(.up)
-    }
 
     init(_ passages: [Passage], missing: [SoundGap] = [], names: VoiceNames = VoiceNames()) {
         let text = NSMutableAttributedString()

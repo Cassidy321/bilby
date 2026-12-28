@@ -237,7 +237,7 @@ final class MeetingEditsTests {
         #expect(model.selectedID == meetings[2].id)
         #expect(model.listFocusRequests == focusRequests + 1)
         #expect(model.deleted.map(\.title) == ["Mardi"])
-        #expect(model.sections == [.meetings, .recentlyDeleted])
+        #expect(model.hasRecentlyDeleted)
         #expect(said.withLock { $0 }.last == localized("\("Mardi") moved to Recently Deleted"))
         #expect(undo.undoActionName == localized("Delete"))
         try await wait { try trashed().count == 1 }
@@ -467,10 +467,38 @@ final class MeetingEditsTests {
         undoable { model.putBack(meetings[0].id) }
 
         #expect(model.section == .meetings)
-        #expect(model.sections == [.meetings])
+        #expect(!model.hasRecentlyDeleted)
         #expect(model.selectedID == meetings[0].id)
         #expect(model.listFocusRequests > focusRequests)
         await model.diskWorkDone(for: meetings[0].id)
+    }
+
+    @Test func theTrashButtonGoesToRecentlyDeletedAndBackToTheOpenMeeting() async throws {
+        let meetings = try await stored("Lundi", "Mardi", "Mercredi")
+        undoable { model.moveToTrash(meetings[0].id) }
+        model.open(meetings[2].id)
+        let focusRequests = model.listFocusRequests
+
+        model.toggleRecentlyDeleted(focusingList: true)
+        #expect(model.section == .recentlyDeleted)
+        #expect(model.shownMeeting?.id == meetings[0].id)
+        #expect(model.listFocusRequests == focusRequests + 1)
+
+        model.toggleRecentlyDeleted(focusingList: false)
+        #expect(model.section == .meetings)
+        #expect(model.shownMeeting?.id == meetings[2].id)
+        #expect(model.listFocusRequests == focusRequests + 1)
+        await model.diskWorkDone(for: meetings[0].id)
+    }
+
+    @Test func theTrashButtonStaysOnTheMeetingsWhenNothingWasDeleted() async throws {
+        let meetings = try await stored("Lundi")
+
+        model.toggleRecentlyDeleted(focusingList: false)
+
+        #expect(!model.hasRecentlyDeleted)
+        #expect(model.section == .meetings)
+        #expect(model.shownMeeting?.id == meetings[0].id)
     }
 
     @Test func importingFromRecentlyDeletedShowsTheMeetings() async throws {

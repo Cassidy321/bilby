@@ -34,8 +34,7 @@ final class PlayerHost: NSHostingView<AnyView> {
                             self?.bar = $0
                         }
                 }
-                .frame(maxWidth: PlayerSize.maxWidth)
-                .padding(.horizontal, PlayerSize.side)
+                .padding(.horizontal, ReaderSize.margin)
                 .padding(.bottom, PlayerSize.bottom)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)

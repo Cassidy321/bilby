@@ -241,7 +241,7 @@ extension MeetingsModel {
             return StatusCard(
                 title: localized("No timing"),
                 note:
-                    "\(missing) \(localized("To get timing, choose another engine in the sidebar, then transcribe again."))",
+                    "\(missing) \(localized("To get timing, choose another engine at the bottom left, then transcribe again."))",
                 action: .retranscribe, isWarning: true)
         }
     }

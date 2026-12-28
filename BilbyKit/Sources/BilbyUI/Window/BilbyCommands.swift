@@ -42,6 +42,7 @@ public struct BilbyCommands: Commands {
         }
         CommandGroup(before: .sidebar) {
             SettingsTabCommands(navigation: navigation)
+            RecentlyDeletedCommand(meetings: meetings, navigation: navigation)
         }
         CommandMenu(Text("Engine", bundle: .module)) {
             EngineCommands(engines: engines, navigation: navigation)
@@ -267,6 +268,27 @@ private struct SettingsTabCommands: View {
             .keyboardShortcut("2")
         }
         .disabled(navigation.settings == nil || navigation.dialog != nil)
+        Divider()
+    }
+}
+
+private struct RecentlyDeletedCommand: View {
+    let meetings: MeetingsModel
+    let navigation: AppNavigation
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Toggle(
+            isOn: Binding {
+                meetings.section == .recentlyDeleted
+            } set: { _ in
+                openWindow(id: "main")
+                meetings.toggleRecentlyDeleted(focusingList: true)
+            }
+        ) {
+            Text("Recently Deleted", bundle: .module)
+        }
+        .disabled(!navigation.acceptsCommands || !meetings.hasRecentlyDeleted)
         Divider()
     }
 }

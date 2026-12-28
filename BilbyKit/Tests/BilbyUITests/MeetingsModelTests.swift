@@ -599,7 +599,7 @@ struct MeetingsModelTests {
         let same = try #require(model.card(for: meeting, now: .now))
         #expect(
             same.note.hasSuffix(
-                localized("To get timing, choose another engine in the sidebar, then transcribe again.")))
+                localized("To get timing, choose another engine at the bottom left, then transcribe again.")))
     }
 
     @Test(arguments: [nil, "{\"formatVersion\":1,\"segm"])
