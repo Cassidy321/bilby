@@ -54,7 +54,6 @@ enum SelectionMove {
 struct SelectableRow<Content: View>: View {
     let isSelected: Bool
     var radius = Radius.row
-    var isOutlined = true
     let select: () -> Void
     @ViewBuilder let content: Content
     @State private var isHovered = false
@@ -63,11 +62,9 @@ struct SelectableRow<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: radius)
-                shape.fill(isSelected ? Color(.bgSelected) : isHovered ? Color(.bgHover) : .clear)
-                if isSelected, isOutlined { shape.strokeBorder(Color(.selectedLine)) }
-            }
+            .background(
+                isSelected ? Color(.bgSelected) : isHovered ? Color(.bgHover) : .clear, in: .rect(cornerRadius: radius)
+            )
             .contentShape(.rect)
             .focusRing(listIsFocused && isSelected, radius: radius, offset: 0)
             .onHover { isHovered = $0 }
@@ -85,10 +82,10 @@ struct SectionRow: View {
     let select: () -> Void
 
     var body: some View {
-        SelectableRow(isSelected: isSelected, isOutlined: false, select: select) {
+        SelectableRow(isSelected: isSelected, select: select) {
             HStack(spacing: 9) {
                 Icon(icon, side: IconSize.section)
-                    .foregroundStyle(isSelected ? Color(.selectedIcon) : Color(.text2))
+                    .foregroundStyle(isSelected ? Color(.text) : Color(.text2))
                     .frame(width: IconSize.slot)
                 Text(title)
                     .textStyle(.control)

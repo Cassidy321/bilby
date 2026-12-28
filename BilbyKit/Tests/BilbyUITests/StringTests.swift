@@ -101,4 +101,14 @@ struct StringTests {
         let french = try #require(Bundle(path: path))
         #expect(french.localizedString(forKey: key, value: nil, table: nil) == expected)
     }
+
+    @Test func recentDaysAreNamedBeforeTheirDate() throws {
+        let calendar = Calendar.current
+        let now = Date(timeIntervalSince1970: 1_766_000_000)
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: now))
+        let older = try #require(calendar.date(byAdding: .day, value: -3, to: now))
+        #expect(Wording.dayHeader(now, now: now) == (localized("Today"), Wording.day(now, now: now)))
+        #expect(Wording.dayHeader(yesterday, now: now) == (localized("Yesterday"), Wording.day(yesterday, now: now)))
+        #expect(Wording.dayHeader(older, now: now) == (Wording.capitalized(Wording.day(older, now: now)), nil))
+    }
 }

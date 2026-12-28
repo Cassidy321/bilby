@@ -10,8 +10,9 @@ struct EngineButton: View {
         Button(action: showMenu) {
             HStack(spacing: 9) {
                 Icon(.waveform, side: IconSize.regular)
-                    .foregroundStyle(Color(.text2))
-                    .frame(width: IconSize.slot)
+                    .foregroundStyle(Color(.text))
+                    .frame(width: IconSize.tile, height: IconSize.tile)
+                    .background(Color(.bgSelected), in: .rect(cornerRadius: Radius.control))
                 Text(engines.defaultEngine?.name ?? localized("No engine"))
                     .textStyle(.strong)
                     .foregroundStyle(Color(.text))
@@ -25,7 +26,7 @@ struct EngineButton: View {
                     .foregroundStyle(Color(.text3))
             }
         }
-        .buttonStyle(HoverButtonStyle(height: ControlHeight.engineButton, padding: 10, isOpen: menu.isOpen))
+        .buttonStyle(CardButtonStyle(isOpen: menu.isOpen))
         .menuAnchor(menu)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showMenu()
@@ -56,6 +57,43 @@ struct EngineButton: View {
     }
 
     private var menuLabel: String { localized("Transcription engines") }
+}
+
+private struct CardButtonStyle: ButtonStyle {
+    let isOpen: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(isOpen: isOpen, configuration: configuration)
+    }
+
+    private struct Surface: View {
+        let isOpen: Bool
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.isFocused) private var isFocused
+
+        private var veil: Color {
+            if configuration.isPressed { return Color(.bgPress) }
+            return isHovered || isOpen ? Color(.bgHover) : .clear
+        }
+
+        var body: some View {
+            configuration.label
+                .padding(.leading, 7)
+                .padding(.trailing, 10)
+                .frame(height: ControlHeight.engineButton)
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: Radius.menu)
+                    shape.fill(Color(.bgRaised))
+                        .shadow(color: Color(.shadow), radius: 1, y: 1)
+                    shape.fill(veil)
+                    shape.strokeBorder(Color(.separator))
+                }
+                .contentShape(.rect)
+                .pressableFocus(isFocused, radius: Radius.menu, offset: 0)
+                .onHover { isHovered = $0 }
+        }
+    }
 }
 
 @MainActor

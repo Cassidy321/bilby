@@ -47,7 +47,7 @@ public struct MainWindow: View {
                 }
                 ListFooter(meetings: meetings, recording: recording, navigation: navigation, updates: updates)
             }
-            .columnBackground()
+            .columnBackground(Color(.bgList))
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.width
             } action: {
@@ -60,7 +60,7 @@ public struct MainWindow: View {
                 meetings: meetings, recording: recording, playback: playback, navigation: navigation,
                 focusList: focusList
             )
-            .columnBackground()
+            .columnBackground(Color(.bg))
             .navigationTitle(meetings.section.title)
             .withoutNativeTitle()
         }
@@ -206,10 +206,10 @@ extension View {
         }
     }
 
-    fileprivate func columnBackground() -> some View {
+    fileprivate func columnBackground(_ color: Color) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                Color(.bg)
+                color
                     .ignoresSafeArea()
             }
     }

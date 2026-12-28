@@ -68,11 +68,13 @@ enum Wording {
         return date.formatted(isThisYear ? style : style.year())
     }
 
-    static func dayHeader(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+    static func dayHeader(
+        _ date: Date, now: Date, calendar: Calendar = .current
+    ) -> (name: String, date: String?) {
         let day = day(date, now: now, calendar: calendar)
-        if calendar.isDate(date, inSameDayAs: now) { return localized("Today · \(day)") }
-        if isYesterday(date, now: now, calendar: calendar) { return localized("Yesterday · \(day)") }
-        return capitalized(day)
+        if calendar.isDate(date, inSameDayAs: now) { return (localized("Today"), day) }
+        if isYesterday(date, now: now, calendar: calendar) { return (localized("Yesterday"), day) }
+        return (capitalized(day), nil)
     }
 
     static func isYesterday(_ date: Date, now: Date, calendar: Calendar) -> Bool {

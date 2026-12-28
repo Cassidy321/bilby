@@ -99,8 +99,11 @@ struct MeetingList: View {
     }
 
     private func header(_ date: Date) -> some View {
-        Text(Wording.dayHeader(date, now: today))
-            .textStyle(.smallStrong)
+        let header = Wording.dayHeader(date, now: today)
+        let name = Text(header.name).font(TextStyle.smallStrong.font).foregroundStyle(Color(.text))
+        let rest = Text(verbatim: header.date.map { " · \($0)" } ?? "")
+        return (name + rest)
+            .textStyle(.small)
             .foregroundStyle(Color(.text3))
             .lineLimit(1)
             .padding(.horizontal, 10)
@@ -136,10 +139,9 @@ struct MeetingRowFrame<Status: View>: View {
     let isSelected: Bool
     let select: () -> Void
     @ViewBuilder var status: Status
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        SelectableRow(isSelected: isSelected, isOutlined: colorScheme == .dark, select: select) {
+        SelectableRow(isSelected: isSelected, select: select) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .textStyle(.strong)
