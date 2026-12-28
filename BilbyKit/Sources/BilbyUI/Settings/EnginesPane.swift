@@ -88,9 +88,9 @@ private struct EngineList: View {
             .frame(maxHeight: .infinity)
             Hairline()
             HStack(spacing: 2) {
-                listButton("plus", label: "Add an engine", action: navigation.addEngine)
+                listButton(.plus, label: "Add an engine", action: navigation.addEngine)
                     .disabled(!canEdit)
-                listButton("minus", label: "Remove the engine", action: removeSelected)
+                listButton(.minus, label: "Remove the engine", action: removeSelected)
                     .disabled(!canEdit || engines.selectedEngine == nil)
                 Spacer()
             }
@@ -140,11 +140,10 @@ private struct EngineList: View {
     }
 
     private func listButton(
-        _ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void
+        _ icon: ImageResource, label: LocalizedStringKey, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .icon(IconSize.small, weight: .medium)
+            Icon(icon, side: IconSize.regular)
         }
         .buttonStyle(.bilbyIcon(width: 24, height: 22))
         .help(Text(label, bundle: .module))
@@ -187,7 +186,7 @@ private struct EngineRow: View {
                 }
                 HStack(spacing: 5) {
                     if let badge = status.badge {
-                        StatusIcon(badge: badge)
+                        StatusIcon(badge: badge, side: IconSize.small)
                     }
                     Text(status.problem ?? engine.model)
                         .textStyle(.small)

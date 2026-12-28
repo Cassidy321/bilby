@@ -70,7 +70,6 @@ struct EngineDetail: View {
             if let reason {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     StatusIcon(badge: .failure)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                     Text(reason)
                         .textStyle(.small)
                         .foregroundStyle(Color(.text2))
@@ -156,8 +155,7 @@ struct EngineDetail: View {
                     draft.parameters.removeAll { $0.id == parameter.id }
                     focus = .addParameter
                 } label: {
-                    Image(systemName: "minus")
-                        .icon(IconSize.small, weight: .medium)
+                    Icon(.minus, side: IconSize.regular)
                 }
                 .buttonStyle(.bilbyIcon(width: 24, height: 24))
                 .help(Text("Remove the parameter", bundle: .module))
@@ -170,8 +168,7 @@ struct EngineDetail: View {
             Task { focus = .parameter(added.id) }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "plus")
-                    .icon(IconSize.chevron, weight: .medium)
+                Icon(.plus, side: IconSize.regular)
                 Text("Add a Parameter", bundle: .module)
             }
         }
@@ -297,7 +294,6 @@ private struct EngineStatusLine: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let badge = status.badge {
                     StatusIcon(badge: badge)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 }
                 status.text
                     .textStyle(.body)

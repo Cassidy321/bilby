@@ -63,7 +63,6 @@ enum PlayerSize {
     static let noticeHeight: CGFloat = 48
     static let button = CGSize(width: 32, height: 30)
     static let speedWidth: CGFloat = 44
-    static let volumeIcon: CGFloat = 22
     static let volumeBar = CGSize(width: 34, height: 132)
     static let volumeInset: CGFloat = 16
     static let scrubber: CGFloat = 18
@@ -99,11 +98,15 @@ enum ControlHeight {
 }
 
 enum IconSize {
-    static let chevron: CGFloat = 10
-    static let checkmark: CGFloat = 11
+    static let mark: CGFloat = 9
     static let small: CGFloat = 12
-    static let regular: CGFloat = 13
+    static let chooser: CGFloat = 13
+    static let regular: CGFloat = 14
+    static let section: CGFloat = 15
+    static let permission: CGFloat = 17
+    static let large: CGFloat = 18
     static let slot: CGFloat = 16
+    static let aboveBaseline: CGFloat = 4.5
 }
 
 enum SwitchSize {

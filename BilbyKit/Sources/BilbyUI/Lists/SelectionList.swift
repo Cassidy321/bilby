@@ -80,18 +80,16 @@ struct SelectableRow<Content: View>: View {
 
 struct SectionRow: View {
     let title: String
-    let symbol: String
+    let icon: ImageResource
     let isSelected: Bool
     let select: () -> Void
 
     var body: some View {
         SelectableRow(isSelected: isSelected, isOutlined: false, select: select) {
             HStack(spacing: 9) {
-                Image(systemName: symbol)
-                    .icon(IconSize.regular)
+                Icon(icon, side: IconSize.section)
                     .foregroundStyle(isSelected ? Color(.selectedIcon) : Color(.text2))
                     .frame(width: IconSize.slot)
-                    .accessibilityHidden(true)
                 Text(title)
                     .textStyle(.control)
                     .foregroundStyle(Color(.text))

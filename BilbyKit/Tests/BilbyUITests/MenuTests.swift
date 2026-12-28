@@ -128,15 +128,15 @@ struct MenuTests {
 
     private struct Row {
         let title: String
-        let symbol: String
+        let icon: ImageResource
         var shortcut: String?
 
-        @MainActor var entry: MenuEntry { .item(MenuItem(title: title, symbol: symbol, shortcut: shortcut) {}) }
+        @MainActor var entry: MenuEntry { .item(MenuItem(title: title, icon: icon, shortcut: shortcut) {}) }
 
         @MainActor var neededWidth: CGFloat {
             let margins: CGFloat = MenuLayout.padding * 2 + 8 * 2
-            let icon: CGFloat = IconSize.slot + 6
-            let label = margins + icon + width(of: title, fontSize: 13)
+            let slot: CGFloat = IconSize.slot + 6
+            let label = margins + slot + width(of: title, fontSize: 13)
             guard let shortcut else { return label }
             let gap: CGFloat = 6 + Spacing.space3
             return label + gap + width(of: shortcut, fontSize: 11.5)
@@ -155,10 +155,10 @@ struct MenuTests {
         ]
         for translate in translations {
             let rows = [
-                Row(title: translate("Rename"), symbol: "pencil"),
-                Row(title: translate("Transcribe Again"), symbol: "arrow.clockwise"),
-                Row(title: translate("Show in Finder"), symbol: "folder", shortcut: "⇧⌘R"),
-                Row(title: translate("Delete"), symbol: "trash", shortcut: "⌘⌫"),
+                Row(title: translate("Rename"), icon: .pencil),
+                Row(title: translate("Transcribe Again"), icon: .retry),
+                Row(title: translate("Show in Finder"), icon: .folder, shortcut: "⇧⌘R"),
+                Row(title: translate("Delete"), icon: .trash, shortcut: "⌘⌫"),
             ]
             let entries = rows.map(\.entry)
             let needed = rows.map(\.neededWidth).max() ?? 0

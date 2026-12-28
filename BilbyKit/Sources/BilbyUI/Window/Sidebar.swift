@@ -20,7 +20,7 @@ struct Sidebar: View {
                 VStack(spacing: 2) {
                     ForEach(meetings.sections) { section in
                         SectionRow(
-                            title: section.title, symbol: section.symbol,
+                            title: section.title, icon: section.icon,
                             isSelected: meetings.section == section
                         ) { meetings.show(section) }
                     }

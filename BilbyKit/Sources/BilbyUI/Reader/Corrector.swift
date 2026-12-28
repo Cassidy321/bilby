@@ -171,9 +171,7 @@ struct CorrectionBar: View {
         HStack(spacing: Spacing.space1) {
             Button(action: hear) {
                 HStack(spacing: 6) {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 8))
-                        .accessibilityHidden(true)
+                    Icon(.play, side: IconSize.mark)
                     Text("Hear It Again", bundle: .module)
                     key("Tab")
                 }

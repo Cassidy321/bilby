@@ -19,10 +19,8 @@ struct UpdateLine: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.up.chevron.down")
-                    .icon(IconSize.chevron, weight: .medium)
+                Icon(.chevronsUpDown, side: IconSize.chooser)
                     .foregroundStyle(Color(.text3))
-                    .frame(width: IconSize.small)
             }
         }
         .buttonStyle(HoverButtonStyle(height: ControlHeight.large, padding: 10, isOpen: menu.isOpen))
@@ -46,11 +44,8 @@ struct UpdateLine: View {
             if offer.isSecurityFix {
                 StatusIcon(badge: .warning)
             } else {
-                Image(systemName: "arrow.down.circle.fill")
-                    .icon(IconSize.regular)
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color(.onButton), Color(.button))
-                    .accessibilityHidden(true)
+                Icon(.update, side: IconSize.large)
+                    .foregroundStyle(Color(.button))
             }
         }
     }

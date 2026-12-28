@@ -63,8 +63,7 @@ struct DisclosureToggle: View {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { isExpanded.toggle() }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "chevron.right")
-                    .icon(IconSize.chevron, weight: .semibold)
+                Icon(.chevronRight, side: IconSize.small)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 Text(title, bundle: .module)
             }

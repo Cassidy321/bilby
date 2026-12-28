@@ -280,8 +280,7 @@ private struct ListButtons: View {
                     if room == .wide {
                         Text("Import…", bundle: .module)
                     } else {
-                        Image(systemName: "square.and.arrow.down")
-                            .icon(IconSize.small)
+                        Icon(.importFile, side: IconSize.regular)
                     }
                 }
                 .help(Text("Import… (⌘O)", bundle: .module))

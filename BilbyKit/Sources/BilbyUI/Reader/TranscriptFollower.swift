@@ -131,8 +131,7 @@ struct BackToPlayback: View {
         if let edge = follower.away {
             Button(action: follower.comeBack) {
                 HStack(spacing: 7) {
-                    Image(systemName: edge == .top ? "arrow.up" : "arrow.down")
-                        .icon(IconSize.checkmark, weight: .semibold)
+                    Icon(edge == .top ? .arrowUp : .arrowDown, side: IconSize.regular)
                     Text("Back to Playback", bundle: .module)
                 }
             }

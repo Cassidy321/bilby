@@ -13,10 +13,10 @@ enum SidebarSection: CaseIterable, Hashable, Identifiable {
         }
     }
 
-    var symbol: String {
+    var icon: ImageResource {
         switch self {
-        case .meetings: "list.bullet"
-        case .recentlyDeleted: "trash"
+        case .meetings: .list
+        case .recentlyDeleted: .trash
         }
     }
 }

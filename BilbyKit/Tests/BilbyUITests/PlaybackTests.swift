@@ -984,10 +984,11 @@ struct VolumeControlTests {
         #expect(VolumeBar.volume(at: 10, travel: 0) == 0)
     }
 
-    @Test func theIconSaysWhenTheSoundIsOff() {
-        #expect(VolumeButton.symbol(for: 0) == "speaker.slash.fill")
-        #expect(VolumeButton.symbol(for: 0.01) == "speaker.wave.3.fill")
-        #expect(VolumeButton.symbol(for: 1) == "speaker.wave.3.fill")
+    @Test(arguments: [
+        (0, ImageResource.volumeOff), (0.01, .volumeLow), (0.5, .volumeLow), (0.51, .volume), (1, .volume),
+    ])
+    func theIconFollowsTheVolume(volume: Double, icon: ImageResource) {
+        #expect(VolumeButton.icon(for: volume) == icon)
     }
 }
 

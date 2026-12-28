@@ -323,10 +323,8 @@ private struct VoiceNameView: View {
                 } label: {
                     Text("This passage is by someone else", bundle: .module)
                 } trailing: {
-                    Image(systemName: "chevron.right")
-                        .icon(IconSize.chevron, weight: .semibold)
+                    Icon(.chevronRight, side: IconSize.mark)
                         .foregroundStyle(Color(.text3))
-                        .accessibilityHidden(true)
                 }
             }
         }
@@ -420,8 +418,7 @@ private struct SpeakersView: View {
                 Button {
                     namer.showName(of: draft)
                 } label: {
-                    Image(systemName: "chevron.left")
-                        .icon(IconSize.chevron, weight: .semibold)
+                    Icon(.chevronLeft, side: IconSize.regular)
                 }
                 .buttonStyle(.bilbyIcon(width: 24, height: 24))
                 .focusable(false)
@@ -528,8 +525,7 @@ private struct PanelRow<Label: View, Trailing: View>: View {
                 if let isChecked {
                     ZStack {
                         if isChecked {
-                            Image(systemName: "checkmark")
-                                .icon(IconSize.checkmark, weight: .semibold)
+                            Icon(.check, side: IconSize.small)
                                 .foregroundStyle(Color(.text))
                         }
                     }

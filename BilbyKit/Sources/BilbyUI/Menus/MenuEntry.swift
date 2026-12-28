@@ -1,9 +1,9 @@
-import Foundation
+import SwiftUI
 
 struct MenuItem {
     var title: String
     var spokenTitle: String?
-    var symbol: String?
+    var icon: ImageResource?
     var isChecked = false
     var badge: (@MainActor () -> StatusBadge?)?
     var shortcut: String?
