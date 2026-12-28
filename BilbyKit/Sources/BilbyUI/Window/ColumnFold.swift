@@ -19,10 +19,6 @@ enum ColumnFold {
         min(max(width - ColumnWidth.comfortableDetail - 1, ColumnWidth.list.lowerBound), ColumnWidth.list.upperBound)
     }
 
-    static func neededWidth(for columns: NavigationSplitViewVisibility, list: CGFloat) -> CGFloat {
-        columns == .detailOnly ? 0 : width(withList: list)
-    }
-
     static func columns(
         _ preferred: NavigationSplitViewVisibility, from shown: NavigationSplitViewVisibility, list: CGFloat,
         fitting width: CGFloat
