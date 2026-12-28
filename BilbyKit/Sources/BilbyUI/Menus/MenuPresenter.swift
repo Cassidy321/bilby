@@ -17,12 +17,12 @@ final class MenuPresenter: AnchoredPresenter {
 
     func open(
         _ entries: [MenuEntry], label: String, placement: MenuPlacement, whileTyping: Bool = false,
-        showsIconSlot: Bool = true
+        showsIconSlot: Bool = true, isOnStage: Bool = false
     ) {
         guard session == nil, let anchor, anchor.window != nil else { return }
         let session = MenuSession(
             entries: entries, label: label, placement: placement, anchor: anchor, whileTyping: whileTyping,
-            showsIconSlot: showsIconSlot
+            showsIconSlot: showsIconSlot, isOnStage: isOnStage
         ) { [weak self] in
             self?.session = nil
             self?.isOpen = false
@@ -54,7 +54,7 @@ final class MenuSession {
 
     init(
         entries: [MenuEntry], label: String, placement: MenuPlacement, anchor: NSView, whileTyping: Bool,
-        showsIconSlot: Bool, ended: @escaping () -> Void
+        showsIconSlot: Bool, isOnStage: Bool, ended: @escaping () -> Void
     ) {
         self.entries = entries
         self.placement = placement
@@ -65,7 +65,7 @@ final class MenuSession {
         parent = anchor.window
         navigator = MenuNavigator(entries)
         list = MenuListView(entries: entries, label: label, navigator: navigator, showsIconSlot: showsIconSlot)
-        panel = MenuPanel(list: list, label: label, takesKeyboard: !whileTyping)
+        panel = MenuPanel(list: list, label: label, takesKeyboard: !whileTyping, isOnStage: isOnStage)
     }
 
     func begin() {

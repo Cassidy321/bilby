@@ -40,10 +40,6 @@ struct ProgressBars: View {
     }
 }
 
-enum BarTrack {
-    static let lightOpacity = 0.6
-}
-
 struct ShareBar: View {
     let share: Double
     let height: CGFloat

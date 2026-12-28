@@ -39,8 +39,9 @@ class AnchoredPanel: NSPanel {
 }
 
 final class MenuPanel: AnchoredPanel {
-    init(list: MenuListView, label: String, takesKeyboard: Bool) {
+    init(list: MenuListView, label: String, takesKeyboard: Bool, isOnStage: Bool = false) {
         super.init(label: label, takesKeyboard: takesKeyboard)
+        if isOnStage { list.appearance = NSAppearance(named: .darkAqua) }
 
         let scroll = NSScrollView()
         scroll.drawsBackground = false
@@ -52,7 +53,7 @@ final class MenuPanel: AnchoredPanel {
         scroll.layer?.cornerRadius = Radius.menu
         scroll.layer?.masksToBounds = true
 
-        let background = NSHostingView(rootView: MenuBackground())
+        let background = NSHostingView(rootView: MenuBackground(isOnStage: isOnStage))
         let content = NSView()
         for view in [background, scroll] {
             view.autoresizingMask = [.width, .height]
@@ -71,13 +72,14 @@ final class MenuPanel: AnchoredPanel {
 
 struct MenuBackground: View {
     var radius = Radius.menu
+    var isOnStage = false
 
     var body: some View {
         RoundedRectangle(cornerRadius: radius)
-            .fill(Color(.bgPanel))
+            .fill(Color(isOnStage ? .stageRaised : .bgPanel))
             .overlay {
                 RoundedRectangle(cornerRadius: radius)
-                    .strokeBorder(Color(.separator))
+                    .strokeBorder(Color(isOnStage ? .stageSeparator : .separator))
             }
     }
 }

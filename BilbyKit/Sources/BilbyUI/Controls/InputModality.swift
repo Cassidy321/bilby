@@ -66,12 +66,16 @@ extension NSEvent? {
 }
 
 extension View {
-    func focusRing(_ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2) -> some View {
-        modifier(FocusRing(isFocused: isFocused, radius: radius, offset: offset))
+    func focusRing(
+        _ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2, color: ColorResource = .focus
+    ) -> some View {
+        modifier(FocusRing(isFocused: isFocused, radius: radius, offset: offset, color: color))
     }
 
-    func pressableFocus(_ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2) -> some View {
-        focusRing(isFocused, radius: radius, offset: offset)
+    func pressableFocus(
+        _ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2, color: ColorResource = .focus
+    ) -> some View {
+        focusRing(isFocused, radius: radius, offset: offset, color: color)
             .modifier(PressableFocus(isFocused: isFocused))
     }
 }
@@ -91,13 +95,14 @@ private struct FocusRing: ViewModifier {
     let isFocused: Bool
     let radius: CGFloat
     let offset: CGFloat
+    let color: ColorResource
     @Environment(\.controlActiveState) private var activeState
 
     func body(content: Content) -> some View {
         content.overlay {
             if isFocused, activeState != .inactive, InputModality.shared.isKeyboard {
                 RoundedRectangle(cornerRadius: radius + offset + 1)
-                    .stroke(Color(.focus), lineWidth: 2)
+                    .stroke(Color(color), lineWidth: 2)
                     .padding(-(offset + 1))
                     .allowsHitTesting(false)
             }

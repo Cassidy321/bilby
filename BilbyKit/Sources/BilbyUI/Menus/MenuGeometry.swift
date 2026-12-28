@@ -50,8 +50,10 @@ struct MenuPlacement {
 
     static let field = MenuPlacement(edge: .below, gap: 4, minWidth: 180)
     static let engineButton = MenuPlacement(edge: .above, gap: 6)
-    static let speedButton = MenuPlacement(edge: .above, gap: 6, minWidth: 96)
-    static let volumeButton = MenuPlacement(edge: .above, gap: 6)
+    static let speedButton = MenuPlacement(
+        edge: .above, gap: 6 + (PlayerSize.height - PlayerSize.outlinedButton) / 2, minWidth: 96)
+    static let volumeButton = MenuPlacement(
+        edge: .above, gap: 6 + (PlayerSize.height - PlayerSize.button) / 2)
     static let actionsButton = MenuPlacement(edge: .below, gap: 4, fitsContent: true, endsAtAnchor: true)
     static let readerPanel = MenuPlacement(edge: .below, gap: 5, fitsContent: true)
 

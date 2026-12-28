@@ -46,23 +46,28 @@ struct ColorTests {
         (.selectedLine, "B08000@35", "F4C430@55"),
         (.accentBorder, "785500@35", "785500@35"),
         (.earFlat, "3C2D14@30", "FFF0D7@28"),
-        (.knob, "FFFFFF", "CFCFCF"),
     ]
 
     @Test func everyTokenHasAColor() {
-        #expect(Self.tokens.count == 42)
+        #expect(Self.tokens.count == 41)
     }
 
     @Test(arguments: tokens)
     func tokenValue(resource: ColorResource, light: String, dark: String) {
-        #expect(srgb(resource, dark: false) == light)
-        #expect(srgb(resource, dark: true) == dark)
+        #expect(srgb(NSColor(resource: resource), in: .aqua) == light)
+        #expect(srgb(NSColor(resource: resource), in: .darkAqua) == dark)
     }
 
-    private func srgb(_ resource: ColorResource, dark: Bool) -> String {
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func playerLinesStandOutOnTheStage(appearance: NSAppearance.Name) {
+        #expect(srgb(.playerTrack, in: appearance) == "F2F1EE@20")
+        #expect(srgb(.playerOutline, in: appearance) == "F2F1EE@22")
+    }
+
+    private func srgb(_ color: NSColor, in appearance: NSAppearance.Name) -> String {
         var result = ""
-        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
-            guard let color = NSColor(resource: resource).usingColorSpace(.sRGB) else { return }
+        NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+            guard let color = color.usingColorSpace(.sRGB) else { return }
             let hex = [color.redComponent, color.greenComponent, color.blueComponent]
                 .map { String(format: "%02X", Int(($0 * 255).rounded())) }
                 .joined()

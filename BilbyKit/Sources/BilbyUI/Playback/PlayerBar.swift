@@ -20,42 +20,51 @@ struct PlayerBar: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: PlayerSize.height)
         .background {
-            let shape = RoundedRectangle(cornerRadius: PlayerSize.radius)
-            shape.fill(Color(nsColor: .playerSurface))
-                .shadow(color: Color(.shadow), radius: 16, y: 12)
-            shape.stroke(Color(.separator))
+            let shape = RoundedRectangle(cornerRadius: PlayerSize.height / 2)
+            shape.fill(Color(.stage))
+                .shadow(color: Color(.stage).opacity(0.3), radius: 16, y: 12)
+            shape.stroke(Color(.stageSeparator))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Player", bundle: .module))
     }
 
     private func notice(_ text: String, showsFolder: Bool = false) -> some View {
-        HStack(spacing: Spacing.space1) {
+        HStack(spacing: Spacing.space3) {
             PlayButton(playback: playback)
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                if showsFolder { StatusIcon(badge: .warning) }
+                if showsFolder { WarningIcon() }
                 Text(text)
                     .textStyle(.body)
-                    .foregroundStyle(Color(.text2))
+                    .foregroundStyle(Color(.onStage))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            Spacer(minLength: Spacing.space3)
+            Spacer(minLength: 0)
             if showsFolder {
                 Button {
                     meetings.showInFinder(id)
                 } label: {
                     Text("Show in Finder", bundle: .module)
+                        .textStyle(.smallControl)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                .buttonStyle(.bilby(size: .small))
+                .buttonStyle(PlayerButtonStyle(kind: .outlined))
             }
         }
-        .padding(.leading, 10)
+        .padding(.leading, 9)
         .padding(.trailing, 14)
-        .padding(.vertical, 7)
-        .frame(minHeight: PlayerSize.noticeHeight)
+        .padding(.vertical, Spacing.space2)
+    }
+}
+
+private struct WarningIcon: View {
+    var body: some View {
+        Icon(.warning, side: IconSize.regular)
+            .foregroundStyle(Color(.stageWarn))
     }
 }
 
@@ -65,30 +74,28 @@ private struct PlayerControls: View {
     let gaps: RecordingGaps
 
     var body: some View {
-        VStack(spacing: 2) {
+        HStack(spacing: 2) {
+            stepButton(
+                .back, icon: .back5, label: localized("Back 5 s"), help: localized("Back 5 s (⌥←)"))
+            PlayButton(playback: playback)
+                .padding(.horizontal, 3)
+            stepButton(
+                .forward, icon: .forward5, label: localized("Forward 5 s"),
+                help: localized("Forward 5 s (⌥→)"))
             Scrubber(playback: playback, text: text, gaps: gaps)
-                .padding(.horizontal, 18 - PlayerSize.trackInset)
-            HStack(spacing: Spacing.space1) {
-                stepButton(
-                    .back, icon: .back5, label: localized("Back 5 s"), help: localized("Back 5 s (⌥←)"))
-                PlayButton(playback: playback)
-                stepButton(
-                    .forward, icon: .forward5, label: localized("Forward 5 s"),
-                    help: localized("Forward 5 s (⌥→)"))
-                SpeedButton(playback: playback)
-                    .fixedSize()
-                VolumeButton(playback: playback)
-                    .fixedSize()
-                Spacer(minLength: Spacing.space1)
-                MissingSound(playback: playback, gaps: gaps)
-                    .layoutPriority(1)
-                PlayerClock(playback: playback)
-            }
-            .padding(.leading, 10)
-            .padding(.trailing, 18)
+                .frame(minWidth: PlayerSize.minScrubber)
+                .padding(.leading, 3)
+                .padding(.trailing, 7)
+                .layoutPriority(-1)
+            PlayerClock(playback: playback)
+            SpeedButton(playback: playback)
+                .fixedSize()
+                .padding(.leading, 6)
+            VolumeButton(playback: playback)
+                .fixedSize()
         }
-        .padding(.top, 6)
-        .padding(.bottom, 7)
+        .padding(.leading, 9)
+        .padding(.trailing, Spacing.space3)
     }
 
     private func stepButton(
@@ -99,8 +106,7 @@ private struct PlayerControls: View {
         } label: {
             Icon(icon, side: IconSize.large)
         }
-        .foregroundStyle(Color(.text))
-        .buttonStyle(.player)
+        .buttonStyle(PlayerButtonStyle())
         .help(help)
         .accessibilityLabel(label)
     }
@@ -111,10 +117,9 @@ private struct PlayButton: View {
 
     var body: some View {
         Button(action: playback.toggle) {
-            Icon(playback.isPlaying ? .pause : .play, side: IconSize.large)
+            Icon(playback.isPlaying ? .pause : .play, side: IconSize.regular)
         }
-        .foregroundStyle(Color(.text))
-        .buttonStyle(.player)
+        .buttonStyle(PlayerButtonStyle(kind: .play))
         .disabled(!playback.canPlay)
         .help(playback.isPlaying ? Text("Pause (Space)", bundle: .module) : Text("Play (Space)", bundle: .module))
         .accessibilityLabel(playback.isPlaying ? Text("Pause", bundle: .module) : Text("Play", bundle: .module))
@@ -128,11 +133,10 @@ private struct SpeedButton: View {
     var body: some View {
         Button(action: showMenu) {
             Text(Wording.rate(playback.rate))
-                .textStyle(.strong)
+                .textStyle(.smallStrong)
                 .monospacedDigit()
         }
-        .foregroundStyle(Color(.text))
-        .buttonStyle(.player(minWidth: PlayerSize.speedWidth, isOpen: menu.isOpen))
+        .buttonStyle(PlayerButtonStyle(kind: .outlined, isOpen: menu.isOpen))
         .menuAnchor(menu)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showMenu()
@@ -147,8 +151,8 @@ private struct SpeedButton: View {
     private func showMenu() {
         let options = PlaybackMemory.rates.map { SelectOption(value: $0, title: Wording.rate($0)) }
         menu.open(
-            SelectOption.entries(options, selection: playback.speed), label: localized("Speed"), placement: .speedButton
-        )
+            SelectOption.entries(options, selection: playback.speed), label: localized("Speed"),
+            placement: .speedButton, isOnStage: true)
     }
 }
 
@@ -160,8 +164,7 @@ struct VolumeButton: View {
         Button(action: showBar) {
             Icon(Self.icon(for: playback.volume), side: IconSize.large)
         }
-        .foregroundStyle(Color(.text))
-        .buttonStyle(.player(isOpen: bar.isOpen))
+        .buttonStyle(PlayerButtonStyle(isOpen: bar.isOpen))
         .menuAnchor(bar)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showBar()
@@ -185,41 +188,36 @@ struct VolumeButton: View {
     }
 }
 
-private struct MissingSound: View {
-    let playback: PlaybackModel
-    let gaps: RecordingGaps
-
-    var body: some View {
-        if let missing = PlaybackText.missing(at: playback.shownPosition, in: gaps) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                StatusIcon(badge: .warning)
-                Text(missing)
-                    .textStyle(.small)
-                    .foregroundStyle(Color(.text))
-                    .lineLimit(1)
-            }
-            .padding(.trailing, Spacing.space2)
-            .help(missing)
-            .accessibilityElement(children: .combine)
-        }
-    }
-}
-
 private struct PlayerClock: View {
     let playback: PlaybackModel
 
     var body: some View {
-        HStack(spacing: 0) {
-            Text(Wording.position(playback.shownPosition))
-                .textStyle(.smallStrong)
-                .foregroundStyle(Color(.text))
-            Text(verbatim: " / \(Wording.position(playback.length))")
-                .textStyle(.small)
-                .foregroundStyle(Color(.text2))
+        ViewThatFits(in: .horizontal) {
+            clock(showsLength: true)
+            clock(showsLength: false)
         }
         .monospacedDigit()
-        .fixedSize()
         .accessibilityHidden(true)
+    }
+
+    private func clock(showsLength: Bool) -> some View {
+        times(playback.length, showsLength: showsLength)
+            .hidden()
+            .overlay(alignment: .trailing) { times(playback.shownPosition, showsLength: showsLength) }
+    }
+
+    private func times(_ position: TimeInterval, showsLength: Bool) -> some View {
+        HStack(spacing: 0) {
+            Text(Wording.position(position))
+                .textStyle(.smallStrong)
+                .foregroundStyle(Color(.onStage))
+            if showsLength {
+                Text(verbatim: " / \(Wording.position(playback.length))")
+                    .textStyle(.small)
+                    .foregroundStyle(Color(.onStage2))
+            }
+        }
+        .fixedSize()
     }
 }
 
@@ -241,11 +239,23 @@ private struct Scrubber: View {
             .frame(height: PlayerSize.scrubber)
             .focusable(interactions: .activate)
             .focused($isFocused)
-            .focusRing(isFocused, radius: Radius.option, offset: 0)
+            .focusRing(isFocused, radius: Radius.option, offset: 0, color: .saffron)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end], action: move)
             .overlay {
                 if let time = playback.scrubbed ?? hovered {
-                    PlayerTip(time: time, length: playback.length, text: text, gaps: gaps)
+                    PlayerTip(time: time, length: playback.length) { reach in
+                        Text(PlaybackText.tip(at: time, within: reach, in: text, gaps: gaps))
+                            .monospacedDigit()
+                    }
+                    .accessibilityHidden(true)
+                } else if let missing = PlaybackText.missing(at: playback.position, in: gaps) {
+                    PlayerTip(time: playback.position, length: playback.length) { _ in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            WarningIcon()
+                            Text(missing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
                 }
             }
     }
@@ -262,44 +272,99 @@ private struct Scrubber: View {
     }
 }
 
-private struct PlayerTip: View {
-    private static let reach: CGFloat = 4
+private struct PlayerTip<Content: View>: View {
+    private static var reach: CGFloat { 4 }
 
     let time: TimeInterval
     let length: TimeInterval
-    let text: TranscriptText?
-    let gaps: RecordingGaps
+    @ViewBuilder let content: (TimeInterval) -> Content
 
     var body: some View {
         GeometryReader { area in
             let width = area.size.width
             let track = width - PlayerSize.trackInset * 2
             let x = PlayerTrack.x(of: time, length: length, width: track)
-            let reach = PlayerTrack.time(at: Self.reach, length: length, width: track)
-            Text(PlaybackText.tip(at: time, within: reach, in: text, gaps: gaps))
+            content(PlayerTrack.time(at: Self.reach, length: length, width: track))
                 .textStyle(.small)
-                .monospacedDigit()
-                .foregroundStyle(Color(.bg))
+                .foregroundStyle(Color(.onStage))
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, Spacing.space2)
                 .padding(.vertical, 3)
-                .background(Color(.text), in: .rect(cornerRadius: Radius.option))
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: Radius.option)
+                    shape.fill(Color(.stageRaised))
+                    shape.strokeBorder(Color(.stageSeparator))
+                }
                 .alignmentGuide(.leading) { tip in
-                    -min(max(x + PlayerSize.trackInset - tip.width / 2, 0), width - tip.width)
+                    -max(min(x + PlayerSize.trackInset - tip.width / 2, width - tip.width), 0)
                 }
                 .alignmentGuide(.top) { $0[.bottom] - 2 }
                 .frame(width: width, height: area.size.height, alignment: .topLeading)
         }
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
-extension ButtonStyle where Self == HoverButtonStyle {
-    fileprivate static var player: Self { player() }
+private struct PlayerButtonStyle: ButtonStyle {
+    enum Kind {
+        case plain
+        case play
+        case outlined
+    }
 
-    fileprivate static func player(minWidth: CGFloat = PlayerSize.button.width, isOpen: Bool = false) -> Self {
-        HoverButtonStyle(height: PlayerSize.button.height, padding: 6, minWidth: minWidth, isOpen: isOpen)
+    var kind = Kind.plain
+    var isOpen = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(style: self, configuration: configuration)
+    }
+
+    private struct Surface: View {
+        let style: PlayerButtonStyle
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.isFocused) private var isFocused
+
+        private var isPlay: Bool { style.kind == .play && isEnabled }
+
+        private var height: CGFloat {
+            switch style.kind {
+            case .plain: PlayerSize.button
+            case .play: PlayerSize.playButton
+            case .outlined: PlayerSize.outlinedButton
+            }
+        }
+
+        private var ink: Color {
+            if isPlay { return Color(.onAccent) }
+            return isEnabled ? Color(.onStage) : Color(.onStage2)
+        }
+
+        private var fill: Color {
+            if isPlay { return Color(.saffron) }
+            if !isEnabled { return Color(.stageControl) }
+            if configuration.isPressed || style.isOpen { return Color(.stageSeparator) }
+            return isHovered ? Color(.stageControl) : .clear
+        }
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(ink)
+                .padding(.horizontal, style.kind == .outlined ? 9 : 0)
+                .frame(minWidth: style.kind == .outlined ? PlayerSize.speedWidth : height)
+                .frame(height: height)
+                .background {
+                    Capsule().fill(fill)
+                    if style.kind == .outlined { Capsule().strokeBorder(Color(nsColor: .playerOutline)) }
+                }
+                .brightness(isPlay ? (configuration.isPressed ? -0.06 : isHovered ? 0.06 : 0) : 0)
+                .contentShape(.capsule)
+                .pressableFocus(
+                    isFocused, radius: height / 2, offset: style.kind == .play ? 2 : 0, color: .saffron
+                )
+                .onHover { isHovered = $0 }
+        }
     }
 }
