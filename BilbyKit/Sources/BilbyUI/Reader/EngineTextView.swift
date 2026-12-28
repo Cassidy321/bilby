@@ -48,7 +48,7 @@ struct EngineTextView: View {
         .padding(Spacing.space3)
         .frame(width: ReaderSize.panel, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
-        .background { MenuBackground() }
+        .background { MenuBackground(radius: Radius.panel) }
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {

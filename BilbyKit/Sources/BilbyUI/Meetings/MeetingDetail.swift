@@ -146,18 +146,11 @@ private struct MeetingHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MeetingTitleView(meetings: meetings, meeting: meeting, focusList: focusList)
-                .padding(.bottom, 6)
-            HStack(spacing: Spacing.space2) {
-                Text(facts)
-                    .textStyle(.body)
-                    .monospacedDigit()
-                    .foregroundStyle(Color(.text2))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(meeting.origin.fileName ?? "")
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.space4) {
+                MeetingTitleView(meetings: meetings, meeting: meeting, focusList: focusList)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if !meeting.isDeleted {
-                    HStack(spacing: 2) {
+                    HStack(spacing: Spacing.space2) {
                         if meetings.hasTranscript(meeting) {
                             CopyButton(meetings: meetings, meeting: meeting, showsLabel: !isNarrow)
                         }
@@ -165,8 +158,18 @@ private struct MeetingHeader: View {
                     }
                     .fixedSize()
                     .disabled(!navigation.isMainWindowFree)
+                    .alignmentGuide(.firstTextBaseline) {
+                        $0[VerticalAlignment.center] + ReaderSize.titleCapitals / 2
+                    }
                 }
             }
+            .padding(.bottom, 6)
+            Text(facts)
+                .textStyle(.body)
+                .monospacedDigit()
+                .foregroundStyle(Color(.text2))
+                .fixedSize(horizontal: false, vertical: true)
+                .help(meeting.origin.fileName ?? "")
             if let origin {
                 Text(origin)
                     .textStyle(.small)
@@ -214,11 +217,10 @@ private struct RecordingNotes: View {
         for (link, range) in text.runs[\.link] where link != nil {
             if play == nil {
                 text[range].link = nil
-                text[range].foregroundColor = Color(.text2)
             } else {
-                text[range].foregroundColor = Color(.timeInk)
-                text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Color(.text3))
+                text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Color(.controlBorder))
             }
+            text[range].foregroundColor = Color(.text2)
         }
         return text
     }
@@ -227,7 +229,7 @@ private struct RecordingNotes: View {
         if !notes.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(notes, id: \.self) { note in
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    HStack(spacing: 9) {
                         StatusIcon(badge: .warning)
                         Text(text(of: note))
                             .textStyle(.body)
@@ -237,7 +239,7 @@ private struct RecordingNotes: View {
                     }
                 }
             }
-            .padding(.top, ReaderSize.noteGap)
+            .warningBanner()
             .environment(\.openURL, OpenURLAction(handler: open))
         }
     }
@@ -306,7 +308,7 @@ private struct VoiceNamesNote: View {
 
     var body: some View {
         if let text {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
+            HStack(spacing: 9) {
                 StatusIcon(badge: .warning)
                 Text(text)
                     .textStyle(.body)
@@ -322,8 +324,18 @@ private struct VoiceNamesNote: View {
                     .fixedSize()
                 }
             }
-            .padding(.top, ReaderSize.noteGap)
+            .warningBanner()
         }
+    }
+}
+
+extension View {
+    fileprivate func warningBanner() -> some View {
+        padding(.vertical, Spacing.space2)
+            .padding(.horizontal, Spacing.space3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.warnBg), in: .rect(cornerRadius: Radius.row))
+            .padding(.top, ReaderSize.noteGap)
     }
 }
 
@@ -403,7 +415,7 @@ private struct CopyButton: View {
                 }
             }
         }
-        .buttonStyle(.bilby(size: .small))
+        .buttonStyle(showsLabel ? .bilby : .bilbySquare())
         .accessibilityLabel(Text("Copy Transcript", bundle: .module))
         .disabled(meetings.text(of: meeting.id) == nil)
         .help(Text("Copy the whole transcript as plain text (⇧⌘C)", bundle: .module))
@@ -420,8 +432,7 @@ private struct MoreButton: View {
         Button(action: showMenu) {
             Icon(.more, side: IconSize.regular)
         }
-        .buttonStyle(.bilbyIcon(width: ControlHeight.regular, height: ControlHeight.small))
-        .background { if menu.isOpen { RoundedRectangle(cornerRadius: Radius.control).fill(Color(.bgHover)) } }
+        .buttonStyle(.bilbySquare(isOpen: menu.isOpen))
         .menuAnchor(menu)
         .onKeyPress(keys: [.downArrow]) { _ in
             showMenu()

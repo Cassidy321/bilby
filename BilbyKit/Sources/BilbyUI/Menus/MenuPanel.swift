@@ -70,11 +70,13 @@ final class MenuPanel: AnchoredPanel {
 }
 
 struct MenuBackground: View {
+    var radius = Radius.menu
+
     var body: some View {
-        RoundedRectangle(cornerRadius: Radius.menu)
+        RoundedRectangle(cornerRadius: radius)
             .fill(Color(.bgPanel))
             .overlay {
-                RoundedRectangle(cornerRadius: Radius.menu)
+                RoundedRectangle(cornerRadius: radius)
                     .strokeBorder(Color(.separator))
             }
     }

@@ -86,6 +86,25 @@ struct CorrectionViewTests {
         #expect(view.mark == nil)
     }
 
+    @Test func theWholeEditingBoxIsDrawn() throws {
+        let text = text
+        let (view, _) = reader(text)
+        view.beginEditing(1, selecting: nil)
+        let manager = try #require(view.textLayoutManager)
+        var boxes = 0
+
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: .ensuresLayout) {
+            guard let fragment = $0 as? TranscriptFragment,
+                let box = fragment.editingBox(around: text.layout.places[1].body)
+            else { return true }
+            boxes += 1
+            #expect(fragment.renderingSurfaceBounds.contains(box.insetBy(dx: -2, dy: -2)))
+            return true
+        }
+
+        #expect(boxes == 1)
+    }
+
     @Test func aCorrectionReplacesItsParagraphInPlace() throws {
         let before = text
         let (view, _) = reader(before)
