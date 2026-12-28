@@ -5,7 +5,7 @@ struct RecordingAlertCard: View {
     let giveFocusBack: () -> Void
 
     var body: some View {
-        if let alert = recording.alert {
+        if let alert = recording.cardAlert {
             AlertCard(alert: alert, recording: recording, giveFocusBack: giveFocusBack)
                 .id(alert.kind)
         }

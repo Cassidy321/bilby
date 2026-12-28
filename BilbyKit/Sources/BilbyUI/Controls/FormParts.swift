@@ -98,6 +98,8 @@ private struct DisclosureButtonStyle: ButtonStyle {
 }
 
 struct Spinner: View {
+    var track = ColorResource.controlBorder
+    var ink = ColorResource.text2
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -105,10 +107,10 @@ struct Spinner: View {
             let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
             ZStack {
                 Circle()
-                    .stroke(Color(.controlBorder), lineWidth: 2)
+                    .stroke(Color(track), lineWidth: 2)
                 Circle()
                     .trim(from: 0, to: 0.25)
-                    .stroke(Color(.text2), lineWidth: 2)
+                    .stroke(Color(ink), lineWidth: 2)
                     .rotationEffect(.degrees(turn * 360 - 135))
             }
             .padding(1)

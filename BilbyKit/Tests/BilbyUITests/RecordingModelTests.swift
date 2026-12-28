@@ -561,6 +561,49 @@ struct RecordingModelTests {
         #expect(model.awaitsFocus)
     }
 
+    @Test func theDiskKeepsOnlyWhatItShows() {
+        let sizes: [Int64] = [
+            0, 499_999, 500_000, 1_500_000, 141_499_999, 141_500_000, 141_500_001, 999_499_999, 999_500_000,
+            999_999_999, 1_000_000_000, 1_049_999_999, 1_050_000_000, 9_999_999_999, 10_000_000_000,
+            212_400_000_000, 212_999_999_999,
+        ]
+        for size in sizes {
+            for available in [size, nil] {
+                let raw = OngoingRecording.Disk(written: size, available: available)
+                let kept = OngoingRecording.Disk.shown(written: size, available: available)
+                #expect(RecordingText.disk(kept) == RecordingText.disk(raw), "\(size)")
+            }
+        }
+    }
+
+    @Test func writingOnlyRedrawsTheFactsWhenTheirTextChanges() {
+        let recording = OngoingRecording(startedAt: .now)
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        @Sendable func follow() {
+            MainActor.assumeIsolated {
+                withObservationTracking {
+                    _ = recording.disk
+                } onChange: {
+                    changes.withLock { $0 += 1 }
+                }
+            }
+        }
+        for tick in 0..<200 {
+            let before = changes.withLock { $0 }
+            recording.show(
+                .recording {
+                    $0.duration = 600 + Double(tick) / 20
+                    $0.bytesWritten = 141_100_000 + Int64(tick) * 1_600
+                    $0.availableCapacity = 212_450_000_000 - Int64(tick) * 1_600
+                })
+            if tick == 0 || changes.withLock({ $0 }) != before { follow() }
+        }
+        #expect(
+            RecordingText.disk(recording.disk)
+                == RecordingText.disk(.init(written: 141_000_000, available: 212_400_000_000)))
+        #expect(changes.withLock { $0 } <= 1)
+    }
+
     @Test func lowSpaceOnlyRedrawsWhenItsTextChanges() async throws {
         let recording = OngoingRecording(startedAt: .now)
         let changes = OSAllocatedUnfairLock(initialState: 0)

@@ -1247,26 +1247,6 @@
         }
       }
     },
-    "Bilby can’t find a microphone anymore." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby ne trouve plus de micro."
-          }
-        }
-      }
-    },
-    "Bilby can’t find a microphone." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby ne trouve aucun micro."
-          }
-        }
-      }
-    },
     "Bilby can’t read the audio of this meeting" : {
       "localizations" : {
         "fr" : {
@@ -4719,16 +4699,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depuis %@. L’appel reste enregistré."
-          }
-        }
-      }
-    },
-    "Since the start" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Depuis le début"
           }
         }
       }
