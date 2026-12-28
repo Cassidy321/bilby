@@ -21,6 +21,11 @@ enum Radius {
     static let window: CGFloat = 12
 }
 
+enum ListSize {
+    static let header: CGFloat = 40
+    static let textInset: CGFloat = 18
+}
+
 enum RowPadding {
     static let meeting: CGFloat = 9
     static let band: CGFloat = 8
@@ -32,7 +37,8 @@ enum BarHeight {
 }
 
 enum ReaderSize {
-    static let margin: CGFloat = 32
+    static let margin: CGFloat = 44
+    static let bottom: CGFloat = 32
     static let top: CGFloat = 26
     static let textGap: CGFloat = 22
     static let noteGap: CGFloat = 18
@@ -53,8 +59,6 @@ enum ReaderSize {
 
 enum PlayerSize {
     static let radius: CGFloat = 14
-    static let maxWidth: CGFloat = 644
-    static let side: CGFloat = 20
     static let bottom: CGFloat = 16
     static let room: CGFloat = 84
     static let fade: CGFloat = 46
@@ -73,6 +77,10 @@ enum PlayerSize {
     static let trackInset: CGFloat = 6
 }
 
+enum CardSize {
+    static let maxWidth: CGFloat = 620
+}
+
 enum RecordingSize {
     static let setup: CGFloat = 470
     static let setupTop: CGFloat = 60
@@ -84,7 +92,6 @@ enum RecordingSize {
     static let side: CGFloat = 196
     static let sources: CGFloat = 128
     static let stopButton: CGFloat = 116
-    static let facts: CGFloat = 520
 }
 
 enum ControlHeight {

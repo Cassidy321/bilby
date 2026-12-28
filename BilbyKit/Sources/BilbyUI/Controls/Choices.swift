@@ -75,6 +75,28 @@ struct BilbySwitchStyle: ToggleStyle {
     }
 }
 
+struct IconToggleStyle: ToggleStyle {
+    let icon: ImageResource
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            Icon(icon, side: IconSize.slot)
+                .foregroundStyle(configuration.isOn ? Color(.text) : Color(.text2))
+        }
+        .buttonStyle(
+            HoverButtonStyle(
+                height: ControlHeight.engineButton, padding: 0, minWidth: ControlHeight.engineButton,
+                isOn: configuration.isOn)
+        )
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .toggleStyle(.button)
+        }
+    }
+}
+
 private struct SwitchButtonStyle: ButtonStyle {
     let isOn: Bool
 

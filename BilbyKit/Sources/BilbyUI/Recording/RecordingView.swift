@@ -21,19 +21,18 @@ struct RecordingView: View {
                 .textStyle(.body)
                 .monospacedDigit()
                 .foregroundStyle(Color(.text2))
-                VStack(spacing: isShort ? Spacing.space3 : RecordingSize.blockGap) {
+                VStack(alignment: .leading, spacing: isShort ? Spacing.space3 : RecordingSize.blockGap) {
                     RecordingStage(recording: recording, model: model)
                     RecordingAlertCard(recording: recording, giveFocusBack: model.giveFocusBack)
                     RecordingFacts(recording: recording, engines: engines)
                 }
-                .frame(maxWidth: .infinity)
                 .padding(.top, isShort ? Spacing.space4 : RecordingSize.stageTop)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ReaderSize.margin)
             .padding(.top, ReaderSize.top)
-            .padding(.bottom, ReaderSize.margin)
+            .padding(.bottom, ReaderSize.bottom)
         }
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: Bool.self) {
@@ -50,8 +49,8 @@ private struct RecordingStage: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        VStack(spacing: Spacing.space4) {
-            VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: Spacing.space4) {
+            VStack(alignment: .leading, spacing: 10) {
                 RecordingState(recording: recording)
                 RecordingCounter(recording: recording)
                 RecordingSources(recording: recording, model: model)
@@ -150,16 +149,16 @@ private struct RecordingSources: View {
         let call = RecordingText.call(
             recording.call, isOpening: recording.isOpening, hasHeardNothing: recording.hasHeardNothing)
         HStack(alignment: .top, spacing: 30) {
-            VStack(alignment: .trailing, spacing: 9) {
+            VStack(alignment: .leading, spacing: 9) {
                 RecordingSource(
-                    name: voice.name, source: voice.source, isMissing: recording.isVoiceLost, alignment: .trailing,
+                    name: voice.name, source: voice.source, isMissing: recording.isVoiceLost,
                     isDimmed: recording.isStopping)
                 if model.canMute { MuteButton(isMuted: recording.isMuted, model: model) }
             }
             RecordingEars(recording: recording)
                 .opacity(recording.isStopping ? 0.55 : 1)
             RecordingSource(
-                name: call.name, source: call.source, alignment: .leading, isDimmed: recording.isStopping)
+                name: call.name, source: call.source, isDimmed: recording.isStopping)
         }
         .frame(minHeight: RecordingSize.sources, alignment: .top)
     }
@@ -206,11 +205,10 @@ private struct RecordingSource: View {
     let name: String
     let source: String
     var isMissing = false
-    let alignment: HorizontalAlignment
     let isDimmed: Bool
 
     var body: some View {
-        VStack(alignment: alignment, spacing: 3) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(name)
                 .textStyle(.strong)
                 .foregroundStyle(isMissing ? Color(.dangerInk) : isDimmed ? Color(.text2) : Color(.text))
@@ -219,9 +217,8 @@ private struct RecordingSource: View {
                 .lineSpacing(2)
                 .foregroundStyle(Color(.text2))
         }
-        .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: RecordingSize.side, alignment: Alignment(horizontal: alignment, vertical: .top))
+        .frame(maxWidth: RecordingSize.side, alignment: .topLeading)
         .padding(.top, 18)
         .accessibilityElement(children: .combine)
     }
@@ -257,7 +254,6 @@ private struct RecordingFacts: View {
                 row(Text("Next", bundle: .module), RecordingText.next(engines, call: recording.call))
             }
         }
-        .frame(maxWidth: RecordingSize.facts, alignment: .leading)
     }
 
     private func row(_ name: Text, _ fact: String) -> some View {

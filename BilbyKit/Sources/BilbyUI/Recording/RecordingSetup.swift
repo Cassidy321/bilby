@@ -55,7 +55,7 @@ struct RecordingSetup: View {
             .frame(maxWidth: RecordingSize.setup)
             .padding(.horizontal, ReaderSize.margin)
             .padding(.top, RecordingSize.setupTop)
-            .padding(.bottom, ReaderSize.margin)
+            .padding(.bottom, ReaderSize.bottom)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)

@@ -26,7 +26,7 @@ public final class MeetingsModel {
     private(set) var meetings: [Meeting] = []
     private(set) var deleted: [Meeting] = []
     private(set) var today = Date.now
-    private(set) var section: SidebarSection = .meetings {
+    private(set) var section: MeetingsSection = .meetings {
         willSet { if newValue != section { finishTyping() } }
     }
     private(set) var jobs: [UUID: MeetingJob] = [:]
@@ -134,7 +134,7 @@ public final class MeetingsModel {
 
     var isRecordingInFront: Bool { showsRecording && section == .meetings }
 
-    var sections: [SidebarSection] { deleted.isEmpty ? [.meetings] : SidebarSection.allCases }
+    var hasRecentlyDeleted: Bool { !deleted.isEmpty }
 
     func meeting(_ id: UUID?) -> Meeting? {
         meetings.first { $0.id == id }
@@ -144,10 +144,15 @@ public final class MeetingsModel {
         deleted.first { $0.id == id }
     }
 
-    func show(_ section: SidebarSection) {
-        guard sections.contains(section) else { return }
+    func show(_ section: MeetingsSection) {
+        guard section == .meetings || hasRecentlyDeleted else { return }
         self.section = section
         if section == .recentlyDeleted, selectedDeleted == nil { deletedSelectionID = deleted.first?.id }
+    }
+
+    func toggleRecentlyDeleted(focusingList: Bool) {
+        show(section == .recentlyDeleted ? .meetings : .recentlyDeleted)
+        if focusingList { listFocusRequests += 1 }
     }
 
     func open(_ id: UUID?) {

@@ -233,6 +233,9 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     let typing = UndoManager()
     private(set) var transcript: TranscriptLayout?
     private var pointedAt: Place?
+    private var laterWrap: Task<Void, Never>?
+    private var isWrapping = false
+    private var wrapTime: TimeInterval = 0
     var editing: Editing?
 
     weak var corrector: Corrector? {
@@ -301,7 +304,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     }
 
     private var columnWidth: CGFloat {
-        max(0, min(TranscriptLayout.columnWidth, frame.width - ReaderSize.margin * 2))
+        max(0, frame.width - ReaderSize.margin * 2)
     }
 
     func configure() {
@@ -670,16 +673,34 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         super.setFrameSize(newSize)
         placeHeader()
         placeBar()
-        let width = columnWidth
-        if let container = textContainer, container.size.width != width {
-            container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        laterWrap?.cancel()
+        guard textContainer?.size.width != columnWidth else { return }
+        guard inLiveResize, TextWrap.waits(after: wrapTime) else { return wrapText() }
+        laterWrap = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(TextWrap.pause))
+            if !Task.isCancelled { self?.wrapText() }
         }
     }
 
+    override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        laterWrap?.cancel()
+        wrapText()
+    }
+
+    private func wrapText() {
+        guard let textContainer, textContainer.size.width != columnWidth else { return }
+        isWrapping = true
+        textContainer.size = NSSize(width: columnWidth, height: CGFloat.greatestFiniteMagnitude)
+    }
+
     override func layout() {
+        let start = CACurrentMediaTime()
         let heightBeforeText = frame.height
         super.layout()
         if frame.height != heightBeforeText { super.layout() }
+        if isWrapping { wrapTime = CACurrentMediaTime() - start }
+        isWrapping = false
     }
 
     override func scrollPageDown(_ sender: Any?) {
@@ -704,7 +725,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     private func placeText() {
         placeHeader()
         textContainerInset = NSSize(
-            width: ReaderSize.margin, height: (headerHeight + ReaderSize.textGap + ReaderSize.margin) / 2)
+            width: ReaderSize.margin, height: (headerHeight + ReaderSize.textGap + ReaderSize.bottom) / 2)
         invalidateTextContainerOrigin()
         textLayoutManager?.textViewportLayoutController.layoutViewport()
         needsDisplay = true

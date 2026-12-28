@@ -160,6 +160,7 @@ struct HoverButtonStyle: ButtonStyle {
     let padding: CGFloat
     var minWidth: CGFloat?
     var isOpen = false
+    var isOn = false
 
     func makeBody(configuration: Configuration) -> some View {
         Surface(style: self, configuration: configuration)
@@ -174,8 +175,9 @@ struct HoverButtonStyle: ButtonStyle {
 
         private var fill: Color {
             guard isEnabled else { return .clear }
-            return configuration.isPressed
-                ? Color(.bgPress) : isHovered || style.isOpen ? Color(.bgHover) : .clear
+            if configuration.isPressed { return Color(.bgPress) }
+            if style.isOn { return Color(.bgSelected) }
+            return isHovered || style.isOpen ? Color(.bgHover) : .clear
         }
 
         var body: some View {

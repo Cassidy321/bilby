@@ -297,6 +297,41 @@ struct ReaderTests {
         view as? ReaderTextView ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
     }
 
+    @Test(arguments: [600, 2400]) @MainActor func theTextFillsTheColumnBetweenTheMargins(width: CGFloat) throws {
+        let segments = [Segment(start: 0, text: "On reprend le point sur le budget.")]
+        let layout = TranscriptLayout(Passage.passages(of: transcript(.segment, segments)))
+        let host = NSHostingView(rootView: reader(layout))
+        host.frame = CGRect(x: 0, y: 0, width: width, height: 600)
+        host.layoutSubtreeIfNeeded()
+
+        let text = try #require(textView(in: host))
+
+        #expect(text.textContainerOrigin.x == ReaderSize.margin)
+        #expect(text.textContainer?.size.width == width - ReaderSize.margin * 2)
+        #expect(text.header.frame.minX == ReaderSize.margin)
+        #expect(text.header.frame.width == width - ReaderSize.margin * 2)
+    }
+
+    @Test func aTextSlowToWrapWaitsForAPauseInTheResize() {
+        #expect(!TextWrap.waits(after: 0))
+        #expect(!TextWrap.waits(after: 0.009))
+        #expect(TextWrap.waits(after: 0.1))
+    }
+
+    @Test @MainActor func aTextLeftBehindByTheResizeFillsTheColumnAtItsEnd() throws {
+        let layout = TranscriptLayout(
+            Passage.passages(of: transcript(.segment, [Segment(start: 0, text: "On reprend le point sur le budget.")])))
+        let host = NSHostingView(rootView: reader(layout))
+        host.frame = CGRect(x: 0, y: 0, width: 600, height: 600)
+        host.layoutSubtreeIfNeeded()
+        let text = try #require(textView(in: host))
+        text.textContainer?.size.width = 100
+
+        text.viewDidEndLiveResize()
+
+        #expect(text.textContainer?.size.width == 600 - ReaderSize.margin * 2)
+    }
+
     @Test @MainActor func aTextThatArrivesIsDrawnDownToTheBottomOfTheWindow() throws {
         let segments = (0..<100).map {
             Segment(start: Double($0) * 6, speaker: "speaker_\($0 % 2)", text: "On reprend le point sur le budget.")

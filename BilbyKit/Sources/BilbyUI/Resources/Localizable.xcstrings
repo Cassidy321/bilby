@@ -4503,16 +4503,6 @@
         }
       }
     },
-    "Sections" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sections"
-          }
-        }
-      }
-    },
     "See the Engine’s Text" : {
       "localizations" : {
         "fr" : {
@@ -5373,7 +5363,7 @@
         }
       }
     },
-    "To get timing, choose another engine in the sidebar, then transcribe again." : {
+    "To get timing, choose another engine at the bottom left, then transcribe again." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {

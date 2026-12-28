@@ -39,7 +39,6 @@ private struct AlertCard: View {
             }
         }
         .statusCardChrome()
-        .frame(maxWidth: RecordingSize.facts)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Alert", bundle: .module))
         .onDisappear {
