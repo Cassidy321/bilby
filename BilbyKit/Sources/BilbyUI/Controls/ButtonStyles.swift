@@ -36,15 +36,21 @@ struct BilbyButtonStyle: ButtonStyle {
     var kind = Kind.normal
     var size = Size.regular
     var fillsWidth = false
+    var isSquare = false
+    var isOpen = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Surface(kind: kind, size: size, fillsWidth: fillsWidth, configuration: configuration)
+        Surface(
+            kind: kind, size: size, fillsWidth: fillsWidth, isSquare: isSquare, isOpen: isOpen,
+            configuration: configuration)
     }
 
     private struct Surface: View {
         let kind: Kind
         let size: Size
         let fillsWidth: Bool
+        let isSquare: Bool
+        let isOpen: Bool
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
@@ -63,7 +69,8 @@ struct BilbyButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(ink)
-                .padding(.horizontal, size.padding)
+                .padding(.horizontal, isSquare ? 0 : size.padding)
+                .frame(width: isSquare ? size.height : nil)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .frame(height: size.height)
                 .background {
@@ -110,7 +117,7 @@ struct BilbyButtonStyle: ButtonStyle {
             case .primary: return Color(.onButton).opacity(configuration.isPressed ? 0.24 : isHovered ? 0.12 : 0)
             case .normal, .quiet, .danger:
                 if configuration.isPressed { return Color(.bgPress) }
-                return isHovered && kind != .danger ? Color(.bgHover) : .clear
+                return isHovered && kind != .danger || isOpen ? Color(.bgHover) : .clear
             }
         }
 
@@ -261,6 +268,10 @@ extension ButtonStyle where Self == BilbyButtonStyle {
         _ kind: BilbyButtonStyle.Kind = .normal, size: BilbyButtonStyle.Size = .regular, fillsWidth: Bool = false
     ) -> Self {
         BilbyButtonStyle(kind: kind, size: size, fillsWidth: fillsWidth)
+    }
+
+    static func bilbySquare(isOpen: Bool = false) -> Self {
+        BilbyButtonStyle(isSquare: true, isOpen: isOpen)
     }
 }
 

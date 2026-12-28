@@ -221,8 +221,8 @@ final class ReaderScrollView: NSScrollView {
 
 final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDelegate {
     private static let playable: [NSAttributedString.Key: Any] = [
-        .foregroundColor: NSColor(resource: .timeInk), .underlineStyle: NSUnderlineStyle.single.rawValue,
-        .underlineColor: NSColor(resource: .text3), .cursor: NSCursor.pointingHand,
+        .foregroundColor: NSColor(resource: .text2), .underlineStyle: NSUnderlineStyle.single.rawValue,
+        .underlineColor: NSColor(resource: .controlBorder), .cursor: NSCursor.pointingHand,
     ]
     private static let silent: [NSAttributedString.Key: Any] = [.foregroundColor: NSColor(resource: .text2)]
 
@@ -275,9 +275,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         get { drawing.mark }
         set {
             guard newValue != drawing.mark, editing == nil || newValue == nil else { return }
-            color(drawing.mark?.word, isSpoken: false)
             drawing.mark = newValue
-            color(newValue?.word, isSpoken: true)
             redrawText()
             showStart()
         }
@@ -494,16 +492,6 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         for view in subviews where view !== header && view !== startHere && view !== correctionBar {
             view.needsDisplay = true
             for paragraph in view.subviews { paragraph.needsDisplay = true }
-        }
-    }
-
-    private func color(_ word: NSRange?, isSpoken: Bool) {
-        guard let word = word.flatMap(textRange) else { return }
-        if isSpoken {
-            textLayoutManager?.addRenderingAttribute(
-                .foregroundColor, value: NSColor(resource: .timeInk), for: word)
-        } else {
-            textLayoutManager?.removeRenderingAttribute(.foregroundColor, for: word)
         }
     }
 

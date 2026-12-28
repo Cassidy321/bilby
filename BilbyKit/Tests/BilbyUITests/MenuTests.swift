@@ -170,6 +170,7 @@ struct MenuTests {
             #expect(width >= needed.rounded(.down))
             #expect(width <= needed + 2)
             #expect(frame.width == width)
+            #expect(frame.maxX == button.maxX)
         }
     }
 

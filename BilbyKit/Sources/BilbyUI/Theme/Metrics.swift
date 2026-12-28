@@ -41,7 +41,8 @@ enum ReaderSize {
     static let bottom: CGFloat = 32
     static let top: CGFloat = 26
     static let textGap: CGFloat = 22
-    static let noteGap: CGFloat = 18
+    static let noteGap: CGFloat = 16
+    static let titleCapitals: CGFloat = 18
     static let compactHeader: CGFloat = 470
     static let keptOnPage: CGFloat = 20
     static let startHere: CGFloat = 20

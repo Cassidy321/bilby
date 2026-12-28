@@ -25,6 +25,12 @@ final class TranscriptFragment: NSTextLayoutFragment {
     private static let boxOutset = CGSize(width: 8, height: 2)
     private static let boxLine: CGFloat = 2
 
+    private static var boxAir: CGFloat {
+        let font = TranscriptLayout.bodyFont
+        let line = font.pointSize * TranscriptLayout.lineHeight
+        return max(0, (line - (font.ascender - font.descender)) / 2) + boxOutset.height
+    }
+
     weak var drawing: TranscriptDrawing?
 
     private var isMissingSound: Bool {
@@ -43,7 +49,7 @@ final class TranscriptFragment: NSTextLayoutFragment {
 
     override var renderingSurfaceBounds: CGRect {
         super.renderingSurfaceBounds.union(
-            column.insetBy(dx: -Self.boxOutset.width - Self.boxLine, dy: -Self.boxOutset.height - Self.boxLine))
+            column.insetBy(dx: -Self.boxOutset.width - Self.boxLine, dy: -Self.boxAir - Self.boxLine))
     }
 
     static let hintGap: CGFloat = 8
@@ -86,8 +92,8 @@ final class TranscriptFragment: NSTextLayoutFragment {
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    private func drawBox(around range: NSRange, at point: CGPoint, in context: CGContext) {
-        guard let start else { return }
+    func editingBox(around range: NSRange) -> CGRect? {
+        guard let start else { return nil }
         let font = TranscriptLayout.bodyFont
         let asked = NSRange(location: range.location - start, length: range.length)
         let lines = textLineFragments.filter { line in
@@ -100,15 +106,16 @@ final class TranscriptFragment: NSTextLayoutFragment {
             let baseline = bounds.minY + line.glyphOrigin.y
             return CGRect(x: bounds.minX, y: baseline - font.ascender, width: 1, height: font.ascender - font.descender)
         }
-        guard let first = lines.first else { return }
-        let line = font.pointSize * TranscriptLayout.lineHeight
-        let air = max(0, (line - (font.ascender - font.descender)) / 2) + Self.boxOutset.height
+        guard let first = lines.first else { return nil }
         let text = lines.dropFirst().reduce(first) { $0.union($1) }
         let column = column
-        let box = CGRect(
-            x: column.minX - Self.boxOutset.width, y: text.minY - air,
-            width: column.width + Self.boxOutset.width * 2, height: text.height + air * 2
-        ).offsetBy(dx: point.x, dy: point.y)
+        return CGRect(
+            x: column.minX - Self.boxOutset.width, y: text.minY - Self.boxAir,
+            width: column.width + Self.boxOutset.width * 2, height: text.height + Self.boxAir * 2)
+    }
+
+    private func drawBox(around range: NSRange, at point: CGPoint, in context: CGContext) {
+        guard let box = editingBox(around: range)?.offsetBy(dx: point.x, dy: point.y) else { return }
         let path = CGPath(
             roundedRect: box, cornerWidth: Radius.field, cornerHeight: Radius.field, transform: nil)
         context.setFillColor(NSColor(resource: .bgSunken).cgColor)
@@ -146,7 +153,7 @@ final class TranscriptFragment: NSTextLayoutFragment {
                     roundedRect: box, cornerWidth: Self.markRadius, cornerHeight: Self.markRadius, transform: nil))
             context.fillPath()
         }
-        context.setFillColor(NSColor(resource: .playingMark).cgColor)
+        context.setFillColor(NSColor(resource: .saffron).cgColor)
         for box in mark.word.map(boxes) ?? [] {
             context.fill(
                 CGRect(

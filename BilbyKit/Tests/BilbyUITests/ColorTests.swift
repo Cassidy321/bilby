@@ -46,13 +46,11 @@ struct ColorTests {
         (.selectedLine, "B08000@35", "F4C430@55"),
         (.accentBorder, "785500@35", "785500@35"),
         (.earFlat, "3C2D14@30", "FFF0D7@28"),
-        (.timeInk, "1A1A18", "F4C430"),
-        (.playingMark, "F4C430", "000000@0"),
         (.knob, "FFFFFF", "CFCFCF"),
     ]
 
     @Test func everyTokenHasAColor() {
-        #expect(Self.tokens.count == 44)
+        #expect(Self.tokens.count == 42)
     }
 
     @Test(arguments: tokens)
