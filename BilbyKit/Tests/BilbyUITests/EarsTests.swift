@@ -21,9 +21,7 @@ struct EarsTests {
 
     @Test(arguments: [Double.nan, .infinity, -.infinity])
     func nonFiniteLevelRests(level: Double) {
-        #expect(EarMotion.normalized(level) == 0)
         #expect(EarMotion.height(level: level, size: .compact) == EarMotion.height(level: 0, size: .compact))
-        #expect(EarLevel(level) == .silent)
     }
 
     @Test(arguments: [0.0, 0.5, 1])
@@ -55,17 +53,5 @@ struct EarsTests {
 
     @Test func reduceMotionHasNoTransition() {
         #expect(EarMotion.transition(from: 20, to: 80, reduceMotion: true) == nil)
-    }
-
-    @Test(
-        arguments: [
-            (nil, EarLevel.absent), (0, .silent), (-0.5, .silent), (0.2, .low), (0.5, .medium), (0.9, .high),
-        ] as [(Double?, EarLevel)])
-    func levelWords(level: Double?, expected: EarLevel) {
-        #expect(EarLevel(level) == expected)
-    }
-
-    @Test func silenceAndMissingSourceSoundDifferent() {
-        #expect(EarLevel(0).name != EarLevel(nil).name)
     }
 }

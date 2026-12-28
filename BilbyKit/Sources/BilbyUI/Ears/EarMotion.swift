@@ -16,12 +16,8 @@ enum EarSide {
 enum EarMotion {
     private static let restFraction = 0.3
 
-    static func normalized(_ level: Double?) -> Double? {
-        level.map { $0.isFinite ? min(max($0, 0), 1) : 0 }
-    }
-
     static func height(level: Double?, size: EarsSize) -> CGFloat {
-        guard let level = normalized(level) else { return size.flatHeight }
+        guard let level = SoundLevel.normalized(level) else { return size.flatHeight }
         return size.maxHeight * (restFraction + (1 - restFraction) * level)
     }
 

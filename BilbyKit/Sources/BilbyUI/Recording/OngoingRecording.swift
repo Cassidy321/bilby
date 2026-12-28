@@ -26,7 +26,7 @@ final class OngoingRecording {
         static let stopped = Levels(voice: nil, call: nil)
 
         static func shown(_ level: Float?) -> Double {
-            level.flatMap { EarMotion.normalized((20 * log10(Double($0)) + 60) / 50) } ?? 0
+            level.flatMap { SoundLevel.normalized((20 * log10(Double($0)) + 60) / 50) } ?? 0
         }
     }
 
@@ -41,6 +41,7 @@ final class OngoingRecording {
     private(set) var stopReason: Recording.StopReason?
     private(set) var seconds = 0
     private(set) var levels = Levels()
+    private(set) var wave = WaveHistory()
     private(set) var isOpening = true
     private(set) var call = Call.none
     private(set) var disk = Disk()
@@ -86,6 +87,7 @@ final class OngoingRecording {
     func stop(_ reason: Recording.StopReason) {
         stopReason = reason
         levels = .stopped
+        wave.stop(at: .now)
         isCallRecorded = false
         reportedAlerts = []
     }
@@ -93,13 +95,13 @@ final class OngoingRecording {
     func mute() {
         mutedSince = clockStart.addingTimeInterval(duration)
         awaitsVoice = false
-        levels.voice = nil
+        showLevels(Levels(voice: nil, call: levels.call))
     }
 
     func unmute() {
         mutedSince = nil
         awaitsVoice = true
-        levels.voice = 0
+        showLevels(Levels(voice: 0, call: levels.call))
     }
 
     func show(_ status: CallStatus) {
@@ -113,9 +115,15 @@ final class OngoingRecording {
         isCallRecorded = wasCallHeard && status.callLevel != nil
         isOpening = isOpening && (voice == .opening || isMuted && status.callLevel == nil)
         reportedAlerts = RecordingAlert.worstFirst(in: status, from: clockStart)
-        levels = Levels(
-            voice: isMuted || isVoiceLost ? nil : Levels.shown(status.microphoneLevel),
-            call: Levels.shown(status.callLevel))
+        showLevels(
+            Levels(
+                voice: isMuted || isVoiceLost ? nil : Levels.shown(status.microphoneLevel),
+                call: Levels.shown(status.callLevel)))
+    }
+
+    private func showLevels(_ next: Levels) {
+        levels = next
+        wave.record(voice: next.voice, call: next.call, at: .now)
     }
 
     func voiceCameBack(in status: CallStatus) -> Bool {
