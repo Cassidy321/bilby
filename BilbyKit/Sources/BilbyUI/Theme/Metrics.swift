@@ -59,23 +59,27 @@ enum ReaderSize {
 }
 
 enum PlayerSize {
-    static let radius: CGFloat = 14
+    static let height: CGFloat = 50
+    static let minWidth: CGFloat = 388
+    static let narrowMargin: CGFloat = 16
     static let bottom: CGFloat = 16
     static let room: CGFloat = 84
-    static let fade: CGFloat = 46
+    static let fade = room
     static let host: CGFloat = 140
     static let aboveGap: CGFloat = 10
-    static let noticeHeight: CGFloat = 48
-    static let button = CGSize(width: 32, height: 30)
+    static let button: CGFloat = 30
+    static let playButton: CGFloat = 32
+    static let outlinedButton: CGFloat = 24
     static let speedWidth: CGFloat = 44
     static let volumeBar = CGSize(width: 34, height: 132)
     static let volumeInset: CGFloat = 16
     static let scrubber: CGFloat = 18
-    static let track: CGFloat = 5
-    static let hoveredTrack: CGFloat = 7
-    static let knob: CGFloat = 11
+    static let minScrubber: CGFloat = 90
+    static let track: CGFloat = 4
+    static let hoveredTrack: CGFloat = 6
+    static let knob: CGFloat = 13
     static let dash: CGFloat = 3
-    static let trackInset: CGFloat = 6
+    static let trackInset: CGFloat = 7
 }
 
 enum CardSize {

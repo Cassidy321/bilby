@@ -70,12 +70,9 @@ final class PlayerTrackView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         bar.masksToBounds = true
-        bar.cornerRadius = 3
         played.anchorPoint = CGPoint(x: 0, y: 0.5)
-        played.borderWidth = 1
-        knob.bounds = CGRect(x: 0, y: 0, width: PlayerSize.knob + 4, height: PlayerSize.knob + 4)
+        knob.bounds = CGRect(x: 0, y: 0, width: PlayerSize.knob, height: PlayerSize.knob)
         knob.cornerRadius = knob.bounds.width / 2
-        knob.borderWidth = 2
         for part in [groove, played, holes] { bar.addSublayer(part) }
         layer?.addSublayer(bar)
         layer?.addSublayer(knob)
@@ -146,16 +143,13 @@ final class PlayerTrackView: NSView {
     private func draw() {
         let height = isHovered ? PlayerSize.hoveredTrack : PlayerSize.track
         bar.frame = CGRect(x: PlayerSize.trackInset, y: bounds.midY - height / 2, width: width, height: height)
+        bar.cornerRadius = height / 2
         groove.frame = bar.bounds
         holes.frame = bar.bounds
-        let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        groove.opacity = isDark ? 1 : Float(BarTrack.lightOpacity)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            groove.backgroundColor = NSColor(resource: .track).cgColor
+            groove.backgroundColor = NSColor.playerTrack.cgColor
             played.backgroundColor = NSColor(resource: .saffron).cgColor
-            played.borderColor = NSColor(resource: .accentBorder).cgColor
-            knob.backgroundColor = NSColor(resource: .text).cgColor
-            knob.borderColor = NSColor.playerSurface.cgColor
+            knob.backgroundColor = NSColor(resource: .switchKnob).cgColor
         }
         drawGaps()
         movePlayhead()
@@ -174,8 +168,8 @@ final class PlayerTrackView: NSView {
             hole.lineWidth = PlayerSize.dash
             hole.lineDashPattern = [NSNumber(value: PlayerSize.dash), NSNumber(value: PlayerSize.dash)]
             effectiveAppearance.performAsCurrentDrawingAppearance {
-                hole.backgroundColor = NSColor.playerSurface.cgColor
-                hole.strokeColor = NSColor(resource: .warnInk).cgColor
+                hole.backgroundColor = NSColor(resource: .stage).cgColor
+                hole.strokeColor = NSColor(resource: .stageWarn).cgColor
             }
             return hole
         }
@@ -259,8 +253,17 @@ final class PlayerTrackView: NSView {
 }
 
 extension NSColor {
-    static let playerSurface = NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(resource: .bgRaised) : NSColor(resource: .bgPanel)
+    static let playerTrack = playerLine(opacity: 0.2)
+    static let playerOutline = playerLine(opacity: 0.22)
+
+    private static func playerLine(opacity: CGFloat) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var line = NSColor(resource: .onStage)
+            appearance.performAsCurrentDrawingAppearance {
+                let separator = NSColor(resource: .stageSeparator).usingColorSpace(.sRGB)
+                line = line.withAlphaComponent(max(opacity, separator?.alphaComponent ?? 0))
+            }
+            return line
+        }
     }
 }

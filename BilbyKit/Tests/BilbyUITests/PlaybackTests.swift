@@ -415,6 +415,32 @@ struct PlaybackTests {
         #expect(abs(track.playhead - 114) < 0.001)
     }
 
+    @Test(arguments: [600.0, 11_000])
+    func theTrackKeepsItsPlaceWhileTheTimeGrows(length: TimeInterval) async throws {
+        let id = try await stage.oneMeeting(length: length)
+        let host = NSHostingView(rootView: PlayerBar(playback: playback, meetings: meetings, id: id))
+        host.frame = CGRect(x: 0, y: 0, width: PlayerSize.minWidth, height: PlayerSize.height)
+        func track() throws -> CGRect {
+            host.layoutSubtreeIfNeeded()
+            let track = try #require(Self.track(in: host))
+            return track.convert(track.bounds, to: host)
+        }
+
+        let start = try track()
+        #expect(start.width >= PlayerSize.minScrubber)
+        playback.move(to: length)
+        #expect(try track() == start)
+    }
+
+    private static func track(in view: NSView) -> PlayerTrackView? {
+        view as? PlayerTrackView ?? view.subviews.lazy.compactMap(track).first
+    }
+
+    @Test(arguments: [(420.0, 16.0), (450, 31), (476, 44), (900, 44)])
+    func aNarrowPageGivesItsMarginsToThePlayer(width: CGFloat, margin: CGFloat) {
+        #expect(PlayerHost.margin(in: width) == margin)
+    }
+
     @Test func playingAfterTheEndStartsOver() async throws {
         let id = try await stage.oneMeeting()
 

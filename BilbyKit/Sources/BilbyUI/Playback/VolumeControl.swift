@@ -193,27 +193,23 @@ final class VolumePanel: AnchoredPanel {
 
 struct VolumeBar: View {
     let playback: PlaybackModel
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { area in
             let travel = max(0, area.size.height - PlayerSize.volumeInset * 2)
             let filled = travel * playback.volume
-            let knob = PlayerSize.knob + 4
             ZStack(alignment: .bottom) {
                 Capsule()
-                    .fill(Color(.track).opacity(colorScheme == .light ? BarTrack.lightOpacity : 1))
+                    .fill(Color(nsColor: .playerTrack))
                     .frame(width: PlayerSize.track, height: travel)
                 Capsule()
                     .fill(Color(.saffron))
-                    .overlay { Capsule().strokeBorder(Color(.accentBorder)) }
                     .frame(width: PlayerSize.track, height: filled)
                     .opacity(filled > 0 ? 1 : 0)
                 Circle()
-                    .fill(Color(.text))
-                    .overlay { Circle().strokeBorder(Color(.bgPanel), lineWidth: 2) }
-                    .frame(width: knob, height: knob)
-                    .offset(y: knob / 2 - filled)
+                    .fill(Color(.switchKnob))
+                    .frame(width: PlayerSize.knob, height: PlayerSize.knob)
+                    .offset(y: PlayerSize.knob / 2 - filled)
             }
             .padding(.vertical, PlayerSize.volumeInset)
             .frame(width: area.size.width, height: area.size.height)
@@ -224,7 +220,7 @@ struct VolumeBar: View {
                         volume: Self.volume(at: drag.location.y - PlayerSize.volumeInset, travel: travel))
                 })
         }
-        .background { MenuBackground() }
+        .background { MenuBackground(isOnStage: true) }
         .accessibilityRepresentation {
             Slider(value: level, in: 0...1, step: PlaybackModel.volumeStep) {
                 Text("Volume", bundle: .module)
