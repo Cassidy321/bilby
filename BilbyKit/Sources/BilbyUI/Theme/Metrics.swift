@@ -113,6 +113,7 @@ enum IconSize {
     static let permission: CGFloat = 17
     static let large: CGFloat = 18
     static let slot: CGFloat = 16
+    static let tile: CGFloat = 26
     static let aboveBaseline: CGFloat = 4.5
 }
 

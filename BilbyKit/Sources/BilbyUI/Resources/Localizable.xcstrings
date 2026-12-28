@@ -5373,12 +5373,12 @@
         }
       }
     },
-    "Today · %@" : {
+    "Today" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aujourd’hui · %@"
+            "value" : "Aujourd’hui"
           }
         }
       }
@@ -6073,12 +6073,12 @@
         }
       }
     },
-    "Yesterday · %@" : {
+    "Yesterday" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hier · %@"
+            "value" : "Hier"
           }
         }
       }
