@@ -70,10 +70,10 @@ private struct PlayerControls: View {
                 .padding(.horizontal, 18 - PlayerSize.trackInset)
             HStack(spacing: Spacing.space1) {
                 stepButton(
-                    .back, symbol: "gobackward.5", label: localized("Back 5 s"), help: localized("Back 5 s (⌥←)"))
+                    .back, icon: .back5, label: localized("Back 5 s"), help: localized("Back 5 s (⌥←)"))
                 PlayButton(playback: playback)
                 stepButton(
-                    .forward, symbol: "goforward.5", label: localized("Forward 5 s"),
+                    .forward, icon: .forward5, label: localized("Forward 5 s"),
                     help: localized("Forward 5 s (⌥→)"))
                 SpeedButton(playback: playback)
                     .fixedSize()
@@ -92,13 +92,12 @@ private struct PlayerControls: View {
     }
 
     private func stepButton(
-        _ command: PlaybackCommand, symbol: String, label: String, help: String
+        _ command: PlaybackCommand, icon: ImageResource, label: String, help: String
     ) -> some View {
         Button {
             playback.perform(command)
         } label: {
-            Image(systemName: symbol)
-                .icon(15)
+            Icon(icon, side: IconSize.large)
         }
         .foregroundStyle(Color(.text))
         .buttonStyle(.player)
@@ -112,8 +111,7 @@ private struct PlayButton: View {
 
     var body: some View {
         Button(action: playback.toggle) {
-            Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                .icon(15)
+            Icon(playback.isPlaying ? .pause : .play, side: IconSize.large)
         }
         .foregroundStyle(Color(.text))
         .buttonStyle(.player)
@@ -160,9 +158,7 @@ struct VolumeButton: View {
 
     var body: some View {
         Button(action: showBar) {
-            Image(systemName: Self.symbol(for: playback.volume), variableValue: playback.volume)
-                .icon(15)
-                .frame(width: PlayerSize.volumeIcon)
+            Icon(Self.icon(for: playback.volume), side: IconSize.large)
         }
         .foregroundStyle(Color(.text))
         .buttonStyle(.player(isOpen: bar.isOpen))
@@ -180,8 +176,8 @@ struct VolumeButton: View {
         }
     }
 
-    nonisolated static func symbol(for volume: Double) -> String {
-        volume > 0 ? "speaker.wave.3.fill" : "speaker.slash.fill"
+    nonisolated static func icon(for volume: Double) -> ImageResource {
+        volume > 0.5 ? .volume : volume > 0 ? .volumeLow : .volumeOff
     }
 
     private func showBar() {

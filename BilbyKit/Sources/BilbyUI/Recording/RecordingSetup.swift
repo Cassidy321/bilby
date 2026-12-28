@@ -24,7 +24,7 @@ struct RecordingSetup: View {
                     .padding(.bottom, 14)
                 Hairline()
                 PermissionRow(
-                    symbol: "mic", title: Text("Microphone", bundle: .module),
+                    icon: .microphone, title: Text("Microphone", bundle: .module),
                     note: permissions.microphone == .denied
                         ? Text("Bilby doesn’t have access to the microphone.", bundle: .module)
                         : Text("For your voice.", bundle: .module),
@@ -32,7 +32,7 @@ struct RecordingSetup: View {
                 ) { microphoneAnswer }
                 Hairline()
                 PermissionRow(
-                    symbol: "speaker.wave.2", title: Text("Call audio", bundle: .module),
+                    icon: .speaker, title: Text("Call audio", bundle: .module),
                     note: permissions.hasAskedForCallAudio
                         ? Text("If you said no, Bilby will tell you during the call.", bundle: .module)
                         : Text(
@@ -85,9 +85,7 @@ struct RecordingSetup: View {
             switch permissions.microphone {
             case .granted:
                 HStack(spacing: 5) {
-                    Image(systemName: "checkmark")
-                        .icon(IconSize.checkmark, weight: .semibold)
-                        .accessibilityHidden(true)
+                    Icon(.check, side: IconSize.small)
                     Text("Allowed", bundle: .module)
                 }
                 .textStyle(.small)
@@ -175,7 +173,7 @@ struct RecordLabel: View {
 }
 
 private struct PermissionRow<Answer: View>: View {
-    let symbol: String
+    let icon: ImageResource
     let title: Text
     let note: Text
     var isRefused = false
@@ -183,12 +181,10 @@ private struct PermissionRow<Answer: View>: View {
 
     var body: some View {
         HStack(spacing: Spacing.space3) {
-            Image(systemName: symbol)
-                .icon(15)
+            Icon(icon, side: IconSize.permission)
                 .foregroundStyle(Color(.text2))
                 .frame(width: 20)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 title
                     .textStyle(.strong)

@@ -187,10 +187,10 @@ private struct RowStatusLabel: View {
             case .plain:
                 text(.now)
             case .warning:
-                StatusIcon(badge: .warning)
+                StatusIcon(badge: .warning, side: IconSize.small)
                 text(.now)
             case .failure:
-                StatusIcon(badge: .failure)
+                StatusIcon(badge: .failure, side: IconSize.small)
                 text(.now)
             }
         }
@@ -219,7 +219,7 @@ private struct GhostRows: View {
             more(hover.accepted.count - FileHover.shownFiles)
             ForEach(hover.refused.prefix(FileHover.shownRefusals)) { file in
                 GhostRow(title: file.name, isRefused: true) {
-                    StatusIcon(badge: .warning)
+                    StatusIcon(badge: .warning, side: IconSize.small)
                     text(localized("\(file.kind): neither audio nor video"))
                 }
             }

@@ -392,9 +392,7 @@ private struct CopyButton: View {
             meetings.copyTranscript(of: meeting.id)
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                    .icon(IconSize.small)
-                    .frame(width: IconSize.small)
+                Icon(isCopied ? .check : .copy, side: IconSize.regular)
                 if showsLabel {
                     ZStack(alignment: .leading) {
                         Text("Copy", bundle: .module)
@@ -420,8 +418,7 @@ private struct MoreButton: View {
 
     var body: some View {
         Button(action: showMenu) {
-            Image(systemName: "ellipsis")
-                .icon(IconSize.regular, weight: .semibold)
+            Icon(.more, side: IconSize.regular)
         }
         .buttonStyle(.bilbyIcon(width: ControlHeight.regular, height: ControlHeight.small))
         .background { if menu.isOpen { RoundedRectangle(cornerRadius: Radius.control).fill(Color(.bgHover)) } }
@@ -447,23 +444,23 @@ enum MeetingMenu {
     static func entries(meetings: MeetingsModel, meeting: Meeting, navigation: AppNavigation) -> [MenuEntry] {
         [
             .item(
-                MenuItem(title: localized("Rename"), symbol: "pencil", isEnabled: meetings.canRename(meeting)) {
+                MenuItem(title: localized("Rename"), icon: .pencil, isEnabled: meetings.canRename(meeting)) {
                     meetings.startRenaming(meeting.id)
                 }),
             .item(
                 MenuItem(
-                    title: localized("Transcribe Again"), symbol: "arrow.clockwise",
+                    title: localized("Transcribe Again"), icon: .retry,
                     isEnabled: meetings.canRetranscribe(meeting)
                 ) { meetings.retranscribe(meeting.id, navigation: navigation) }),
             .item(
                 MenuItem(
-                    title: localized("Show in Finder"), symbol: "folder", shortcut: "⇧⌘R",
+                    title: localized("Show in Finder"), icon: .folder, shortcut: "⇧⌘R",
                     isEnabled: meetings.jobs[meeting.id]?.isImporting != true
                 ) { meetings.showInFinder(meeting.id) }),
             .separator,
             .item(
                 MenuItem(
-                    title: localized("Delete"), symbol: "trash", shortcut: "⌘⌫"
+                    title: localized("Delete"), icon: .trash, shortcut: "⌘⌫"
                 ) {
                     meetings.moveToTrash(meeting.id)
                 }),

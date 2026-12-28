@@ -750,8 +750,7 @@ private struct StartHere: View {
     var body: some View {
         let label = localized("Play from \(Wording.position(start))")
         Button(action: play) {
-            Image(systemName: "play.fill")
-                .icon(IconSize.chevron)
+            Icon(.play, side: IconSize.small)
         }
         .buttonStyle(.bilbyIcon(width: ReaderSize.startHere, height: ReaderSize.startHere))
         .help(label)

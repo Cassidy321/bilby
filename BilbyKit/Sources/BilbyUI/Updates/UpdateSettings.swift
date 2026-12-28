@@ -41,10 +41,8 @@ struct UpdateSettings: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
             case .warning:
                 StatusIcon(badge: .warning)
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
             case .failure:
                 StatusIcon(badge: .failure)
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
             case nil:
                 EmptyView()
             }

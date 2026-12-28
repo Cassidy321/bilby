@@ -9,8 +9,7 @@ struct EngineButton: View {
     var body: some View {
         Button(action: showMenu) {
             HStack(spacing: 9) {
-                Image(systemName: "waveform")
-                    .icon(IconSize.regular)
+                Icon(.waveform, side: IconSize.regular)
                     .foregroundStyle(Color(.text2))
                     .frame(width: IconSize.slot)
                 Text(engines.defaultEngine?.name ?? localized("No engine"))
@@ -22,10 +21,8 @@ struct EngineButton: View {
                 if let badge = status?.badge {
                     StatusIcon(badge: badge)
                 }
-                Image(systemName: "chevron.up.chevron.down")
-                    .icon(IconSize.chevron, weight: .medium)
+                Icon(.chevronsUpDown, side: IconSize.chooser)
                     .foregroundStyle(Color(.text3))
-                    .frame(width: IconSize.small)
             }
         }
         .buttonStyle(HoverButtonStyle(height: ControlHeight.engineButton, padding: 10, isOpen: menu.isOpen))
@@ -83,20 +80,20 @@ enum EngineMenu {
         }
         entries.append(
             .item(
-                MenuItem(title: localized("Add an Engine…"), symbol: "plus", isEnabled: canEdit) {
+                MenuItem(title: localized("Add an Engine…"), icon: .plus, isEnabled: canEdit) {
                     navigation.addEngine()
                 }))
         if !choices.isEmpty {
             entries.append(
                 .item(
-                    MenuItem(title: localized("Manage Engines…"), symbol: "waveform") {
+                    MenuItem(title: localized("Manage Engines…"), icon: .waveform) {
                         navigation.openSettings(.engines)
                     }))
         }
         return entries + [
             .separator,
             .item(
-                MenuItem(title: localized("Settings…"), symbol: "slider.horizontal.3", shortcut: "⌘,") {
+                MenuItem(title: localized("Settings…"), icon: .sliders, shortcut: "⌘,") {
                     navigation.openSettings()
                 }),
         ]

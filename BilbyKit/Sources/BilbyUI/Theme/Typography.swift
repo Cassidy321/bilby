@@ -48,9 +48,3 @@ extension View {
         font(style.font).tracking(style.tracking)
     }
 }
-
-extension Image {
-    func icon(_ size: CGFloat, weight: Font.Weight = .regular) -> some View {
-        font(.system(size: size, weight: weight)).imageScale(.medium)
-    }
-}

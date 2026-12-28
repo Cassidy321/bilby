@@ -62,8 +62,8 @@ struct SettingsSheet: View {
                 spoken: title
             ) {
                 VStack(spacing: 2) {
-                    row(.general, symbol: "slider.horizontal.3")
-                    row(.engines, symbol: "waveform")
+                    row(.general, icon: .sliders)
+                    row(.engines, icon: .waveform)
                 }
             }
             Spacer(minLength: 0)
@@ -82,16 +82,15 @@ struct SettingsSheet: View {
         }
     }
 
-    private func row(_ target: SettingsTab, symbol: String) -> some View {
-        SectionRow(title: title(of: target), symbol: symbol, isSelected: tab == target) {
+    private func row(_ target: SettingsTab, icon: ImageResource) -> some View {
+        SectionRow(title: title(of: target), icon: icon, isSelected: tab == target) {
             navigation.openSettings(target)
         }
     }
 
     private var closeButton: some View {
         Button(action: navigation.closeSettings) {
-            Image(systemName: "xmark")
-                .icon(IconSize.small, weight: .medium)
+            Icon(.close, side: IconSize.small)
         }
         .buttonStyle(.bilbyIcon)
         .keyboardShortcut(.cancelAction)

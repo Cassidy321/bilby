@@ -142,22 +142,20 @@ enum StatusBadge {
 
 struct StatusIcon: View {
     let badge: StatusBadge
+    var side = IconSize.regular
 
     var body: some View {
         Group {
             switch badge {
             case .testing:
                 Spinner()
+                    .centeredOnCapitals()
             case .warning:
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .icon(IconSize.small)
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color(.onAccent), Color(.warnInk))
+                Icon(.warning, side: side)
+                    .foregroundStyle(Color(.warnInk))
             case .failure:
-                Image(systemName: "exclamationmark.circle.fill")
-                    .icon(IconSize.small)
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color(.onStop), Color(.dangerInk))
+                Icon(.failure, side: side)
+                    .foregroundStyle(Color(.dangerInk))
             }
         }
         .accessibilityHidden(true)

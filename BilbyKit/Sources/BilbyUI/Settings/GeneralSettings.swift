@@ -74,7 +74,6 @@ private struct NoticesSetting: View {
             if notices.tellsTranscriptions, notices.permission == .denied {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     StatusIcon(badge: .warning)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                     Caption("Bilby’s notifications are turned off on your Mac.")
                 }
                 Button(action: MacSettings.notifications.open) {

@@ -94,8 +94,7 @@ private struct BandLine: View {
             if let alert = recording.alert, let text = RecordingText.short(alert) {
                 HStack(spacing: 5) {
                     if let badge = alert.badge {
-                        StatusIcon(badge: badge)
-                            .frame(width: IconSize.small)
+                        StatusIcon(badge: badge, side: IconSize.small)
                     }
                     ViewThatFits(in: .horizontal) {
                         Text(text)
@@ -108,10 +107,8 @@ private struct BandLine: View {
                 .accessibilityLabel("\(text), \(recording.title)")
             } else if recording.isMuted, !recording.isStopping {
                 HStack(spacing: 5) {
-                    Image(systemName: "mic.slash")
-                        .icon(IconSize.small)
+                    Icon(.microphoneOff, side: IconSize.small)
                         .foregroundStyle(Color(.text2))
-                        .frame(width: IconSize.small)
                     Text("Your voice is muted", bundle: .module)
                         .textStyle(.smallStrong)
                         .foregroundStyle(Color(.text))

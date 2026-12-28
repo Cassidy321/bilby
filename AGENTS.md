@@ -33,6 +33,7 @@ Run the lint before every commit. CI fails on any lint warning.
 - User-facing strings go through the String Catalog, French and English.
 - Colors come from `BilbyKit/Sources/BilbyUI/Resources/Colors.xcassets`, generated from the design tokens. Use the generated symbols (`Color(.text2)`), never a color literal or a name string. Do not edit a colorset by hand.
 - What names something (titles, row titles, voice names, buttons) is set in Bilby Rounded, what is read in the system font (ADR 8). Use `textStyle(_:)`, or `RoundedFont` where AppKit needs an `NSFont`, never `Font.custom` or a font name. `scripts/fonts/subset.py` makes the files; their license ships from `BilbyUI/Licenses`.
+- Icons are MingCute files in `BilbyUI/Resources/Icons.xcassets`, never SF Symbols (ADR 9). Draw one with `Icon(.trash, side: IconSize.regular)`, by its generated symbol. `Icon` is hidden from VoiceOver: a button with no text needs an `accessibilityLabel`. A new file comes unmodified from the MingCute repository and joins the list in `IconTests`.
 - Controls are ours: use `BilbyUI`'s `Controls`, `Menus` and `Lists`, with the sizes in `Theme`, rather than a native `Picker`, `Menu`, `List` or bordered button. Windows, sheets and the menu bar stay native.
 - Engines are never hardcoded: no provider name in code paths, only the configured URL, key and model.
 

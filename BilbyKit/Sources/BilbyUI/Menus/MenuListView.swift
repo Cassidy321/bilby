@@ -224,12 +224,10 @@ private struct MenuRow: View {
         ZStack {
             Color.clear
             if item.isChecked {
-                Image(systemName: "checkmark")
-                    .icon(IconSize.checkmark, weight: .semibold)
+                Icon(.check, side: IconSize.small)
                     .foregroundStyle(Color(.text))
-            } else if let symbol = item.symbol {
-                Image(systemName: symbol)
-                    .icon(IconSize.small)
+            } else if let icon = item.icon {
+                Icon(icon, side: IconSize.regular)
                     .foregroundStyle(Color(.text2))
             }
         }

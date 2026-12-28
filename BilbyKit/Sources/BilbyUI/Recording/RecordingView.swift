@@ -175,9 +175,7 @@ private struct MuteButton: View {
             if !NSApp.currentEvent.isKeyRepeat { model.toggleMute() }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: isMuted ? "mic.slash" : "mic")
-                    .icon(IconSize.small)
-                    .frame(width: IconSize.small)
+                Icon(isMuted ? .microphoneOff : .microphone, side: IconSize.regular)
                 isMuted ? Text("Unmute my voice", bundle: .module) : Text("Mute my voice", bundle: .module)
             }
         }
