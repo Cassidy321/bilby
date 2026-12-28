@@ -10,15 +10,11 @@ public struct Ears: View {
     public init(
         voice: Double?, call: Double?, size: EarsSize, isInCall: Bool = true, isVoiceMuted: Bool = false
     ) {
-        self.voice = EarMotion.normalized(voice)
-        self.call = EarMotion.normalized(call)
+        self.voice = SoundLevel.normalized(voice)
+        self.call = SoundLevel.normalized(call)
         self.size = size
         self.isInCall = isInCall
         self.isVoiceMuted = isVoiceMuted
-    }
-
-    private var voiceName: String {
-        isVoiceMuted ? localized("muted") : EarLevel(voice).name
     }
 
     public var body: some View {
@@ -30,11 +26,7 @@ public struct Ears: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Levels", bundle: .module))
-        .accessibilityValue(
-            isInCall
-                ? Text("your voice: \(voiceName), the call: \(EarLevel(call).name)", bundle: .module)
-                : Text("your voice: \(voiceName), Mac audio: \(EarLevel(call).name)", bundle: .module)
-        )
+        .accessibilityValue(SoundLevel.spoken(voice: voice, call: call, isInCall: isInCall, isVoiceMuted: isVoiceMuted))
         .accessibilityAddTraits(.updatesFrequently)
     }
 }

@@ -1,6 +1,6 @@
-import Foundation
+import SwiftUI
 
-enum EarLevel: Equatable {
+enum SoundLevel: Equatable {
     case absent
     case silent
     case low
@@ -8,7 +8,7 @@ enum EarLevel: Equatable {
     case high
 
     init(_ level: Double?) {
-        guard let level = EarMotion.normalized(level) else {
+        guard let level = Self.normalized(level) else {
             self = .absent
             return
         }
@@ -18,6 +18,18 @@ enum EarLevel: Equatable {
         case ..<0.67: self = .medium
         default: self = .high
         }
+    }
+
+    static func normalized(_ level: Double?) -> Double? {
+        level.map { $0.isFinite ? min(max($0, 0), 1) : 0 }
+    }
+
+    static func spoken(voice: Double?, call: Double?, isInCall: Bool, isVoiceMuted: Bool) -> Text {
+        let voiceName = isVoiceMuted ? localized("muted") : SoundLevel(voice).name
+        let callName = SoundLevel(call).name
+        return isInCall
+            ? Text("your voice: \(voiceName), the call: \(callName)", bundle: .module)
+            : Text("your voice: \(voiceName), Mac audio: \(callName)", bundle: .module)
     }
 
     var name: String {

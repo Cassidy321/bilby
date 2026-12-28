@@ -393,6 +393,7 @@ struct RecordingModelTests {
         }
         try await wait { recording.isStopping }
         #expect(recording.levels == .stopped)
+        #expect(recording.wave.isStopped)
         #expect(said.withLock { $0.last } == RecordingText.stoppedForSpace)
 
         let count = said.withLock { $0.count }
@@ -638,6 +639,7 @@ struct RecordingModelTests {
         #expect(recording.voice == .muted(since: since))
         #expect(recording.levels.voice == nil)
         #expect(recording.levels.call != nil)
+        #expect(recording.wave.latest == WaveHistory.Bar(voice: nil, call: recording.levels.call))
         #expect(recorder.mutes.isEmpty)
         #expect(said.withLock { $0.last } == localized("Your voice is muted. The call is still being recorded."))
 
@@ -650,6 +652,7 @@ struct RecordingModelTests {
         try await wait { recording.seconds == 61 }
         #expect(recording.levels.voice == nil)
         #expect(recording.levels.call == OngoingRecording.Levels.shown(0.2))
+        #expect(recording.wave.latest == WaveHistory.Bar(voice: nil, call: OngoingRecording.Levels.shown(0.2)))
         #expect(!recording.isStopping)
         #expect(recorder.stops == 0)
 
@@ -658,6 +661,7 @@ struct RecordingModelTests {
         model.toggleMute()
         #expect(recording.voice == .heard(microphone: "Micro", since: nil))
         #expect(recording.levels.voice == 0)
+        #expect(recording.wave.latest.voice == 0)
         #expect(!isSaidToBeBack)
         try await wait { recorder.mutes == [true, false] }
         recorder.publish { $0.duration = 62 }
