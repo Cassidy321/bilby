@@ -145,13 +145,13 @@ public struct MainWindow: View {
             preferredColumns = chosen
             if chosen == .all { listWidth.hold() }
             columns = chosen
-            makeRoom(for: chosen)
+            Task { makeRoom() }
         }
     }
 
-    private func makeRoom(for chosen: NavigationSplitViewVisibility) {
+    private func makeRoom() {
         guard let window, let screen = window.screen?.visibleFrame else { return }
-        let missing = ColumnFold.neededWidth(for: chosen, list: listWidth.preferred) - window.contentLayoutRect.width
+        let missing = ColumnFold.neededWidth(for: columns, list: listWidth.preferred) - window.contentLayoutRect.width
         guard missing > 0 else { return }
         var frame = window.frame
         frame.size.width = min(frame.width + missing, screen.width)
