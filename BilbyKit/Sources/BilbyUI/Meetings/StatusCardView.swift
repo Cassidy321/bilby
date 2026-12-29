@@ -101,7 +101,7 @@ struct CardTitle: View {
     let title: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.space2) {
             if let badge { StatusIcon(badge: badge) }
             Text(title)
                 .textStyle(.strong)

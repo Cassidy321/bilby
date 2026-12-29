@@ -19,9 +19,9 @@ struct RecordingSetup: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Two permissions before your first recording", bundle: .module)
-                    .textStyle(.column)
+                    .textStyle(.title)
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 20)
                 Hairline()
                 PermissionRow(
                     icon: .microphone, title: Text("Microphone", bundle: .module),
@@ -43,20 +43,20 @@ struct RecordingSetup: View {
                 Caption(
                     "macOS will ask you to confirm each one. You can change your mind in System Settings, Privacy & Security."
                 )
-                .padding(.top, 10)
+                .padding(.top, RecordingSize.permissionInset)
                 Text("Tell the people in the call that you’re recording it.", bundle: .module)
                     .textStyle(.body)
                     .padding(.top, 14)
                 actions
-                    .padding(.top, 20)
+                    .padding(.top, 18)
             }
             .foregroundStyle(Color(.text))
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: RecordingSize.setup)
+            .frame(maxWidth: RecordingSize.setup, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ReaderSize.margin)
-            .padding(.top, RecordingSize.setupTop)
+            .padding(.top, ReaderSize.top)
             .padding(.bottom, ReaderSize.bottom)
-            .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityElement(children: .contain)
@@ -92,7 +92,7 @@ struct RecordingSetup: View {
                 .foregroundStyle(Color(.text2))
             case .denied:
                 Button(action: MacSettings.microphone.open) { Text("Open Mac Settings…", bundle: .module) }
-                    .buttonStyle(.bilby(size: .small))
+                    .buttonStyle(.bilby)
                     .keyboardShortcut(shortcut(for: .microphone))
                     .focused($focus, equals: .microphone)
             case .notAsked, nil:
@@ -121,7 +121,7 @@ struct RecordingSetup: View {
         } label: {
             Text("Allow…", bundle: .module)
         }
-        .buttonStyle(.bilby(size: .small))
+        .buttonStyle(.bilby)
         .accessibilityLabel(spoken)
         .keyboardShortcut(shortcut(for: field))
         .disabled(permissions.waitingFor != nil)
@@ -137,8 +137,8 @@ struct RecordingSetup: View {
             Button(action: cancel) { Text("Cancel", bundle: .module) }
                 .buttonStyle(.bilby)
                 .keyboardShortcut(.cancelAction)
-            Button(action: record) { RecordLabel(isEnabled: isReady) }
-                .buttonStyle(.bilby(.primary))
+            Button(action: record) { RecordLabel() }
+                .buttonStyle(.bilby)
                 .keyboardShortcut(shortcut(for: .record))
                 .disabled(!isReady)
                 .focused($focus, equals: .record)
@@ -159,12 +159,10 @@ struct RecordingSetup: View {
 }
 
 struct RecordLabel: View {
-    var isEnabled = true
-
     var body: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(isEnabled ? Color(.record) : Color(.text3))
+                .fill(Color(.record))
                 .frame(width: RecordingSize.buttonDot, height: RecordingSize.buttonDot)
                 .accessibilityHidden(true)
             Text("Record", bundle: .module)
@@ -180,10 +178,10 @@ private struct PermissionRow<Answer: View>: View {
     @ViewBuilder let answer: Answer
 
     var body: some View {
-        HStack(spacing: Spacing.space3) {
+        HStack(spacing: Spacing.space2) {
             Icon(icon, side: IconSize.permission)
                 .foregroundStyle(Color(.text2))
-                .frame(width: 20)
+                .frame(width: 26, alignment: .leading)
                 .frame(maxHeight: .infinity, alignment: .top)
             VStack(alignment: .leading, spacing: 1) {
                 title
@@ -197,7 +195,7 @@ private struct PermissionRow<Answer: View>: View {
                 .fixedSize()
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, Spacing.space3)
+        .padding(.vertical, RecordingSize.permissionInset)
         .accessibilityElement(children: .contain)
     }
 }

@@ -73,6 +73,7 @@ struct MeetingList: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(days) { day in
                             header(day.date)
+                                .opacity(dropped?.dims(day.date, today: today) == true ? ListSize.dimmed : 1)
                             if let dropped, Calendar.current.isDate(day.date, inSameDayAs: today) {
                                 GhostRows(hover: dropped)
                             }
@@ -107,7 +108,7 @@ struct MeetingList: View {
             .foregroundStyle(Color(.text3))
             .lineLimit(1)
             .padding(.horizontal, 10)
-            .padding(.top, Spacing.space3)
+            .padding(.top, ListSize.dayTop)
             .padding(.bottom, 5)
             .accessibilityAddTraits(.isHeader)
     }
@@ -128,7 +129,7 @@ private struct MeetingRow: View {
                 RowStatusLabel(status: status)
             }
         }
-        .opacity(isDimmed ? 0.6 : 1)
+        .opacity(isDimmed ? ListSize.dimmed : 1)
     }
 }
 
@@ -193,16 +194,16 @@ private struct RowStatusLabel: View {
                 text(.now)
             case .failure:
                 StatusIcon(badge: .failure, side: IconSize.small)
-                text(.now)
+                text(.now, ink: .dangerInk)
             }
         }
     }
 
-    private func text(_ now: Date) -> some View {
+    private func text(_ now: Date, ink: ColorResource = .text2) -> some View {
         Text(status.text(now: now))
             .textStyle(.small)
             .monospacedDigit()
-            .foregroundStyle(Color(.text2))
+            .foregroundStyle(Color(ink))
             .lineLimit(1)
     }
 }
@@ -266,8 +267,11 @@ private struct GhostRow<Detail: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             let shape = RoundedRectangle(cornerRadius: Radius.row)
-            if !isRefused { shape.fill(Color(.bgSelected)) }
-            shape.strokeBorder(isRefused ? Color(.separator) : Color(.selectedLine))
+            if isRefused {
+                shape.strokeBorder(Color(.separator))
+            } else {
+                shape.fill(Color(.bgSelected))
+            }
         }
         .accessibilityElement(children: .combine)
     }

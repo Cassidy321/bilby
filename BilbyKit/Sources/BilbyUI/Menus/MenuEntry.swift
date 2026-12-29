@@ -8,7 +8,10 @@ struct MenuItem {
     var badge: (@MainActor () -> StatusBadge?)?
     var shortcut: String?
     var isEnabled = true
+    var isDestructive = false
     var perform: @MainActor () -> Void
+
+    var showsDanger: Bool { isDestructive && isEnabled }
 }
 
 enum MenuEntry {

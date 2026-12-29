@@ -461,7 +461,7 @@ enum MeetingMenu {
             .separator,
             .item(
                 MenuItem(
-                    title: localized("Delete"), icon: .trash, shortcut: "⌘⌫"
+                    title: localized("Delete"), icon: .trash, shortcut: "⌘⌫", isDestructive: true
                 ) {
                     meetings.moveToTrash(meeting.id)
                 }),
