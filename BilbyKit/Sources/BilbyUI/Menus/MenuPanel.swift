@@ -73,13 +73,19 @@ final class MenuPanel: AnchoredPanel {
 struct MenuBackground: View {
     var radius = Radius.menu
     var isOnStage = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var outline: ColorResource {
+        if isOnStage { return .stageSeparator }
+        return colorScheme == .dark ? .controlBorder : .separator
+    }
 
     var body: some View {
         RoundedRectangle(cornerRadius: radius)
             .fill(Color(isOnStage ? .stageRaised : .bgPanel))
             .overlay {
                 RoundedRectangle(cornerRadius: radius)
-                    .strokeBorder(Color(isOnStage ? .stageSeparator : .separator))
+                    .strokeBorder(Color(outline))
             }
     }
 }

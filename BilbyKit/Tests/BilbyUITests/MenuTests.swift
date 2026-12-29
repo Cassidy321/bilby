@@ -117,6 +117,12 @@ struct MenuTests {
         #expect(MenuPlacement.engineButton.frame(anchor: high, contentHeight: 250, screen: screen).maxY == 844)
     }
 
+    @Test(arguments: [(true, true, true), (true, false, false), (false, true, false), (false, false, false)])
+    func onlyAnItemThatDeletesAndCanBeChosenShowsDanger(isDestructive: Bool, isEnabled: Bool, showsDanger: Bool) {
+        let item = MenuItem(title: "A", isEnabled: isEnabled, isDestructive: isDestructive) {}
+        #expect(item.showsDanger == showsDanger)
+    }
+
     @Test func aMenuNeverLeavesTheScreen() {
         let right = CGRect(x: 1400, y: 500, width: 120, height: 26)
         #expect(MenuPlacement.field.frame(anchor: right, contentHeight: 64, screen: screen).maxX == 1440)

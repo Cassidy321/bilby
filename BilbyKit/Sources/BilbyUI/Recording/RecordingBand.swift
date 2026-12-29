@@ -9,7 +9,7 @@ struct RecordingBand: View {
     var body: some View {
         if let recording = model.current {
             Band(model: model, recording: recording, isFocused: listIsFocused)
-                .opacity(isDimmed ? 0.6 : 1)
+                .opacity(isDimmed ? ListSize.dimmed : 1)
                 .padding(.horizontal, Spacing.space2)
                 .padding(.top, BandSize.top)
                 .padding(.bottom, BandSize.bottom)

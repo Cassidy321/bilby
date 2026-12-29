@@ -10,7 +10,7 @@ struct ListFooter: View {
     var body: some View {
         VStack(spacing: 0) {
             Hairline()
-            VStack(spacing: 2) {
+            VStack(spacing: 6) {
                 if recording.current == nil, updates.showsLine, let offer = updates.offer,
                     let text = UpdateText.line(updates.stage, offer: offer)
                 {

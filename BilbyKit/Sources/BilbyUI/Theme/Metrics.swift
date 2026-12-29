@@ -24,6 +24,8 @@ enum Radius {
 enum ListSize {
     static let header: CGFloat = 40
     static let textInset: CGFloat = 18
+    static let dayTop: CGFloat = 15
+    static let dimmed = 0.6
 }
 
 enum RowPadding {
@@ -86,8 +88,8 @@ enum CardSize {
 }
 
 enum RecordingSize {
-    static let setup: CGFloat = 470
-    static let setupTop: CGFloat = 60
+    static let setup: CGFloat = 560
+    static let permissionInset: CGFloat = 13
     static let buttonDot: CGFloat = 8
     static let gap: CGFloat = 20
     static let shortWindow: CGFloat = 664

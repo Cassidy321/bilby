@@ -46,4 +46,8 @@ struct FileHover: Equatable {
     }
 
     var canDrop: Bool { !accepted.isEmpty }
+
+    func dims(_ day: Date, today: Date) -> Bool {
+        canDrop && !Calendar.current.isDate(day, inSameDayAs: today)
+    }
 }

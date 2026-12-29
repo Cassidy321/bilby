@@ -38,7 +38,7 @@ struct DeletedCard: View {
                 } label: {
                     Text("Delete Forever", bundle: .module)
                 }
-                .buttonStyle(.bilby)
+                .buttonStyle(.bilby(.danger))
                 .focused($focusedChoice, equals: .delete)
             }
             .disabled(!navigation.isMainWindowFree)

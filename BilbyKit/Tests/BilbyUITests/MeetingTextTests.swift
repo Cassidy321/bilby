@@ -158,6 +158,28 @@ struct MeetingTextTests {
         #expect(hover.refused.map(\.kind) == ["PDF", localized("File")])
     }
 
+    @Test func droppedFilesDimEveryDayButToday() throws {
+        let calendar = Calendar.current
+        let today = Date.now
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let audio = URL(filePath: "/tmp/a.m4a")
+        let document = URL(filePath: "/tmp/r.pdf")
+
+        for hover in [FileHover([audio]), FileHover([audio, document])] {
+            #expect(hover.dims(calendar.startOfDay(for: yesterday), today: today))
+            #expect(!hover.dims(calendar.startOfDay(for: today), today: today))
+        }
+        #expect(!FileHover([document]).dims(yesterday, today: today))
+    }
+
+    @Test func onlyDeletingShowsDangerInTheMeetingMenu() {
+        let meeting = Meeting(title: "A", createdAt: .now, origin: Origin(kind: .recorded))
+        let items = MeetingMenu.entries(meetings: model, meeting: meeting, navigation: AppNavigation())
+            .compactMap(\.item)
+
+        #expect(items.filter(\.showsDanger).map(\.title) == [localized("Delete")])
+    }
+
     @Test func theInvitationSaysWhereTheAudioGoes() {
         let engine = engine("Mini", at: "http://192.168.1.40:8000/v1")
         let file = URL(filePath: "/tmp/a.m4a")

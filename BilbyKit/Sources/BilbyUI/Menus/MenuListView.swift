@@ -201,7 +201,7 @@ private struct MenuRow: View {
             if showsIconSlot { iconSlot(item) }
             Text(item.title)
                 .textStyle(.body)
-                .foregroundStyle(Color(.text))
+                .foregroundStyle(item.showsDanger ? Color(.dangerInk) : Color(.text))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -228,7 +228,7 @@ private struct MenuRow: View {
                     .foregroundStyle(Color(.text))
             } else if let icon = item.icon {
                 Icon(icon, side: IconSize.regular)
-                    .foregroundStyle(Color(.text2))
+                    .foregroundStyle(item.showsDanger ? Color(.dangerInk) : Color(.text2))
             }
         }
         .frame(width: IconSize.slot, height: IconSize.slot)

@@ -23,7 +23,10 @@ struct UpdateLine: View {
                     .foregroundStyle(Color(.text3))
             }
         }
-        .buttonStyle(HoverButtonStyle(height: ControlHeight.large, padding: 10, isOpen: menu.isOpen))
+        .buttonStyle(
+            HoverButtonStyle(
+                height: ControlHeight.large, padding: 10, isOpen: menu.isOpen, restingFill: Color(.bgPress))
+        )
         .menuAnchor(menu)
         .onKeyPress(keys: [.upArrow, .downArrow]) { _ in
             showMenu()

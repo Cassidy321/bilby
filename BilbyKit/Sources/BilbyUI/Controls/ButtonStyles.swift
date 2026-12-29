@@ -104,8 +104,7 @@ struct BilbyButtonStyle: ButtonStyle {
             switch kind {
             case .quiet: .clear
             case .primary: isEnabled ? Color(.button) : Color(.bgSunken)
-            case .normal: Color(.bgRaised)
-            case .danger: isHovered && isEnabled ? Color(.bgPanel) : Color(.bgRaised)
+            case .normal, .danger: Color(.bgRaised)
             case .stop: Color(.stop)
             }
         }
@@ -117,7 +116,7 @@ struct BilbyButtonStyle: ButtonStyle {
             case .primary: return Color(.onButton).opacity(configuration.isPressed ? 0.24 : isHovered ? 0.12 : 0)
             case .normal, .quiet, .danger:
                 if configuration.isPressed { return Color(.bgPress) }
-                return isHovered && kind != .danger || isOpen ? Color(.bgHover) : .clear
+                return isHovered || isOpen ? Color(.bgHover) : .clear
             }
         }
 
@@ -168,6 +167,7 @@ struct HoverButtonStyle: ButtonStyle {
     var minWidth: CGFloat?
     var isOpen = false
     var isOn = false
+    var restingFill = Color.clear
 
     func makeBody(configuration: Configuration) -> some View {
         Surface(style: self, configuration: configuration)
@@ -192,7 +192,11 @@ struct HoverButtonStyle: ButtonStyle {
                 .padding(.horizontal, style.padding)
                 .frame(minWidth: style.minWidth)
                 .frame(height: style.height)
-                .background(fill, in: .rect(cornerRadius: Radius.row))
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: Radius.row)
+                    shape.fill(style.restingFill)
+                    shape.fill(fill)
+                }
                 .opacity(isEnabled ? 1 : 0.35)
                 .contentShape(.rect)
                 .pressableFocus(isFocused, radius: Radius.row, offset: 0)
