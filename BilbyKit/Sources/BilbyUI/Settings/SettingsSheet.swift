@@ -30,6 +30,7 @@ struct SettingsSheet: View {
         .frame(width: PanelSize.settings.width, height: PanelSize.settings.height)
         .background(Color(.bgPanel))
         .focusEffectDisabled()
+        .allowsQuitting()
         .sheet(item: dialog) { dialog in
             SettingsDialogView(dialog: dialog, meetings: meetings, navigation: navigation)
         }
@@ -131,6 +132,7 @@ struct SettingsDialogView: View {
                 LoseVoiceNamesSheet(meetings: meetings, id: id, navigation: navigation)
             }
         }
+        .allowsQuitting()
         .background(Color(.bgPanel))
         .focusEffectDisabled()
     }
