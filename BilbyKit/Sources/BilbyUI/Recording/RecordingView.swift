@@ -152,7 +152,7 @@ private struct RecordingState: View {
     }
 }
 
-private struct StageMark: View {
+struct StageMark: View {
     let recording: OngoingRecording
 
     var body: some View {
@@ -174,23 +174,6 @@ private struct StageMark: View {
             }
         }
         .frame(width: RecordingSize.stageDot, height: RecordingSize.stageDot)
-    }
-}
-
-struct RecordingMark: View {
-    let recording: OngoingRecording
-
-    var body: some View {
-        Group {
-            if recording.isStopping {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Color(.text3))
-            } else {
-                Circle()
-                    .fill(recording.isOpening ? Color(.text3) : Color(.record))
-            }
-        }
-        .frame(width: RecordingSize.dot, height: RecordingSize.dot)
     }
 }
 

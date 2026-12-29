@@ -11,7 +11,8 @@ struct RecordingBand: View {
             Band(model: model, recording: recording, isFocused: listIsFocused)
                 .opacity(isDimmed ? 0.6 : 1)
                 .padding(.horizontal, Spacing.space2)
-                .padding(.bottom, 6)
+                .padding(.top, BandSize.top)
+                .padding(.bottom, BandSize.bottom)
                 .id(recording.id)
         }
     }
@@ -27,14 +28,17 @@ private struct Band: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Spacing.space2) {
-                    RecordingMark(recording: recording)
+                    StageMark(recording: recording)
                         .accessibilityLabel(recording.isStopping ? "" : RecordingText.state(of: recording))
                     BandCounter(recording: recording)
-                    if !recording.isStopping { BandEars(recording: recording) }
+                    if !recording.isStopping {
+                        BandBars(recording: recording)
+                            .padding(.leading, 2)
+                    }
                 }
-                .frame(height: EarsSize.inline.maxHeight)
+                .frame(height: MiniBarsSize.tallest)
                 BandLine(recording: recording)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,22 +47,47 @@ private struct Band: View {
             .accessibilityAction(.default, model.open)
             if !isOpen, !recording.isStopping { BandStop(stop: model.stop) }
         }
-        .padding(.leading, 10)
-        .padding(.trailing, Spacing.space2)
-        .padding(.vertical, RowPadding.band)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: Radius.row)
-            shape.fill(Color(.bgSunken))
-            BandTint(recording: recording, shape: shape)
-            if isHovered, !isOpen { shape.fill(Color(.bgHover)) }
-            shape.strokeBorder(isOpen ? Color(.selectedLine) : Color(.separator), lineWidth: isOpen ? 1.5 : 1)
-        }
+        .padding(.horizontal, BandSize.paddingSide)
+        .padding(.top, BandSize.paddingTop)
+        .padding(.bottom, BandSize.paddingBottom)
+        .background { BandMaterial(isHovered: isHovered && !isOpen) }
+        .overlay { if isOpen { BandRing() } }
         .contentShape(.rect)
-        .focusRing(isFocused && isOpen, radius: Radius.row, offset: 0)
+        .focusRing(isFocused && isOpen, radius: Radius.row, offset: BandSize.focusOffset)
         .onHover { isHovered = $0 }
         .onTapGesture(perform: model.open)
         .help(recording.title)
         .accessibilityElement(children: .contain)
+    }
+}
+
+private struct BandMaterial: View {
+    let isHovered: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+        shape
+            .fill(Color(.stage))
+            .overlay {
+                if isHovered { shape.fill(Color(.stageControl)) }
+                shape.strokeBorder(Color(.stageSeparator))
+            }
+            .shadow(color: Color(.stage).opacity(0.14), radius: 7, y: 4)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct BandRing: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: Radius.row + BandSize.ring, style: .continuous)
+            .strokeBorder(Color(.bgList), lineWidth: BandSize.ring)
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.row + BandSize.ring, style: .continuous)
+                    .strokeBorder(Color(.text).opacity(0.5), lineWidth: BandSize.line)
+            }
+            .padding(-BandSize.ring)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -69,20 +98,19 @@ private struct BandCounter: View {
         Text(Wording.counter(recording.seconds))
             .textStyle(.strong)
             .monospacedDigit()
-            .foregroundStyle(Color(.text))
+            .foregroundStyle(Color(.onStage))
             .fixedSize()
             .accessibilityLabel(Wording.spokenLength(Double(recording.seconds)))
     }
 }
 
-private struct BandEars: View {
+private struct BandBars: View {
     let recording: OngoingRecording
 
     var body: some View {
-        Ears(
-            voice: recording.levels.voice, call: recording.levels.call, size: .inline, isVoiceMuted: recording.isMuted
-        )
-        .accessibilityHidden(true)
+        MiniBars(
+            level: MiniBarsShape.level(
+                voice: recording.levels.voice, call: recording.levels.call, isVoiceMuted: recording.isMuted))
     }
 }
 
@@ -92,47 +120,37 @@ private struct BandLine: View {
     var body: some View {
         Group {
             if let alert = recording.alert, let text = RecordingText.short(alert) {
+                let ink = alert.badge.map { Color($0 == .failure ? .stageDanger : .stageWarn) } ?? Color(.onStage)
                 HStack(spacing: 5) {
                     if let badge = alert.badge {
-                        StatusIcon(badge: badge, side: IconSize.small)
+                        Icon(badge == .failure ? .failure : .warning, side: IconSize.small)
                     }
                     ViewThatFits(in: .horizontal) {
                         Text(text)
                         Text(RecordingText.shortest(alert) ?? text)
                     }
                     .textStyle(.smallStrong)
-                    .foregroundStyle(Color(.text))
                 }
+                .foregroundStyle(ink)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(text), \(recording.title)")
             } else if recording.isMuted, !recording.isStopping {
                 HStack(spacing: 5) {
                     Icon(.microphoneOff, side: IconSize.small)
-                        .foregroundStyle(Color(.text2))
+                        .foregroundStyle(Color(.onStage2))
                     Text("Your voice is muted", bundle: .module)
                         .textStyle(.smallStrong)
-                        .foregroundStyle(Color(.text))
+                        .foregroundStyle(Color(.onStage))
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(localized("Your voice is muted")), \(recording.title)")
             } else {
                 Text(recording.isStopping ? RecordingText.state(of: recording) : recording.title)
                     .textStyle(.small)
-                    .foregroundStyle(Color(.text2))
+                    .foregroundStyle(Color(.onStage2))
             }
         }
         .lineLimit(1)
-    }
-}
-
-private struct BandTint: View {
-    let recording: OngoingRecording
-    let shape: RoundedRectangle
-
-    var body: some View {
-        if let alert = recording.alert, alert.kind.isSerious {
-            shape.fill(alert.badge == .failure ? Color(.dangerInk).opacity(0.1) : Color(.warnInk).opacity(0.12))
-        }
     }
 }
 
@@ -144,8 +162,11 @@ private struct BandStop: View {
             if !NSApp.currentEvent.isKeyRepeat { stop() }
         } label: {
             Text("Stop", bundle: .module)
+                .textStyle(.strong)
+                .lineLimit(1)
+                .fixedSize()
         }
-        .buttonStyle(.bilby(.stop, size: .small))
+        .buttonStyle(StageButtonStyle(kind: .smallStop))
         .help(Text("Stop Recording", bundle: .module))
         .accessibilityLabel(Text("Stop Recording", bundle: .module))
     }
