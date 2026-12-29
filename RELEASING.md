@@ -33,4 +33,5 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds, signs and no
 ## Every year
 
 - The Developer ID certificate and the App Store Connect API key stored in the `release` environment are still valid.
+- The `HOMEBREW_TAP_TOKEN` of the `release` environment is still valid: a fine-grained token limited to `Cassidy321/homebrew-tap`, with Contents set to read and write. The current one expires on 2027-12-29.
 - Sparkle is on its latest stable version.
