@@ -38,7 +38,7 @@ jobs:
       - name: Build
         run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Test
-        run: xcodebuild -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO test-without-building
+        run: ./scripts/ci/test.sh -project Bilby.xcodeproj -scheme Bilby -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Check that the app starts
         run: ./scripts/ci/check-start.sh "$DERIVED_DATA/Build/Products/Debug/Bilby.app"
 

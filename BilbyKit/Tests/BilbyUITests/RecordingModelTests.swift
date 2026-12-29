@@ -926,10 +926,8 @@ struct RecordingModelTests {
             body: RecordingText.stoppedForSpace, showsInFront: true, isSilent: true)
         #expect(center.posted == (isShown ? [] : [notice]))
         await meetings.read(meeting)
-        #expect(
-            meetings.notes(of: recording.id) == [
-                .outOfSpace(at: BilbyJSON.wholeSeconds(recording.startedAt).addingTimeInterval(meeting.duration))
-            ])
+        let end = try await store.recording(for: recording.id).startedAt.addingTimeInterval(meeting.duration)
+        #expect(meetings.notes(of: recording.id) == [.outOfSpace(at: end)])
     }
 
     @Test func turningTheSettingOnDuringACallAsksOnceItIsOver() async throws {
