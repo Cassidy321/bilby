@@ -370,7 +370,55 @@ struct MeetingsModelTests {
         #expect(model.meetings.map(\.title) == ["Running", "Waiting"])
         #expect(model.meetings.allSatisfy { $0.transcription.state == TranscriptionStatus.State.none })
         #expect(model.jobs.isEmpty)
-        #expect(model.selectedID == interrupted.id)
+        #expect(model.selectedID == nil)
+        #expect(model.meeting(interrupted.id) != nil)
+    }
+
+    @Test func launchOpensNoMeeting() async throws {
+        try await store.create(
+            Meeting(title: "Point", createdAt: .now, origin: .imported("p.m4a"), duration: 60))
+        #expect(model.showsNoMeeting)
+
+        await model.load()
+
+        #expect(model.meetings.count == 1)
+        #expect(model.selectedID == nil)
+        #expect(model.showsNoMeeting)
+    }
+
+    @Test(arguments: [true, false])
+    func aMeetingToReopenLeavesThePageBlankUntilTheListIsRead(isStillThere: Bool) async throws {
+        let asked = Meeting(title: "Asked", createdAt: .distantPast, origin: .imported("a.m4a"), duration: 60)
+        let newer = Meeting(title: "Newer", createdAt: .now, origin: .imported("n.m4a"), duration: 60)
+        for meeting in isStillThere ? [asked, newer] : [newer] { try await store.create(meeting) }
+        model.showAtNextLaunch(asked.id)
+
+        let client = EngineClient(session: StubProtocol.session())
+        let next = try Self.makeModel(
+            engines: engines, store: store, client: client, folder: folder, said: said, convert: conversions.convert,
+            notices: try .fake())
+        #expect(!next.showsNoMeeting)
+        await next.load()
+        #expect(next.selectedID == (isStillThere ? asked.id : nil))
+        #expect(next.showsNoMeeting != isStillThere)
+
+        let later = try Self.makeModel(
+            engines: engines, store: store, client: client, folder: folder, said: said, convert: conversions.convert,
+            notices: try .fake())
+        #expect(later.showsNoMeeting)
+    }
+
+    @Test(arguments: [true, false])
+    func aNotificationClickedBeforeTheListIsReadOpensItsMeeting(isStillThere: Bool) async throws {
+        let asked = Meeting(title: "Asked", createdAt: .now, origin: .imported("a.m4a"), duration: 60)
+        if isStillThere { try await store.create(asked) }
+
+        model.reveal(asked.id)
+        #expect(!model.showsNoMeeting)
+        await model.load()
+
+        #expect(model.selected?.id == (isStillThere ? asked.id : nil))
+        #expect(model.showsNoMeeting != isStillThere)
     }
 
     @Test func aFileDroppedWhileTheListLoadsIsNotTakenForALeftover() async throws {

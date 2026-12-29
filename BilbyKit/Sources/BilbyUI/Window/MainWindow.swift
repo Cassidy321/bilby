@@ -58,7 +58,7 @@ public struct MainWindow: View {
         } detail: {
             MeetingDetail(
                 meetings: meetings, recording: recording, playback: playback, navigation: navigation,
-                focusList: focusList
+                isListShown: columns == .all, focusList: focusList
             )
             .columnBackground(Color(.bg))
             .navigationTitle(meetings.section.title)

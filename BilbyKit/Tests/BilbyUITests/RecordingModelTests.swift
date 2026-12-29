@@ -1040,7 +1040,8 @@ struct RecordingModelTests {
 
         let next = try Self.makeMeetings(engines: engines, store: store, folder: folder)
         await next.load()
-        #expect(next.selected?.id == recording.id)
+        #expect(next.selected == nil)
+        #expect(next.meetings.map(\.id) == [recording.id])
         try await wait { next.jobs.isEmpty }
         let meeting = try #require(next.meeting(recording.id))
         #expect(meeting.duration > 0)
@@ -1225,6 +1226,125 @@ struct RecordingModelTests {
 
         #expect(meetings.listFocusRequests == focusRequests)
         #expect(meetings.shownMeeting?.id == older.id)
+    }
+
+    @Test func theReadyPageGivesWayToTheRecordingThenToItsMeeting() async throws {
+        #expect(model.isReady)
+        #expect(!model.isOfferedInTheList)
+        await load()
+        #expect(model.isReady)
+
+        let recording = try await startRecording()
+        #expect(!model.isReady)
+        #expect(!model.isOfferedInTheList)
+
+        try await stopRecording()
+        #expect(meetings.openID == recording.id)
+        #expect(!model.isReady)
+        #expect(model.isOfferedInTheList)
+    }
+
+    @Test func cancellingThePermissionsLeadsBackToTheReadyPage() async throws {
+        access.set(.notAsked)
+        await load()
+
+        model.record()
+        #expect(model.isSettingUp)
+        #expect(!model.isReady)
+
+        meetings.closeRecording()
+        #expect(model.isReady)
+        #expect(access.questions.isEmpty)
+    }
+
+    @Test func aStartThatFailsLeadsBackToTheReadyPage() async throws {
+        await load()
+        recorder.fail(with: CallRecorder.StartError.notEnoughSpace(available: 0))
+
+        model.record()
+        #expect(!model.isReady)
+        try await wait { model.current == nil }
+
+        #expect(model.isReady)
+    }
+
+    @Test func deletingTheLastMeetingDuringARecordingShowsTheRecording() async throws {
+        let older = Meeting(title: "Ancienne", createdAt: .now - 3_600, origin: .imported("a.m4a"), duration: 60)
+        try await store.create(older)
+        await load()
+        let recording = try await startRecording()
+        meetings.open(older.id)
+        #expect(!model.isShown)
+
+        meetings.moveToTrash(older.id)
+
+        #expect(model.isShown)
+        #expect(meetings.openID == recording.id)
+        await meetings.diskWorkDone(for: older.id)
+        try await stopRecording()
+    }
+
+    @Test func theReadyPageFollowsTheMicrophoneAndOpensNothing() async throws {
+        let (microphones, plug) = AsyncStream.makeStream(of: InputDevice.self)
+        let model = RecordingModel(
+            meetings: meetings, permissions: RecordingPermissions(access: access.access, defaults: defaults),
+            tools: RecordingTools(
+                recorder: { [made, recorder] _ in
+                    made.withLock { $0 += 1 }
+                    return recorder
+                }, microphones: { microphones }))
+        #expect(RecordingText.voice(through: model.readiness.microphone) == (localized("Your voice"), ""))
+
+        let following = Task { await model.readiness.followTheMicrophone() }
+        plug.yield(.connected(name: "Micro du Mac"))
+        try await wait { model.readiness.microphone == .connected(name: "Micro du Mac") }
+        #expect(RecordingText.voice(through: model.readiness.microphone) == (localized("Your voice"), "Micro du Mac"))
+
+        plug.yield(.missing)
+        try await wait { model.readiness.microphone == .missing }
+        #expect(RecordingText.voice(through: model.readiness.microphone) == (localized("No microphone"), ""))
+
+        plug.yield(.connected(name: nil))
+        try await wait { model.readiness.microphone == .connected(name: nil) }
+        #expect(
+            RecordingText.voice(through: model.readiness.microphone)
+                == (localized("Your voice"), localized("Your Mac’s microphone")))
+
+        plug.finish()
+        await following.value
+        #expect(made.withLock { $0 } == 0)
+        #expect(access.questions.isEmpty)
+    }
+
+    @Test func theReadyPageRoundsTheFreeSpaceLikeTheRecording() async {
+        let free = OSAllocatedUnfairLock(initialState: Int64?.some(212_450_000_000))
+        let model = RecordingModel(
+            meetings: meetings, permissions: RecordingPermissions(access: access.access, defaults: defaults),
+            tools: RecordingTools(freeSpace: { _ in free.withLock { $0 } }))
+        #expect(RecordingText.free(model.readiness.freeSpace).isEmpty)
+
+        await model.readFreeSpace()
+        #expect(model.readiness.freeSpace == 212_000_000_000)
+        #expect(RecordingText.free(model.readiness.freeSpace) == localized("\(Wording.size(212_450_000_000)) free"))
+
+        free.withLock { $0 = nil }
+        await model.readFreeSpace()
+        #expect(RecordingText.free(model.readiness.freeSpace).isEmpty)
+    }
+
+    @Test func theReadyPageSaysWhatHappensNext() async {
+        #expect(RecordingText.nextWhenReady(engines).isEmpty)
+        #expect(!RecordingText.lacksAnEngine(engines))
+
+        await engines.load()
+        #expect(RecordingText.lacksAnEngine(engines))
+        #expect(
+            RecordingText.nextWhenReady(engines)
+                == localized("Bilby keeps a copy. It needs an engine to be transcribed."))
+
+        _ = addEngine()
+        #expect(!RecordingText.lacksAnEngine(engines))
+        #expect(RecordingText.nextWhenReady(engines) == RecordingText.next(engines, call: .unnamed))
     }
 
     @Test func theEarsFollowTheLevel() {

@@ -5,10 +5,11 @@ struct Wave: View {
     let history: WaveHistory
     var isInCall = true
     var isVoiceMuted = false
+    var isAtRest = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        WaveLayers(history: history, reduceMotion: reduceMotion)
+        WaveLayers(history: history, isAtRest: isAtRest, reduceMotion: reduceMotion)
             .frame(height: WaveSize.height)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Levels", bundle: .module))
@@ -23,6 +24,7 @@ struct Wave: View {
 
 private struct WaveLayers: NSViewRepresentable {
     let history: WaveHistory
+    let isAtRest: Bool
     let reduceMotion: Bool
 
     func makeNSView(context: Context) -> WaveView {
@@ -30,7 +32,7 @@ private struct WaveLayers: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WaveView, context: Context) {
-        view.show(history, reduceMotion: reduceMotion)
+        view.show(history, isAtRest: isAtRest, reduceMotion: reduceMotion)
     }
 }
 
@@ -43,6 +45,7 @@ final class WaveView: NSView {
     private let voiceQuiet = CAShapeLayer()
     private let voiceLoud = CAShapeLayer()
     private var history = WaveHistory()
+    private var isAtRest = false
     private var reduceMotion = false
     private var shownSlot: Int?
     private var timer: Timer?
@@ -79,9 +82,10 @@ final class WaveView: NSView {
 
     var isShown: Bool { window?.occlusionState.contains(.visible) == true }
 
-    func show(_ next: WaveHistory, reduceMotion nextReduceMotion: Bool) {
+    func show(_ next: WaveHistory, isAtRest nextIsAtRest: Bool = false, reduceMotion nextReduceMotion: Bool) {
         let restarts = nextReduceMotion != reduceMotion || next.isStopped != history.isStopped || history.isEmpty
         history = next
+        isAtRest = nextIsAtRest
         reduceMotion = nextReduceMotion
         if restarts {
             restart()
@@ -206,7 +210,7 @@ final class WaveView: NSView {
                 let saffron = NSColor(resource: .saffron).cgColor
                 let call = NSColor(resource: .waveCall).cgColor
                 line.backgroundColor = NSColor(resource: .stageSeparator).cgColor
-                voiceQuiet.fillColor = saffron
+                voiceQuiet.fillColor = isAtRest ? call : saffron
                 voiceLoud.fillColor = saffron
                 voiceLoud.shadowColor = saffron
                 callQuiet.fillColor = call

@@ -27,8 +27,8 @@ struct CallDevices: Sendable {
         silenceGrace: SystemTrack.silenceGrace)
 }
 
-enum ImportantUsage {
-    static func capacity(at url: URL) async throws -> Int64 {
+package enum ImportantUsage {
+    package static func capacity(at url: URL) async throws -> Int64 {
         var existing = url
         while !FileManager.default.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
             existing.deleteLastPathComponent()

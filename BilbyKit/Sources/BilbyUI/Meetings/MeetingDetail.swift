@@ -8,34 +8,24 @@ struct MeetingDetail: View {
     let recording: RecordingModel
     let playback: PlaybackModel
     let navigation: AppNavigation
+    let isListShown: Bool
     let focusList: () -> Void
-
-    private var engines: EnginesModel { meetings.engines }
 
     var body: some View {
         if let invitation = meetings.invitation {
             EmptyColumn(title: Text(invitation.title), message: Text(invitation.message))
-        } else if meetings.isRecordingInFront {
-            if let current = recording.current {
-                RecordingView(recording: current, model: recording, engines: engines)
-                    .id(current.id)
-            } else {
-                RecordingSetup(
-                    permissions: recording.permissions, record: recording.startFromSetup,
-                    cancel: meetings.closeRecording)
-            }
+        } else if recording.isSettingUp {
+            RecordingSetup(
+                permissions: recording.permissions, record: recording.startFromSetup, cancel: meetings.closeRecording)
+        } else if recording.isShown || recording.isReady {
+            RecordingView(
+                recording: recording.current, model: recording, meetings: meetings, navigation: navigation,
+                isListShown: isListShown)
         } else if let meeting = meetings.shownMeeting {
             MeetingPage(
                 meetings: meetings, playback: playback, meeting: meeting, navigation: navigation, focusList: focusList
             )
             .id(meeting.id)
-        } else if meetings.section == .meetings, engines.isLoaded, engines.settings.engines.isEmpty {
-            EmptyColumn(
-                title: Text("Connect a transcription engine", bundle: .module),
-                message: Text(
-                    "Bilby sends the audio to the service you choose: Mistral, Groq, a server on your network, or any service compatible with the OpenAI API. You need a key from that service, except for a server on your network.",
-                    bundle: .module),
-                action: ("Add an Engine…", navigation.addEngine))
         } else {
             Color.clear
                 .accessibilityHidden(true)

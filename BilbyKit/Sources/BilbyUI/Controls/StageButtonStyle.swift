@@ -5,6 +5,7 @@ struct StageButtonStyle: ButtonStyle {
         case plain
         case play
         case outlined
+        case record
         case stop
         case smallStop
     }
@@ -25,21 +26,22 @@ struct StageButtonStyle: ButtonStyle {
 
         private var isPlay: Bool { style.kind == .play && isEnabled }
         private var isStop: Bool { style.kind == .stop || style.kind == .smallStop }
-        private var isColored: Bool { isPlay || isStop }
+        private var isRecord: Bool { style.kind == .record }
+        private var isColored: Bool { isPlay || isStop || isRecord }
 
         private var height: CGFloat {
             switch style.kind {
             case .plain: PlayerSize.button
             case .play: PlayerSize.playButton
             case .outlined: PlayerSize.outlinedButton
-            case .stop: ControlHeight.stop
+            case .record, .stop: ControlHeight.stop
             case .smallStop: ControlHeight.smallStop
             }
         }
 
         private var radius: CGFloat {
             switch style.kind {
-            case .stop: Radius.menu
+            case .record, .stop: Radius.menu
             case .smallStop: Radius.control
             case .plain, .play, .outlined: height / 2
             }
@@ -47,12 +49,14 @@ struct StageButtonStyle: ButtonStyle {
 
         private var ink: Color {
             if isStop { return Color(.onStop) }
+            if isRecord { return Color(.stage) }
             if isPlay { return Color(.onAccent) }
             return isEnabled ? Color(.onStage) : Color(.onStage2)
         }
 
         private var fill: Color {
             if isStop { return Color(.stop) }
+            if isRecord { return Color(.onStage) }
             if isPlay { return Color(.saffron) }
             if !isEnabled { return Color(.stageControl) }
             if configuration.isPressed || style.isOpen { return Color(.stageSeparator) }
@@ -63,7 +67,7 @@ struct StageButtonStyle: ButtonStyle {
             switch style.kind {
             case .plain, .play: (0, 0)
             case .outlined: (9, 9)
-            case .stop: (15, 18)
+            case .record, .stop: (15, 18)
             case .smallStop: (10, 10)
             }
         }
@@ -84,6 +88,10 @@ struct StageButtonStyle: ButtonStyle {
                             LinearGradient(
                                 colors: [Color(.onStop).opacity(0.18), .clear], startPoint: .top,
                                 endPoint: UnitPoint(x: 0.5, y: 0.12)))
+                    } else if isRecord {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .fill(fill)
+                            .shadow(color: Color(.stage).opacity(0.35), radius: 7, y: 4)
                     } else {
                         Capsule().fill(fill)
                         if style.kind == .outlined { Capsule().strokeBorder(Color(nsColor: .playerOutline)) }

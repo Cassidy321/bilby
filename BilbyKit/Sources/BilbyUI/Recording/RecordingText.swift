@@ -72,6 +72,18 @@ enum RecordingText {
         }
     }
 
+    static func voice(through microphone: InputDevice?) -> (name: String, source: String) {
+        switch microphone {
+        case .missing: (localized("No microphone"), "")
+        case .connected(let name): (localized("Your voice"), name ?? localized("Your Mac’s microphone"))
+        case nil: (localized("Your voice"), "")
+        }
+    }
+
+    static func free(_ available: Int64?) -> String {
+        available.map { localized("\(Wording.size($0)) free") } ?? ""
+    }
+
     static func disk(_ disk: OngoingRecording.Disk) -> String {
         let written = Wording.megabytes(disk.written, digits: 0...0)
         guard let available = disk.available else { return localized("\(written) MB written") }
@@ -89,6 +101,17 @@ enum RecordingText {
         return call == .none
             ? localized("\(engine.name) will transcribe your voice and the Mac audio separately, at \(place).")
             : localized("\(engine.name) will transcribe your voice and the call separately, at \(place).")
+    }
+
+    @MainActor
+    static func nextWhenReady(_ engines: EnginesModel) -> String {
+        lacksAnEngine(engines)
+            ? localized("Bilby keeps a copy. It needs an engine to be transcribed.") : next(engines, call: .unnamed)
+    }
+
+    @MainActor
+    static func lacksAnEngine(_ engines: EnginesModel) -> Bool {
+        engines.isLoaded && engines.defaultEngine == nil
     }
 
     static func notEnoughSpace(_ available: Int64) -> String {
