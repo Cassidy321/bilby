@@ -867,16 +867,6 @@
         }
       }
     },
-    "Account:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compte :"
-          }
-        }
-      }
-    },
     "Add a Parameter" : {
       "localizations" : {
         "fr" : {
@@ -943,16 +933,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adresse"
-          }
-        }
-      }
-    },
-    "Address:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adresse :"
           }
         }
       }
@@ -1127,32 +1107,12 @@
         }
       }
     },
-    "API key:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clé API :"
-          }
-        }
-      }
-    },
     "Appearance" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apparence"
-          }
-        }
-      }
-    },
-    "Appearance:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apparence :"
           }
         }
       }
@@ -3187,16 +3147,6 @@
         }
       }
     },
-    "Model:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle :"
-          }
-        }
-      }
-    },
     "Models of this service" : {
       "localizations" : {
         "fr" : {
@@ -3299,16 +3249,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nommer cette voix"
-          }
-        }
-      }
-    },
-    "Name:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom :"
           }
         }
       }
@@ -3633,12 +3573,12 @@
         }
       }
     },
-    "Notifications:" : {
+    "Notifications" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notifications :"
+            "value" : "Notifications"
           }
         }
       }
@@ -3783,12 +3723,12 @@
         }
       }
     },
-    "Parameters:" : {
+    "Parameters" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paramètres :"
+            "value" : "Paramètres"
           }
         }
       }
@@ -4599,16 +4539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Service en panne"
-          }
-        }
-      }
-    },
-    "Service:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Service :"
           }
         }
       }
@@ -5813,12 +5743,12 @@
         }
       }
     },
-    "Updates:" : {
+    "Updates" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mises à jour :"
+            "value" : "Mises à jour"
           }
         }
       }
@@ -5839,16 +5769,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envoi max"
-          }
-        }
-      }
-    },
-    "Upload limit:" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envoi max :"
           }
         }
       }

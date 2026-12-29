@@ -1,7 +1,21 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var formLabelWidth = FormLabelWidth.settings
+    @Entry var formLayout = FormLayout.sheet
+}
+
+struct FormLayout {
+    static let sheet = FormLayout(labelWidth: FormLabelWidth.sheet)
+    static let engine = FormLayout(labelWidth: FormLabelWidth.engine, labelAlignment: .leading)
+    static let general = FormLayout(
+        labelWidth: FormLabelWidth.general, labelInk: .text, gap: SettingsSize.generalGap)
+
+    let labelWidth: CGFloat
+    var labelAlignment = Alignment.trailing
+    var labelInk = ColorResource.text2
+    var gap = Spacing.space3
+
+    var contentInset: CGFloat { labelWidth + gap }
 }
 
 struct FormRow<Content: View>: View {
@@ -9,16 +23,16 @@ struct FormRow<Content: View>: View {
     var speaksLabel = false
     var spacing: CGFloat = 3
     @ViewBuilder let content: Content
-    @Environment(\.formLabelWidth) private var labelWidth
+    @Environment(\.formLayout) private var layout
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.space3) {
+        HStack(alignment: .firstTextBaseline, spacing: layout.gap) {
             Text(label, bundle: .module)
                 .textStyle(.body)
-                .foregroundStyle(Color(.text))
+                .foregroundStyle(Color(layout.labelInk))
                 .lineLimit(1)
                 .fixedSize()
-                .frame(width: labelWidth, alignment: .trailing)
+                .frame(width: layout.labelWidth, alignment: layout.labelAlignment)
                 .accessibilityHidden(!speaksLabel)
             VStack(alignment: .leading, spacing: spacing) {
                 content
@@ -44,11 +58,29 @@ struct Caption: View {
     }
 }
 
+struct KeychainCaption: View {
+    let text: LocalizedStringKey
+
+    init(_ text: LocalizedStringKey) {
+        self.text = text
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Icon(.lock, side: IconSize.small)
+                .foregroundStyle(Color(.text2))
+            Caption(text)
+        }
+    }
+}
+
 struct Hairline: View {
+    var axis = Axis.horizontal
+
     var body: some View {
         Rectangle()
             .fill(Color(.separator))
-            .frame(height: 1)
+            .frame(width: axis == .vertical ? 1 : nil, height: axis == .horizontal ? 1 : nil)
             .accessibilityHidden(true)
     }
 }

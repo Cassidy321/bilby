@@ -31,16 +31,19 @@ struct KeySheet: View {
         let shared = engines.sharing(engine)
         VStack(alignment: .leading, spacing: 0) {
             SheetTitle(text: Text("New key for \(engines.account(for: engine)?.name ?? "")", bundle: .module))
-                .padding(.bottom, 14)
-            InputField(label: localized("API key"), text: $key, isSecret: true, width: nil)
+                .padding(.bottom, SheetSize.titleGap)
+            InputField(label: localized("API key"), text: $key, isSecret: true)
                 .focused($isFocused)
-                .padding(.bottom, 5)
-            Caption("Stored in your Mac’s Keychain.")
+                .padding(.bottom, SheetSize.captionGap)
+            KeychainCaption("Stored in your Mac’s Keychain.")
             if !shared.isEmpty {
                 Caption("Also used by \(shared.map(\.name).formatted(.list(type: .and))).")
                     .padding(.top, 2)
             }
-            SheetActions(confirmTitle: confirmTitle, isEnabled: !trimmed.isEmpty, cancel: navigation.cancelDialog) {
+            SheetActions(
+                confirmTitle: Text(confirmTitle, bundle: .module), isEnabled: !trimmed.isEmpty,
+                cancel: navigation.cancelDialog
+            ) {
                 guard !NSApp.currentEvent.isKeyRepeat else { return }
                 if retries {
                     meetings.saveKey(trimmed, andRetryWith: engine)
@@ -49,12 +52,8 @@ struct KeySheet: View {
                 }
                 navigation.finishDialog()
             }
-            .padding(.top, 18)
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 20)
-        .padding(.bottom, 18)
-        .frame(width: PanelSize.keySheet)
+        .sheetFrame(width: PanelSize.smallSheet)
         .onAppear { isFocused = true }
     }
 }

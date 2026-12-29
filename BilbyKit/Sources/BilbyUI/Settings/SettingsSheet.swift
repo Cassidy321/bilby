@@ -50,7 +50,7 @@ struct SettingsSheet: View {
                 .textStyle(.sheet)
                 .foregroundStyle(Color(.text))
                 .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, Spacing.space2)
+                .padding(.horizontal, 10)
                 .padding(.bottom, 14)
             SelectionList(
                 label: localized("Settings"), ids: [SettingsTab.general, .engines],
@@ -69,9 +69,10 @@ struct SettingsSheet: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
-        .padding(.top, 14)
+        .padding(.top, SettingsSize.columnTop)
         .frame(width: PanelSize.settingsTabs)
         .background(Color(.bgSidebar))
+        .overlay(alignment: .trailing) { Hairline(axis: .vertical) }
         .accessibilityElement(children: .contain)
     }
 
@@ -96,8 +97,7 @@ struct SettingsSheet: View {
         .keyboardShortcut(.cancelAction)
         .help(Text("Close", bundle: .module))
         .accessibilityLabel(Text("Close", bundle: .module))
-        .padding(.top, 21)
-        .padding(.trailing, 14)
+        .padding(Spacing.space2)
     }
 }
 
@@ -132,7 +132,6 @@ struct SettingsDialogView: View {
             }
         }
         .background(Color(.bgPanel))
-        .environment(\.formLabelWidth, FormLabelWidth.sheet)
         .focusEffectDisabled()
     }
 
@@ -148,6 +147,7 @@ struct SheetTitle: View {
         text
             .textStyle(.sheet)
             .foregroundStyle(Color(.text))
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -161,52 +161,53 @@ struct DestructiveConfirmation: View {
     let confirm: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             SheetTitle(text: title)
                 .padding(.bottom, Spacing.space2)
             Text(message)
                 .textStyle(.body)
                 .foregroundStyle(Color(.text2))
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Spacing.space2) {
-                Button(action: cancel) {
-                    cancelTitle
-                }
-                .buttonStyle(.bilby(fillsWidth: true))
-                .keyboardShortcut(.cancelAction)
-                Button(action: confirm) {
-                    confirmTitle
-                }
-                .buttonStyle(.bilby(.danger, fillsWidth: true))
-            }
-            .padding(.top, 18)
+            SheetActions(
+                confirmTitle: confirmTitle, cancelTitle: cancelTitle, isDestructive: true, cancel: cancel,
+                confirm: confirm)
         }
-        .multilineTextAlignment(.center)
-        .padding(20)
-        .frame(width: PanelSize.confirmation)
+        .sheetFrame(width: PanelSize.smallSheet)
     }
 }
 
 struct SheetActions: View {
-    let confirmTitle: LocalizedStringKey
+    let confirmTitle: Text
+    var cancelTitle = Text("Cancel", bundle: .module)
+    var isDestructive = false
     var isEnabled = true
     let cancel: () -> Void
     let confirm: () -> Void
 
     var body: some View {
         HStack(spacing: Spacing.space2) {
-            Spacer()
+            Spacer(minLength: 0)
             Button(action: cancel) {
-                Text("Cancel", bundle: .module)
+                cancelTitle
             }
-            .buttonStyle(.bilby)
+            .buttonStyle(.bilby(size: .field))
             .keyboardShortcut(.cancelAction)
             Button(action: confirm) {
-                Text(confirmTitle, bundle: .module)
+                confirmTitle
             }
-            .buttonStyle(.bilby(.primary))
-            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.bilby(isDestructive ? .danger : .primary, size: .field))
+            .keyboardShortcut(isDestructive ? nil : .defaultAction)
             .disabled(!isEnabled)
         }
+        .padding(.top, SheetSize.actionsGap)
+    }
+}
+
+extension View {
+    func sheetFrame(width: CGFloat) -> some View {
+        padding(.horizontal, SheetSize.side)
+            .padding(.top, SheetSize.top)
+            .padding(.bottom, SheetSize.bottom)
+            .frame(width: width, alignment: .leading)
     }
 }

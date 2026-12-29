@@ -11,7 +11,7 @@ struct GeneralSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FormRow(label: "Appearance:") {
+            FormRow(label: "Appearance", spacing: SheetSize.captionGap) {
                 SegmentedChoice(
                     label: localized("Appearance"),
                     options: Appearance.allCases.map { SelectOption(value: $0, title: $0.title) },
@@ -19,17 +19,16 @@ struct GeneralSettings: View {
                 Caption(appearance.caption)
             }
             divider
-            FormRow(label: "Notifications:", speaksLabel: true, spacing: 2) {
+            FormRow(label: "Notifications", speaksLabel: true, spacing: Spacing.space1) {
                 NoticesSetting(notices: notices)
             }
             divider
-            FormRow(label: "Updates:", speaksLabel: true, spacing: 9) {
+            FormRow(label: "Updates", speaksLabel: true, spacing: Spacing.space3) {
                 UpdateSettings(updates: updates, isRecording: isRecording)
-                    .padding(.bottom, 3)
                 Toggle(isOn: automaticUpdates) {
                     Text("Check automatically", bundle: .module)
                 }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.space1) {
                     Toggle(isOn: $includeTestVersions) {
                         Text("Receive test versions", bundle: .module)
                     }
@@ -39,16 +38,16 @@ struct GeneralSettings: View {
             }
         }
         .toggleStyle(BilbySwitchStyle())
-        .frame(maxWidth: PanelSize.generalForm)
-        .padding(.vertical, 22)
-        .padding(.horizontal, Spacing.space5)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .environment(\.formLayout, .general)
+        .padding(.vertical, SettingsSize.generalTop)
+        .padding(.horizontal, SettingsSize.generalSide)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var divider: some View {
         Hairline()
-            .padding(.leading, FormLabelWidth.settings + Spacing.space3)
-            .padding(.vertical, Spacing.space4)
+            .padding(.leading, FormLayout.general.contentInset)
+            .padding(.vertical, SettingsSize.dividerGap)
     }
 }
 

@@ -15,7 +15,7 @@ struct InputField: View {
     var prompt: String?
     var isSecret = false
     var problem: String?
-    var width: CGFloat? = FieldWidth.regular
+    var width: CGFloat?
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -48,6 +48,7 @@ struct SuggestionField: View {
     let suggestions: [String]
     var prompt: String?
     var problem: String?
+    var width: CGFloat?
     @State private var menu = MenuPresenter()
     @FocusState private var isFocused: Bool
 
@@ -77,7 +78,7 @@ struct SuggestionField: View {
             }
             .padding(.horizontal, 9)
             .fieldFrame(isFocused: isFocused, isInvalid: problem != nil)
-            .frame(width: FieldWidth.regular)
+            .frame(width: width)
             .menuAnchor(menu)
             .onTapGesture { isFocused = true }
             FieldProblem(text: problem)
@@ -131,7 +132,7 @@ struct SelectField<Value: Hashable>: View {
     let label: String
     let options: [SelectOption<Value>]
     @Binding var selection: Value
-    var width = FieldWidth.regular
+    var width: CGFloat?
     @State private var menu = MenuPresenter()
 
     private var chosen: SelectOption<Value>? { options.first { $0.value == selection } }
@@ -241,7 +242,7 @@ private struct FieldFrame: ViewModifier {
             .frame(height: ControlHeight.field)
             .background {
                 shape.fill(Color(.bgSunken))
-                shape.strokeBorder(isInvalid ? Color(.dangerInk) : isFocused ? Color(.focus) : Color(.text3))
+                shape.strokeBorder(isInvalid ? Color(.dangerInk) : isFocused ? Color(.focus) : Color(.controlBorder))
             }
             .contentShape(.rect)
             .opacity(isEnabled ? 1 : 0.75)

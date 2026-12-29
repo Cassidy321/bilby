@@ -8,8 +8,6 @@ struct EngineDetail: View {
         case addParameter
     }
 
-    private static let ringMargin: CGFloat = 5
-
     let engines: EnginesModel
     let engine: Engine
     let navigation: AppNavigation
@@ -31,29 +29,16 @@ struct EngineDetail: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: SettingsSize.dividerGap) {
                 EngineHeader(engines: engines, engine: engine)
-                Hairline()
-                    .padding(.vertical, Spacing.space4)
                 form
             }
-            .padding(.top, Self.ringMargin)
-            .padding(.horizontal, Self.ringMargin)
-            .padding(.bottom, Spacing.space4)
+            .padding(.vertical, SettingsSize.engineTop)
+            .padding(.horizontal, SettingsSize.engineSide)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .overlay(alignment: .bottom) {
-            if showsAdvanced {
-                LinearGradient(
-                    colors: [Color(.bgPanel).opacity(0), Color(.bgPanel)], startPoint: .top, endPoint: .bottom
-                )
-                .frame(height: 18)
-                .allowsHitTesting(false)
-            }
-        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.top, -Self.ringMargin)
-        .padding(.horizontal, -Self.ringMargin)
+        .environment(\.formLayout, .engine)
         .onChange(of: draft) {
             let edited = draft.applied(to: engine)
             if edited != engine { engines.update(edited) }
@@ -66,7 +51,7 @@ struct EngineDetail: View {
     }
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Spacing.space3) {
             if let reason {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     StatusIcon(badge: .failure)
@@ -76,32 +61,33 @@ struct EngineDetail: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
-                .padding(.leading, FormLabelWidth.settings + Spacing.space3)
+                .padding(.leading, FormLayout.engine.contentInset)
                 .padding(.bottom, Spacing.space1)
                 .accessibilityElement(children: .combine)
             }
             Group {
-                FormRow(label: "Model:") {
+                FormRow(label: "Model") {
                     SuggestionField(
                         label: localized("Model"), listLabel: localized("Models of this service"),
                         text: $draft.model, suggestions: preset?.models ?? [],
-                        problem: draft.lacksModel ? localized("Enter the model’s name.") : nil)
+                        problem: draft.lacksModel ? localized("Enter the model’s name.") : nil,
+                        width: FieldWidth.regular)
                 }
-                FormRow(label: "Name:") {
+                FormRow(label: "Name") {
                     InputField(
                         label: localized("Name"), text: $draft.name,
-                        problem: draft.lacksName ? localized("Give this engine a name.") : nil)
+                        problem: draft.lacksName ? localized("Give this engine a name.") : nil,
+                        width: FieldWidth.regular)
                 }
-                FormRow(label: "API key:", speaksLabel: true) { keyRow }
+                FormRow(label: "API key", speaksLabel: true) { keyRow }
             }
             .disabled(engines.settings.isReadOnly)
             DisclosureToggle(title: "Advanced", isExpanded: $showsAdvanced)
-                .frame(width: FormLabelWidth.settings, alignment: .trailing)
-                .padding(.top, Spacing.space2)
+                .padding(.leading, -Spacing.space1)
             if showsAdvanced {
                 Group {
-                    FormRow(label: "Parameters:", speaksLabel: true, spacing: 5) { parameters }
-                    FormRow(label: "Upload limit:") { uploadLimit }
+                    FormRow(label: "Parameters", speaksLabel: true, spacing: 5) { parameters }
+                    FormRow(label: "Upload limit") { uploadLimit }
                 }
                 .disabled(engines.settings.isReadOnly)
             }
@@ -194,61 +180,26 @@ struct EngineDetail: View {
 private struct EngineHeader: View {
     let engines: EnginesModel
     let engine: Engine
-    @FocusState private var testIsFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.space1) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.space2) {
-                    title
-                        .fixedSize()
-                    Spacer(minLength: 0)
-                    actions
-                }
-                VStack(alignment: .leading, spacing: Spacing.space2) {
-                    title
-                        .frame(height: ControlHeight.regular)
-                    actions
-                }
-            }
-            .padding(.trailing, 28)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(engine.name)
+                .textStyle(.heading)
+                .foregroundStyle(Color(.text))
+                .lineLimit(1)
+                .help(engine.name)
+                .accessibilityAddTraits(.isHeader)
             EngineStatusLine(status: engines.status(of: engine))
-                .padding(.top, 2)
             if let route {
                 Text(route.sentence)
                     .textStyle(.body)
                     .foregroundStyle(Color(.text2))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(route.spoken)
-                    .padding(.top, 6)
+                    .padding(.top, Spacing.space1)
             }
         }
-    }
-
-    private var title: some View {
-        Text(engine.name)
-            .textStyle(.heading)
-            .foregroundStyle(Color(.text))
-            .lineLimit(1)
-            .help(engine.name)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var actions: some View {
-        HStack(spacing: Spacing.space2) {
-            if engines.defaultEngine?.id != engine.id {
-                Button {
-                    engines.makeDefault(engine)
-                    testIsFocused = true
-                } label: {
-                    Text("Use as Default", bundle: .module)
-                }
-                .buttonStyle(.bilby)
-                .disabled(engines.settings.isReadOnly)
-            }
-            TestButton(engines: engines, engine: engine)
-                .focused($testIsFocused)
-        }
+        .padding(.trailing, SettingsSize.closeRoom)
     }
 
     private var route: AudioRoute? {
@@ -257,6 +208,48 @@ private struct EngineHeader: View {
                 account: account, keyEnding: engines.keyEndings[account.id],
                 needsKey: engines.preset(for: account)?.needsKey ?? false)
         }
+    }
+}
+
+struct EngineFooter: View {
+    let meetings: MeetingsModel
+    let engine: Engine
+    let navigation: AppNavigation
+    @FocusState private var testIsFocused: Bool
+
+    private var engines: EnginesModel { meetings.engines }
+
+    var body: some View {
+        VStack(spacing: SettingsSize.engineFoot) {
+            Hairline()
+            HStack(spacing: Spacing.space2) {
+                TestButton(engines: engines, engine: engine)
+                    .focused($testIsFocused)
+                if engines.defaultEngine?.id != engine.id {
+                    Button {
+                        engines.makeDefault(engine)
+                        testIsFocused = true
+                    } label: {
+                        Text("Use as Default", bundle: .module)
+                    }
+                    .buttonStyle(.bilby)
+                    .disabled(engines.settings.isReadOnly)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    guard !NSApp.currentEvent.isSecondClick else { return }
+                    meetings.removeSelectedEngine(navigation)
+                } label: {
+                    Text("Remove", bundle: .module)
+                }
+                .buttonStyle(.bilby(.danger))
+                .disabled(engines.settings.isReadOnly)
+                .help(Text("Remove the engine", bundle: .module))
+                .accessibilityLabel(Text("Remove the engine", bundle: .module))
+            }
+        }
+        .padding(.horizontal, SettingsSize.engineSide)
+        .padding(.bottom, SheetSize.bottom)
     }
 }
 

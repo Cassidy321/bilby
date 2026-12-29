@@ -27,10 +27,13 @@ struct BilbyButtonStyle: ButtonStyle {
         var padding: CGFloat {
             switch self {
             case .small: 9
-            case .regular, .field: Spacing.space3
+            case .regular: Spacing.space3
+            case .field: 14
             case .large: 22
             }
         }
+
+        var radius: CGFloat { self == .field ? Radius.field : Radius.control }
     }
 
     var kind = Kind.normal
@@ -74,7 +77,7 @@ struct BilbyButtonStyle: ButtonStyle {
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .frame(height: size.height)
                 .background {
-                    let shape = RoundedRectangle(cornerRadius: Radius.control)
+                    let shape = RoundedRectangle(cornerRadius: size.radius)
                     shape.fill(fill)
                         .shadow(
                             color: isRaised && isEnabled && !configuration.isPressed
@@ -87,7 +90,7 @@ struct BilbyButtonStyle: ButtonStyle {
                 )
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: Radius.control)
+                .pressableFocus(isFocused, radius: size.radius)
                 .onHover { isHovered = $0 }
         }
 
