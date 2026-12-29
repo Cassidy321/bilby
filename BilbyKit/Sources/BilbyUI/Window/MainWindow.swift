@@ -307,6 +307,7 @@ private struct WindowChrome: NSViewRepresentable {
         func style() {
             window?.titleVisibility = .hidden
             window?.titlebarSeparatorStyle = .none
+            window?.titlebarAppearsTransparent = true
         }
     }
 }
