@@ -252,8 +252,12 @@ final class MeetingEditsTests {
         undoable { model.moveToTrash(meetings[1].id) }
 
         #expect(model.selectedID == meetings[0].id)
+        #expect(!model.showsNoMeeting)
         undoable { model.moveToTrash(meetings[0].id) }
         #expect(model.selectedID == nil)
+        #expect(model.showsNoMeeting)
+        model.show(.recentlyDeleted)
+        #expect(!model.showsNoMeeting)
         for meeting in meetings { await model.diskWorkDone(for: meeting.id) }
     }
 
@@ -493,6 +497,7 @@ final class MeetingEditsTests {
 
     @Test func theTrashButtonStaysOnTheMeetingsWhenNothingWasDeleted() async throws {
         let meetings = try await stored("Lundi")
+        model.open(meetings[0].id)
 
         model.toggleRecentlyDeleted(focusingList: false)
 

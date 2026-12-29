@@ -243,13 +243,19 @@ struct LinkButtonStyle: ButtonStyle {
     private struct Surface: View {
         let configuration: Configuration
         @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
         @Environment(\.isFocused) private var isFocused
+
+        private var ink: ColorResource {
+            if !isEnabled { return .text3 }
+            return isHovered || configuration.isPressed ? .text : .text2
+        }
 
         var body: some View {
             configuration.label
                 .textStyle(.small)
-                .underline(color: Color(.focus))
-                .foregroundStyle(isHovered || configuration.isPressed ? Color(.text) : Color(.text2))
+                .underline(isEnabled, color: Color(.focus))
+                .foregroundStyle(Color(ink))
                 .contentShape(.rect)
                 .pressableFocus(isFocused, radius: 2)
                 .onHover { isHovered = $0 }

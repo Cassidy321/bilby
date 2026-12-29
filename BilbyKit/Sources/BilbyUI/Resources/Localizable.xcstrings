@@ -131,6 +131,16 @@
         }
       }
     },
+    "%@ free" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ libres"
+          }
+        }
+      }
+    },
     "%@ GB" : {
       "localizations" : {
         "fr" : {
@@ -1637,16 +1647,6 @@
         }
       }
     },
-    "Bilby sends the audio to the service you choose: Mistral, Groq, a server on your network, or any service compatible with the OpenAI API. You need a key from that service, except for a server on your network." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilby envoie l’audio au service que tu choisis : Mistral, Groq, un serveur sur ton réseau, ou tout service compatible avec l’API d’OpenAI. Il te faut une clé chez ce service, sauf pour un serveur sur ton réseau."
-          }
-        }
-      }
-    },
     "Bilby stays dark, whatever your Mac’s setting." : {
       "localizations" : {
         "fr" : {
@@ -1903,16 +1903,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Branche un micro ou un casque, et ta voix reprend toute seule."
-          }
-        }
-      }
-    },
-    "Connect a transcription engine" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Branche un moteur de transcription"
           }
         }
       }
@@ -3753,6 +3743,16 @@
         }
       }
     },
+    "Or drag an audio or video file into the window." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou glisse un fichier audio ou vidéo dans la fenêtre."
+          }
+        }
+      }
+    },
     "Other service" : {
       "localizations" : {
         "fr" : {
@@ -4169,6 +4169,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer"
+          }
+        }
+      }
+    },
+    "Record a call" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer un appel"
           }
         }
       }

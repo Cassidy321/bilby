@@ -20,6 +20,8 @@ struct RecordingTools: Sendable {
     var recorder: @Sendable (MeetingStore) -> any CallRecording = { CallRecorder(store: $0) }
     var callApp: @Sendable () async -> CallApp? = { await AudioProcesses.ongoingCall()?.app }
     var now: @Sendable () -> ContinuousClock.Instant = { .now }
+    var microphones: @Sendable () -> AsyncStream<InputDevice> = { InputDevice.changes() }
+    var freeSpace: @Sendable (MeetingStore) async -> Int64? = { try? await ImportantUsage.capacity(at: $0.root) }
 }
 
 @MainActor
@@ -37,6 +39,7 @@ public final class RecordingModel {
 
     var spaceLeft: Int64?
     let permissions: RecordingPermissions
+    let readiness: RecordingReadiness
     private let meetings: MeetingsModel
     private let tools: RecordingTools
     private var session: Session?
@@ -51,6 +54,7 @@ public final class RecordingModel {
         self.meetings = meetings
         self.permissions = permissions
         self.tools = tools
+        readiness = RecordingReadiness(tools: tools)
     }
 
     var current: OngoingRecording? { session?.recording }
@@ -67,6 +71,10 @@ public final class RecordingModel {
     }
 
     var isShown: Bool { current != nil && meetings.isRecordingInFront }
+
+    var isReady: Bool { current == nil && meetings.showsNoMeeting }
+
+    var isOfferedInTheList: Bool { current == nil && !isReady }
 
     func record() {
         guard current == nil else { return meetings.showRecording() }
@@ -89,6 +97,10 @@ public final class RecordingModel {
 
     func giveFocusBack() {
         if isShown { awaitsFocus = true }
+    }
+
+    func readFreeSpace() async {
+        await readiness.readFreeSpace(for: meetings.store)
     }
 
     func startFromSetup() {

@@ -91,6 +91,9 @@ struct StringTests {
         ),
         ("Check for Updates…", "Rechercher les mises à jour…"),
         ("Play a sample", "Écouter un extrait"),
+        ("Record a call", "Enregistrer un appel"),
+        ("%@ free", "%@ libres"),
+        ("Or drag an audio or video file into the window.", "Ou glisse un fichier audio ou vidéo dans la fenêtre."),
         (
             "Voice names not saved: your Mac is out of space.",
             "Noms des voix non enregistrés\u{00A0}: il n’y a plus de place sur ton Mac."

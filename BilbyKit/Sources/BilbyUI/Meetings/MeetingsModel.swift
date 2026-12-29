@@ -63,6 +63,7 @@ public final class MeetingsModel {
     var selectedID: UUID? {
         willSet { if newValue != selectedID { finishTyping() } }
     }
+    private var reopeningID: UUID?
     var deletedSelectionID: UUID?
     var hover: FileHover?
     var failure: String?
@@ -99,6 +100,7 @@ public final class MeetingsModel {
         self.notices = notices
         self.defaults = defaults
         playbackMemory = PlaybackMemory(defaults: defaults)
+        reopeningID = defaults.string(forKey: Self.shownAtLaunchKey).flatMap(UUID.init(uuidString:))
         self.announce = announce
         store = transcriber.store
         importer = MeetingImporter(store: transcriber.store, convert: transcriber.convert)
@@ -133,6 +135,10 @@ public final class MeetingsModel {
     var openID: UUID? { showsRecording ? recordingInProgress : selectedID }
 
     var isRecordingInFront: Bool { showsRecording && section == .meetings }
+
+    var showsNoMeeting: Bool {
+        section == .meetings && !showsRecording && selectedID == nil && reopeningID == nil
+    }
 
     var hasRecentlyDeleted: Bool { !deleted.isEmpty }
 
@@ -190,13 +196,13 @@ public final class MeetingsModel {
             let stored = try await store.meetings()
             let missing = stored.filter { meeting($0.id) == nil && $0.id != recordingInProgress }
             meetings = (meetings + missing).sorted(by: Meeting.newestFirst)
-            let shown = defaults.string(forKey: Self.shownAtLaunchKey).flatMap(UUID.init(uuidString:))
-            if shown != nil { defaults.removeObject(forKey: Self.shownAtLaunchKey) }
-            if meeting(selectedID) == nil { selectedID = meeting(shown)?.id ?? meetings.first?.id }
+            defaults.removeObject(forKey: Self.shownAtLaunchKey)
         } catch {
             logger.error("Meetings unreadable: \(error)")
             failure = localized("Bilby couldn’t read your meetings: \(error.localizedDescription)")
         }
+        if meeting(selectedID) == nil { selectedID = meeting(reopeningID)?.id }
+        reopeningID = nil
         do {
             try await store.recentlyDeleted().forEach(insertDeleted)
         } catch {
@@ -796,6 +802,7 @@ public final class MeetingsModel {
         meetings.remove(at: index)
         if selectedID == id {
             selectedID = meetings.isEmpty ? nil : meetings[min(index, meetings.count - 1)].id
+            if selectedID == nil, recordingInProgress != nil { showsRecording = true }
         }
     }
 

@@ -35,7 +35,7 @@ private struct ListButtons: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if recording.current == nil {
+            if recording.isOfferedInTheList {
                 Button(action: recording.record) { RecordLabel() }
                     .help(Text("New recording (⌘N)", bundle: .module))
                     .disabled(recording.isSettingUp)
