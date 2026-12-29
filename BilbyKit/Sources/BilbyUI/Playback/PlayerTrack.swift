@@ -229,6 +229,8 @@ final class PlayerTrackView: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
 
+    override func isAccessibilityEnabled() -> Bool { true }
+
     override func accessibilityRole() -> NSAccessibility.Role? { .slider }
 
     override func accessibilityLabel() -> String? { localized("Position") }

@@ -107,7 +107,7 @@ final class Corrector {
             } resized: { [weak session] height in
                 session?.fit(height)
             })
-        session.cancelOnEscape()
+        session.cancelOnEscape(keeping: true)
         if let edge = reader.columnEdge { session.stay(leftOf: edge) }
         session.closeOnClick { [weak reader] point in
             guard let reader else { return false }

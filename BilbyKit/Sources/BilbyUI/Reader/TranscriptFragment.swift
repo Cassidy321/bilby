@@ -145,15 +145,16 @@ final class TranscriptFragment: NSTextLayoutFragment {
 
     private func draw(_ mark: Mark, at point: CGPoint, in context: CGContext) {
         context.setFillColor(NSColor(resource: .bgCurrent).cgColor)
+        context.setStrokeColor(NSColor(resource: .selectedBorder).cgColor)
         for box in mark.ranges.flatMap(boxes) {
             let box = box.insetBy(dx: -Self.markPadding.width, dy: -Self.markPadding.height)
                 .offsetBy(dx: point.x, dy: point.y)
             context.addPath(
                 CGPath(
                     roundedRect: box, cornerWidth: Self.markRadius, cornerHeight: Self.markRadius, transform: nil))
-            context.fillPath()
+            context.drawPath(using: .fillStroke)
         }
-        context.setFillColor(NSColor(resource: .saffron).cgColor)
+        context.setFillColor(NSColor(resource: .currentWord).cgColor)
         for box in mark.word.map(boxes) ?? [] {
             context.fill(
                 CGRect(

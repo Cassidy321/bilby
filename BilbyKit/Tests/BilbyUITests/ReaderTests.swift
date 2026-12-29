@@ -312,6 +312,50 @@ struct ReaderTests {
         #expect(text.header.frame.width == width - ReaderSize.margin * 2)
     }
 
+    private final class Key: NSView {
+        private(set) var heard = 0
+        override var acceptsFirstResponder: Bool { true }
+        override func keyDown(with event: NSEvent) {
+            heard += 1
+            nextResponder?.keyDown(with: event)
+        }
+    }
+
+    @Test @MainActor func aKeyPressedOnAButtonAboveTheTextIsNotTakenByTheText() throws {
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 600, height: 600), styleMask: [], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let text = ReaderTextView(usingTextLayoutManager: true)
+        text.configure()
+        let page = Key()
+        let button = Key()
+        page.addSubview(text)
+        text.header.addSubview(button)
+        window.contentView = page
+        #expect(window.makeFirstResponder(button))
+
+        window.sendEvent(
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                    context: nil, characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48)))
+
+        #expect(button.heard == 1)
+        #expect(page.heard == 1)
+    }
+
+    @Test @MainActor func voiceOverSkipsTheTextUntilThereIsOne() throws {
+        let host = NSHostingView(rootView: reader(nil))
+        host.layoutSubtreeIfNeeded()
+        let text = try #require(textView(in: host))
+        #expect(!text.isAccessibilityElement())
+
+        text.show(
+            TranscriptLayout(
+                Passage.passages(of: transcript(.segment, [Segment(start: 0, text: "On reprend le budget.")]))))
+        #expect(text.isAccessibilityElement())
+    }
+
     @Test func aTextSlowToWrapWaitsForAPauseInTheResize() {
         #expect(!TextWrap.waits(after: 0))
         #expect(!TextWrap.waits(after: 0.009))

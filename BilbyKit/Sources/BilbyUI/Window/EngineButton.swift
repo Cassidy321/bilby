@@ -70,7 +70,6 @@ private struct CardButtonStyle: ButtonStyle {
         let isOpen: Bool
         let configuration: Configuration
         @State private var isHovered = false
-        @Environment(\.isFocused) private var isFocused
 
         private var veil: Color {
             if configuration.isPressed { return Color(.bgPress) }
@@ -90,7 +89,7 @@ private struct CardButtonStyle: ButtonStyle {
                     shape.strokeBorder(Color(.separator))
                 }
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: Radius.menu, offset: 0)
+                .pressableFocus(radius: Radius.menu, offset: 0)
                 .onHover { isHovered = $0 }
         }
     }

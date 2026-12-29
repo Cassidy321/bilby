@@ -68,8 +68,8 @@ final class PanelSession {
         panel.setContent(view)
     }
 
-    func cancelOnEscape() {
-        panel.cancel = { [weak self] in self?.end(keeping: true, byKeyboard: true) }
+    func cancelOnEscape(keeping: Bool) {
+        panel.cancel = { [weak self] in self?.end(keeping: keeping, byKeyboard: true) }
     }
 
     func closeOnClick(where hits: @escaping (CGPoint) -> Bool) {

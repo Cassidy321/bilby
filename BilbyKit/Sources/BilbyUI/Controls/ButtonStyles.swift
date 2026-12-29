@@ -57,7 +57,6 @@ struct BilbyButtonStyle: ButtonStyle {
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
 
         private var isRaised: Bool { kind != .quiet }
         private var isColored: Bool { kind == .primary || kind == .stop }
@@ -90,7 +89,7 @@ struct BilbyButtonStyle: ButtonStyle {
                 )
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: size.radius)
+                .pressableFocus(radius: size.radius)
                 .onHover { isHovered = $0 }
         }
 
@@ -145,7 +144,6 @@ struct IconButtonStyle: ButtonStyle {
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
 
         var body: some View {
             let isLit = isEnabled && (isHovered || configuration.isPressed)
@@ -158,7 +156,7 @@ struct IconButtonStyle: ButtonStyle {
                 )
                 .opacity(isEnabled ? 1 : 0.42)
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: Radius.control)
+                .pressableFocus(radius: Radius.control)
                 .onHover { isHovered = $0 }
         }
     }
@@ -181,7 +179,6 @@ struct HoverButtonStyle: ButtonStyle {
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
 
         private var fill: Color {
             guard isEnabled else { return .clear }
@@ -199,10 +196,11 @@ struct HoverButtonStyle: ButtonStyle {
                     let shape = RoundedRectangle(cornerRadius: Radius.row)
                     shape.fill(style.restingFill)
                     shape.fill(fill)
+                    if style.isOn { shape.strokeBorder(Color(.selectedBorder)) }
                 }
                 .opacity(isEnabled ? 1 : 0.35)
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: Radius.row, offset: 0)
+                .pressableFocus(radius: Radius.row, offset: 0)
                 .onHover { isHovered = $0 }
         }
     }
@@ -216,7 +214,6 @@ struct FloatingButtonStyle: ButtonStyle {
     private struct Surface: View {
         let configuration: Configuration
         @State private var isHovered = false
-        @Environment(\.isFocused) private var isFocused
 
         var body: some View {
             configuration.label
@@ -232,7 +229,7 @@ struct FloatingButtonStyle: ButtonStyle {
                 }
                 .brightness(configuration.isPressed ? -0.06 : isHovered ? 0.06 : 0)
                 .contentShape(.capsule)
-                .pressableFocus(isFocused, radius: ControlHeight.floating / 2)
+                .pressableFocus(radius: ControlHeight.floating / 2)
                 .onHover { isHovered = $0 }
         }
     }
@@ -251,7 +248,6 @@ struct LinkButtonStyle: ButtonStyle {
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
 
         private var ink: ColorResource {
             if !isEnabled { return .text3 }
@@ -264,7 +260,7 @@ struct LinkButtonStyle: ButtonStyle {
                 .underline(isEnabled, color: Color(.focus))
                 .foregroundStyle(Color(ink))
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: 2)
+                .pressableFocus(radius: 2)
                 .onHover { isHovered = $0 }
         }
     }

@@ -72,21 +72,23 @@ extension View {
         modifier(FocusRing(isFocused: isFocused, radius: radius, offset: offset, color: color))
     }
 
-    func pressableFocus(
-        _ isFocused: Bool, radius: CGFloat, offset: CGFloat = 2, color: ColorResource = .focus
-    ) -> some View {
-        focusRing(isFocused, radius: radius, offset: offset, color: color)
-            .modifier(PressableFocus(isFocused: isFocused))
+    func pressableFocus(radius: CGFloat, offset: CGFloat = 2, color: ColorResource = .focus) -> some View {
+        overlay { PressableFocus(radius: radius, offset: offset, color: color) }
     }
 }
 
-private struct PressableFocus: ViewModifier {
-    let isFocused: Bool
+private struct PressableFocus: View {
+    let radius: CGFloat
+    let offset: CGFloat
+    let color: ColorResource
     @State private var id = UUID()
+    @Environment(\.isFocused) private var isFocused
 
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: isFocused) { InputModality.shared.setPressable(id, isFocused: isFocused) }
+    var body: some View {
+        Color.clear
+            .focusRing(isFocused, radius: radius, offset: offset, color: color)
+            .allowsHitTesting(false)
+            .onChange(of: isFocused, initial: true) { InputModality.shared.setPressable(id, isFocused: isFocused) }
             .onDisappear { InputModality.shared.setPressable(id, isFocused: false) }
     }
 }
