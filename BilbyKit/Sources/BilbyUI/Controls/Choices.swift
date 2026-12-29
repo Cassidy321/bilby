@@ -14,7 +14,7 @@ struct SegmentedChoice<Value: Hashable>: View {
         }
         .padding(2)
         .background {
-            let shape = RoundedRectangle(cornerRadius: Radius.control + 2)
+            let shape = RoundedRectangle(cornerRadius: Radius.control)
             shape.fill(Color(.bgSunken))
             shape.strokeBorder(Color(.separator))
         }
@@ -33,23 +33,31 @@ struct SegmentedChoice<Value: Hashable>: View {
 
     private func segment(_ option: SelectOption<Value>) -> some View {
         let isSelected = option.value == selection
-        return Text(option.title)
-            .textStyle(.control)
-            .foregroundStyle(isSelected ? Color(.text) : Color(.text2))
-            .padding(.horizontal, Spacing.space3)
-            .frame(height: ControlHeight.regular - 4)
-            .background {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: Radius.control)
-                        .fill(Color(.bgPanel))
-                        .shadow(color: Color(.shadow), radius: 1, y: 1)
-                    RoundedRectangle(cornerRadius: Radius.control)
-                        .strokeBorder(Color(.separator))
-                }
+        let radius = Radius.control - 2
+        return ZStack {
+            Text(option.title)
+                .textStyle(.strong)
+                .foregroundStyle(Color(.text))
+                .opacity(isSelected ? 1 : 0)
+            Text(option.title)
+                .textStyle(.control)
+                .foregroundStyle(Color(.text2))
+                .opacity(isSelected ? 0 : 1)
+        }
+        .padding(.horizontal, Spacing.space3)
+        .frame(height: ControlHeight.regular - 4)
+        .background {
+            if isSelected {
+                RoundedRectangle(cornerRadius: radius)
+                    .fill(Color(.bgRaised))
+                    .shadow(color: Color(.shadow), radius: 1, y: 1)
+                RoundedRectangle(cornerRadius: radius)
+                    .strokeBorder(Color(.separator))
             }
-            .contentShape(.rect)
-            .focusRing(isFocused && isSelected, radius: Radius.control)
-            .onTapGesture { selection = option.value }
+        }
+        .contentShape(.rect)
+        .focusRing(isFocused && isSelected, radius: radius)
+        .onTapGesture { selection = option.value }
     }
 
     private func move(_ direction: MoveCommandDirection) {
@@ -126,7 +134,7 @@ private struct SwitchButtonStyle: ButtonStyle {
         private var track: some View {
             Capsule()
                 .fill(isOn ? Color(.button) : Color(.bgPress))
-                .overlay { Capsule().strokeBorder(isOn ? .clear : Color(.text3)) }
+                .overlay { Capsule().strokeBorder(isOn ? .clear : Color(.controlBorder)) }
                 .overlay(alignment: isOn ? .trailing : .leading) {
                     Circle()
                         .fill(isOn ? Color(.onButton) : Color(.switchKnob))

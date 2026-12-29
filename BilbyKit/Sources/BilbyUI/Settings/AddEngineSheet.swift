@@ -103,9 +103,9 @@ struct AddEngineSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SheetTitle(text: Text("Add an engine", bundle: .module))
-                .padding(.bottom, 14)
-            VStack(alignment: .leading, spacing: 10) {
-                FormRow(label: "Service:") {
+                .padding(.bottom, SheetSize.titleGap)
+            VStack(alignment: .leading, spacing: Spacing.space3) {
+                FormRow(label: "Service") {
                     SelectField(
                         label: localized("Service"),
                         options: Service.allCases.map { SelectOption(value: $0, title: $0.title) },
@@ -116,35 +116,30 @@ struct AddEngineSheet: View {
                         })
                 }
                 if service.asksForAddress {
-                    FormRow(label: "Address:") { addressField }
+                    FormRow(label: "Address") { addressField }
                 }
                 if let baseURL, !existingAccounts.isEmpty {
-                    FormRow(label: "Account:") { accountField(baseURL) }
+                    FormRow(label: "Account") { accountField(baseURL) }
                 }
                 if asksForKey {
-                    FormRow(label: "API key:") { keyField }
+                    FormRow(label: "API key", spacing: SheetSize.captionGap) { keyField }
                 }
-                FormRow(label: "Model:") {
+                FormRow(label: "Model") {
                     SuggestionField(
                         label: localized("Model"), listLabel: localized("Models of this service"), text: $model,
                         suggestions: preset?.models ?? [], prompt: "whisper-large-v3"
                     )
                     .focused($focus, equals: .model)
                 }
-                FormRow(label: "Name:") {
+                FormRow(label: "Name") {
                     InputField(label: localized("Name"), text: $name)
                 }
             }
             SheetActions(
-                confirmTitle: awaiting.isEmpty ? "Add and Test" : "Add and Transcribe", isEnabled: isValid,
-                cancel: navigation.cancelDialog, confirm: add
-            )
-            .padding(.top, 18)
+                confirmTitle: Text(awaiting.isEmpty ? "Add and Test" : "Add and Transcribe", bundle: .module),
+                isEnabled: isValid, cancel: navigation.cancelDialog, confirm: add)
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 20)
-        .padding(.bottom, 18)
-        .frame(width: PanelSize.addSheet)
+        .sheetFrame(width: PanelSize.addSheet)
         .onAppear { choose(service) }
         .onChange(of: address) { accountID = existingAccounts.first?.id }
         .onChange(of: model) {
@@ -193,7 +188,7 @@ struct AddEngineSheet: View {
         )
         .focused($focus, equals: .key)
         if !keyWouldLeakInClear {
-            Caption(
+            KeychainCaption(
                 service == .other
                     ? "Stored in your Mac’s Keychain. Leave empty if the service doesn’t ask for one."
                     : "Stored in your Mac’s Keychain.")

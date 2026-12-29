@@ -168,16 +168,36 @@ enum FieldWidth {
 }
 
 enum FormLabelWidth {
-    static let settings: CGFloat = 84
-    static let sheet: CGFloat = 90
+    static let sheet: CGFloat = 54
+    static let engine: CGFloat = 84
+    static let general: CGFloat = 150
+}
+
+enum SheetSize {
+    static let side: CGFloat = 24
+    static let top: CGFloat = 22
+    static let bottom: CGFloat = 20
+    static let titleGap: CGFloat = 18
+    static let actionsGap: CGFloat = 22
+    static let captionGap: CGFloat = 6
+}
+
+enum SettingsSize {
+    static let columnTop: CGFloat = 18
+    static let generalTop: CGFloat = 26
+    static let generalSide: CGFloat = 40
+    static let generalGap: CGFloat = 14
+    static let dividerGap: CGFloat = 18
+    static let engineTop: CGFloat = 22
+    static let engineSide: CGFloat = 30
+    static let engineFoot: CGFloat = 16
+    static let closeRoom: CGFloat = 28
 }
 
 enum PanelSize {
     static let settings = CGSize(width: 900, height: 540)
     static let settingsTabs: CGFloat = 196
     static let engineList: CGFloat = 206
-    static let generalForm: CGFloat = 520
     static let addSheet: CGFloat = 470
-    static let keySheet: CGFloat = 400
-    static let confirmation: CGFloat = 330
+    static let smallSheet: CGFloat = 400
 }

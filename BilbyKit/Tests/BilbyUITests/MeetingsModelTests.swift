@@ -229,6 +229,46 @@ struct MeetingsModelTests {
         #expect(try await store.meetings().first?.transcription.state == .done)
     }
 
+    @Test func removingTheSelectedEngineAsksOnlyWhenSomethingIsLost() async throws {
+        let first = addEngine("First")
+        let account = try #require(engines.account(for: first))
+        let second = addEngine("Second", account: account)
+        await model.load()
+        let navigation = AppNavigation()
+        navigation.openSettings(.engines)
+
+        model.removeSelectedEngine(navigation)
+
+        #expect(navigation.dialog == nil)
+        #expect(engines.engine(second.id) == nil)
+        #expect(engines.selectedEngine == first)
+
+        model.removeSelectedEngine(navigation)
+
+        #expect(navigation.dialog == .removeEngine(first.id))
+        #expect(engines.engine(first.id) == first)
+    }
+
+    @Test func anEngineFromANewerBilbyCannotBeRemoved() async throws {
+        let account = Account(name: "Service", baseURL: try #require(URL(string: "https://example.test/v1")))
+        let engine = Engine(name: "Mini", accountID: account.id, model: "voxtral")
+        let json = """
+            {"formatVersion":2,"accounts":[{"id":"\(account.id)","name":"Service","baseURL":"\(account.baseURL)"}],
+            "engines":[{"id":"\(engine.id)","name":"Mini","accountId":"\(account.id)","model":"voxtral","parameters":[]}],
+            "defaultEngineId":"\(engine.id)"}
+            """
+        try Data(json.utf8).write(to: folder.appending(path: "engines.json"))
+        await engines.load()
+        let navigation = AppNavigation()
+        navigation.openSettings(.engines)
+
+        model.removeSelectedEngine(navigation)
+
+        #expect(engines.settings.isReadOnly)
+        #expect(navigation.dialog == nil)
+        #expect(engines.selectedEngine?.id == engine.id)
+    }
+
     @Test func removingAnEngineStopsItsTranscriptionsAndKeepsTheAudio() async throws {
         let busy = addEngine("Busy", .silent)
         let busyHost = host(of: busy)

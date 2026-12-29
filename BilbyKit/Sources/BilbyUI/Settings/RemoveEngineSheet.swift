@@ -19,6 +19,15 @@ struct RemoveEngineSheet: View {
 }
 
 extension MeetingsModel {
+    func removeSelectedEngine(_ navigation: AppNavigation) {
+        guard !engines.settings.isReadOnly, let engine = engines.selectedEngine else { return }
+        if needsConfirmation(toRemove: engine) {
+            navigation.open(.removeEngine(engine.id))
+        } else {
+            remove(engine)
+        }
+    }
+
     func needsConfirmation(toRemove engine: Engine) -> Bool {
         engines.needsConfirmation(toRemove: engine) || !jobs(using: engine).isEmpty
     }
