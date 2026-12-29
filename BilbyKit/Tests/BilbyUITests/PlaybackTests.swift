@@ -374,6 +374,16 @@ struct PlaybackTests {
         #expect(player.plays.last == .play(30.5, 1))
     }
 
+    @Test func voiceOverCanMoveTheReadingPosition() async throws {
+        let stage = try Stage()
+        _ = try await stage.oneMeeting()
+        let track = PlayerTrackView(playback: stage.playback) { _ in }
+
+        #expect(track.isAccessibilityEnabled())
+        #expect(track.accessibilityPerformIncrement())
+        #expect(stage.playback.position == 5)
+    }
+
     @Test func thePlayheadWaitsForTheSoundAndNeverGoesBack() async throws {
         let stage = try Stage()
         _ = try await stage.oneMeeting()
@@ -1722,6 +1732,21 @@ struct NamingInTheTextTests {
         #expect(meetings.endTyping == nil)
     }
 
+    @Test func escapeOutsideTheNameFieldClosesThePanelAndDropsWhatWasTyped() async throws {
+        let (id, namer, text) = try await reader()
+        let head = try #require(text.transcript?.heads.first)
+        namer.open(head)
+        namer.openDraft?.typed = "Camille"
+        let panel = try #require(panels().first)
+        panel.makeFirstResponder(nil)
+
+        panel.cancelOperation(nil)
+
+        #expect(panels().isEmpty)
+        #expect(window.firstResponder === text)
+        #expect(meetings.text(of: id)?.names.name(of: head.voice) != "Camille")
+    }
+
     @Test func aTallPanelOpensAboveTheNameRatherThanOverThePlayer() async throws {
         let other = try await stage.addMeeting("Autre")
         let engine = EngineReference(name: "Mini", baseURL: URL(filePath: "/"), model: "m")
@@ -2042,6 +2067,18 @@ struct CorrectingInTheTextTests {
             return
         }
         #expect(edits.segments.map(\.index) == [2])
+    }
+
+    @Test func voiceOverReachesTheButtonsOfTheCorrection() async throws {
+        let (_, corrector, text) = try await reader()
+        func bars() -> Int { text.accessibilityChildren()?.count { $0 as AnyObject === text.correctionBar } ?? 0 }
+        #expect(bars() == 0)
+
+        corrector.begin(at: 2)
+        #expect(bars() == 1)
+
+        corrector.finish(keeping: false)
+        #expect(bars() == 0)
     }
 
     @Test func escapeGivesBackTheTextAsItWas() async throws {

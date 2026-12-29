@@ -178,7 +178,6 @@ private struct SelectButtonStyle: ButtonStyle {
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: Radius.field)
@@ -194,7 +193,7 @@ private struct SelectButtonStyle: ButtonStyle {
                 }
                 .opacity(isEnabled ? 1 : 0.5)
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: Radius.field)
+                .pressableFocus(radius: Radius.field)
                 .onHover { isHovered = $0 }
         }
     }

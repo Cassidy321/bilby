@@ -361,6 +361,7 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
         transcript = layout
         textStorage?.setAttributedString(layout?.text ?? NSAttributedString())
         isSelectable = layout != nil
+        setAccessibilityElement(layout != nil)
         showHints()
         if layout == nil, window?.firstResponder === self { window?.makeFirstResponder(nil) }
     }
@@ -538,6 +539,14 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
             y: (line.midY - ReaderSize.startHere / 2).rounded(), width: ReaderSize.startHere,
             height: ReaderSize.startHere)
         startHere.isHidden = false
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard window?.firstResponder === self else {
+            nextResponder?.keyDown(with: event)
+            return
+        }
+        super.keyDown(with: event)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -720,7 +729,10 @@ final class ReaderTextView: NSTextView, NSAccessibilityCustomRotorItemSearchDele
     }
 
     override func accessibilityChildren() -> [Any]? {
-        super.accessibilityChildren()?.filter { ($0 as AnyObject) !== header && ($0 as AnyObject) !== startHere }
+        let drawn = [header, startHere, correctionBar]
+        let text =
+            super.accessibilityChildren()?.filter { child in !drawn.contains { $0 === child as AnyObject } } ?? []
+        return correctionBar.isHidden ? text : text + [correctionBar]
     }
 
     override func accessibilityCustomRotors() -> [NSAccessibilityCustomRotor] {

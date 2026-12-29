@@ -17,6 +17,7 @@ struct ColorTests {
         (.bgCurrent, "F4C430@36", "F4C430@20"),
         (.separator, "1A1A18@9", "F2F1EE@8"),
         (.controlBorder, "1A1A18@17", "F2F1EE@15"),
+        (.selectedBorder, "1A1A18@0", "F2F1EE@0"),
         (.text, "1A1A18", "F2F1EE"),
         (.text2, "5C5B56", "A7A59F"),
         (.text3, "6E6D67", "8D8B85"),
@@ -25,6 +26,7 @@ struct ColorTests {
         (.saffron, "F4C430", "F4C430"),
         (.onAccent, "1A1A18", "1A1A18"),
         (.focus, "A67A00", "F4C430"),
+        (.currentWord, "F4C430", "F4C430"),
         (.track, "1A1A18@16", "F2F1EE@18"),
         (.switchKnob, "FFFFFF", "FFFFFF"),
         (.shadow, "000000@10", "000000@35"),
@@ -46,7 +48,7 @@ struct ColorTests {
     ]
 
     @Test func everyTokenHasAColor() {
-        #expect(Self.tokens.count == 38)
+        #expect(Self.tokens.count == 40)
     }
 
     @Test(arguments: tokens)

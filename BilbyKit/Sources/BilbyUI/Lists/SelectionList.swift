@@ -62,9 +62,8 @@ struct SelectableRow<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                isSelected ? Color(.bgSelected) : isHovered ? Color(.bgHover) : .clear, in: .rect(cornerRadius: radius)
-            )
+            .background(isHovered && !isSelected ? Color(.bgHover) : .clear, in: .rect(cornerRadius: radius))
+            .selectionFill(isSelected ? .bgSelected : nil, radius: radius)
             .contentShape(.rect)
             .focusRing(listIsFocused && isSelected, radius: radius, offset: 0)
             .onHover { isHovered = $0 }
@@ -72,6 +71,18 @@ struct SelectableRow<Content: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(.default, select)
+    }
+}
+
+extension View {
+    func selectionFill(_ fill: ColorResource?, radius: CGFloat) -> some View {
+        background {
+            if let fill {
+                let shape = RoundedRectangle(cornerRadius: radius)
+                shape.fill(Color(fill))
+                shape.strokeBorder(Color(.selectedBorder))
+            }
+        }
     }
 }
 

@@ -116,7 +116,6 @@ private struct SwitchButtonStyle: ButtonStyle {
         let isOn: Bool
         let label: Label
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
@@ -138,11 +137,12 @@ private struct SwitchButtonStyle: ButtonStyle {
                 .overlay(alignment: isOn ? .trailing : .leading) {
                     Circle()
                         .fill(isOn ? Color(.onButton) : Color(.switchKnob))
+                        .overlay { if !isOn { Circle().strokeBorder(Color(.selectedBorder)) } }
                         .shadow(color: Color(.shadow), radius: 1, y: 1)
                         .padding(2)
                 }
                 .frame(width: SwitchSize.width, height: SwitchSize.height)
-                .pressableFocus(isFocused, radius: 9)
+                .pressableFocus(radius: 9)
                 .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: isOn)
         }
     }

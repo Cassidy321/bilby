@@ -114,7 +114,6 @@ private struct DisclosureButtonStyle: ButtonStyle {
     private struct Surface: View {
         let configuration: Configuration
         @State private var isHovered = false
-        @Environment(\.isFocused) private var isFocused
 
         var body: some View {
             configuration.label
@@ -123,7 +122,7 @@ private struct DisclosureButtonStyle: ButtonStyle {
                 .padding(.horizontal, Spacing.space1)
                 .padding(.vertical, 2)
                 .contentShape(.rect)
-                .pressableFocus(isFocused, radius: Radius.option)
+                .pressableFocus(radius: Radius.option)
                 .onHover { isHovered = $0 }
         }
     }

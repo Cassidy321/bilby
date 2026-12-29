@@ -78,6 +78,7 @@ final class VoiceNamer {
         ) { [weak self] keeping, byKeyboard in
             self?.ended(keeping: keeping, byKeyboard: byKeyboard)
         }
+        session.cancelOnEscape(keeping: false)
         self.session = session
         show(draft, of: head, in: session)
         meetings.endTyping = { [weak session] in session?.end(keeping: true) }
@@ -331,7 +332,7 @@ private struct VoiceNameView: View {
         .onChange(of: twin) { _, twin in
             if let twin { namer.meetings.announce(namer.consequence(of: draft, twin: twin), .medium) }
         }
-        .onAppear { isFocused = true }
+        .task { isFocused = true }
     }
 
     @ViewBuilder private var notes: some View {
@@ -469,7 +470,7 @@ private struct SpeakersView: View {
             return .handled
         }
         .onExitCommand { finish(false) }
-        .onAppear { isFocused = true }
+        .task { isFocused = true }
     }
 
     private func move(_ step: Int) -> KeyPress.Result {
@@ -542,9 +543,7 @@ private struct PanelRow<Label: View, Trailing: View>: View {
             .padding(.leading, isChecked == nil ? ReaderSize.nameRowInset : Spacing.space2)
             .padding(.trailing, Spacing.space2)
             .frame(height: ReaderSize.nameRow)
-            .background(
-                isHighlighted || isHovered ? Color(.bgPress) : .clear, in: .rect(cornerRadius: Radius.option)
-            )
+            .selectionFill(isHighlighted || isHovered ? .bgPress : nil, radius: Radius.option)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -573,6 +572,8 @@ private struct SuggestionRow: View {
     let choose: () -> Void
     @State private var isHovered = false
 
+    private var isLit: Bool { isHighlighted || isHovered }
+
     var body: some View {
         Button(action: choose) {
             HStack(spacing: Spacing.space3) {
@@ -585,15 +586,13 @@ private struct SuggestionRow: View {
                 if suggestion.isHere {
                     Text("in this meeting", bundle: .module)
                         .textStyle(.small)
-                        .foregroundStyle(Color(.text3))
+                        .foregroundStyle(Color(isLit ? .text2 : .text3))
                 }
             }
             .padding(.leading, ReaderSize.nameRowInset)
             .padding(.trailing, Spacing.space2)
             .frame(height: ReaderSize.nameRow)
-            .background(
-                isHighlighted || isHovered ? Color(.bgPress) : .clear, in: .rect(cornerRadius: Radius.option)
-            )
+            .selectionFill(isLit ? .bgPress : nil, radius: Radius.option)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

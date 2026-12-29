@@ -216,7 +216,7 @@ private struct MenuRow: View {
         }
         .padding(.horizontal, Spacing.space2)
         .frame(maxHeight: .infinity)
-        .background(isActive ? Color(.bgPress) : .clear, in: .rect(cornerRadius: Radius.option))
+        .selectionFill(isActive ? .bgPress : nil, radius: Radius.option)
         .opacity(item.isEnabled ? 1 : 0.4)
     }
 

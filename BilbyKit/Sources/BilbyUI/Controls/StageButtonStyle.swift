@@ -22,7 +22,6 @@ struct StageButtonStyle: ButtonStyle {
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.isFocused) private var isFocused
 
         private var isPlay: Bool { style.kind == .play && isEnabled }
         private var isStop: Bool { style.kind == .stop || style.kind == .smallStop }
@@ -100,7 +99,7 @@ struct StageButtonStyle: ButtonStyle {
                 .brightness(isColored ? (configuration.isPressed ? -0.06 : isHovered ? 0.06 : 0) : 0)
                 .contentShape(.rect(cornerRadius: radius))
                 .pressableFocus(
-                    isFocused, radius: radius, offset: style.kind == .plain || style.kind == .outlined ? 0 : 2,
+                    radius: radius, offset: style.kind == .plain || style.kind == .outlined ? 0 : 2,
                     color: .saffron
                 )
                 .onHover { isHovered = $0 }
