@@ -28,7 +28,6 @@ enum ListSize {
 
 enum RowPadding {
     static let meeting: CGFloat = 9
-    static let band: CGFloat = 8
 }
 
 enum BarHeight {
@@ -90,7 +89,6 @@ enum RecordingSize {
     static let setup: CGFloat = 470
     static let setupTop: CGFloat = 60
     static let buttonDot: CGFloat = 8
-    static let dot: CGFloat = 9
     static let gap: CGFloat = 20
     static let shortWindow: CGFloat = 664
     static let stageOutset: CGFloat = 12
@@ -108,6 +106,26 @@ enum RecordingSize {
     static let swatchGap: CGFloat = 9
 }
 
+enum BandSize {
+    static let top: CGFloat = 4
+    static let bottom: CGFloat = 6
+    static let paddingTop: CGFloat = 9
+    static let paddingBottom: CGFloat = 10
+    static let paddingSide: CGFloat = 10
+    static let gap: CGFloat = 2
+    static let line: CGFloat = 1.5
+    static let ring = gap + line
+    static let focusOffset: CGFloat = 1.5
+}
+
+enum MiniBarsSize {
+    static let bar: CGFloat = 3
+    static let gap: CGFloat = 2
+    static let rest: CGFloat = 3
+    static let tallest: CGFloat = 14
+    static let width = 5 * bar + 4 * gap
+}
+
 enum ControlHeight {
     static let small: CGFloat = 22
     static let regular: CGFloat = 26
@@ -117,6 +135,7 @@ enum ControlHeight {
     static let large: CGFloat = 32
     static let engineButton: CGFloat = 40
     static let stop: CGFloat = 38
+    static let smallStop: CGFloat = 24
 }
 
 enum IconSize {
