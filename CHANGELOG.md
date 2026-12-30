@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+A security release: update as soon as you can.
+
+### Security
+
+- Updates now go through a newer version of Sparkle, the component that installs them. The previous one had a known flaw: malicious code already running inside Bilby could have used it to get past the limits macOS sets for the app.
+- The signature of an update is checked before the downloaded file is opened, not only after.
+- An engine address that contains a name or a password is refused, because it would have been saved outside the Keychain.
+- Bilby no longer keeps cookies or cached answers from the engines you use.
+
 ## [0.1.0] - 2026-12-29
 
 The first version of Bilby. It records your calls in any app, has them transcribed by the engine you choose, and lets you find what was said.
