@@ -5,9 +5,9 @@ set -euo pipefail
 RESOLVED="Bilby.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 ADVISORIES="${1:-}"
 
-pinned="$(jq -r '.pins[] | select(.identity == "sparkle") | .state.version' "${RESOLVED}")"
-if [ -z "${pinned}" ]; then
-  echo "Sparkle is missing from ${RESOLVED}" >&2
+pinned="$(jq -r '.pins[] | select(.identity == "sparkle") | .state.version // empty' "${RESOLVED}")"
+if [[ ! "${pinned}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+  echo "Sparkle is not pinned to a release in ${RESOLVED}: ${pinned:-no version}" >&2
   exit 1
 fi
 
@@ -24,7 +24,7 @@ fi
 
 failed=0
 while IFS=$'\t' read -r id patched; do
-  fixed="$(grep -oE '[0-9]+(\.[0-9]+)+' <<< "${patched}" | head -n 1 || true)"
+  fixed="$(grep -oE '[0-9]+(\.[0-9]+)+' <<< "${patched}" | sort -V | tail -n 1 || true)"
   if [ -z "${fixed}" ]; then
     echo "::warning::${id} has no fixed version, read https://github.com/sparkle-project/Sparkle/security/advisories/${id}"
   elif [ "$(printf '%s\n' "${pinned}" "${fixed}" | sort -V | head -n 1)" != "${fixed}" ]; then

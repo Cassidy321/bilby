@@ -22,6 +22,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check that Sparkle has every published fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/ci/check-sparkle.sh
       - id: cliff
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff
         with:

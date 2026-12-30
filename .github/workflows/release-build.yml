@@ -7,6 +7,8 @@ on:
     paths:
       - "scripts/release/**"
       - ".github/workflows/release*.yml"
+      - "scripts/ci/check-sparkle.sh"
+      - "Bilby.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
   schedule:
     - cron: "23 5 * * 1"
 

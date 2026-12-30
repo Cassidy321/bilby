@@ -27,5 +27,5 @@ Alternatives considered:
 - `xcodebuild -exportArchive` with the `developer-id` method re-signs Sparkle's XPC services and helpers; nothing is signed by hand.
 - The EdDSA private key lives in the maintainer's login keychain and in the `release` environment. Losing it means every user has to reinstall by hand once.
 - `SUVerifyUpdateBeforeExtraction` checks the signature of the DMG before anything opens it.
-- GitHub's Dependabot alerts miss recent Sparkle advisories, so `scripts/ci/check-sparkle.sh` reads them from the Sparkle repository, on every push to `main` and every Monday.
+- GitHub's Dependabot alerts miss recent Sparkle advisories, so `scripts/ci/check-sparkle.sh` reads them from the Sparkle repository, on every push to `main`, every Monday and before a release is built.
 - Sparkle is bumped by hand, after reading its release notes, and checked in a release candidate.
