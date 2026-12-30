@@ -4293,6 +4293,16 @@
         }
       }
     },
+    "Remove the name and password from the address: they would not be kept secret." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retire le nom et le mot de passe de l’adresse : ils ne resteraient pas secrets."
+          }
+        }
+      }
+    },
     "Remove the parameter" : {
       "localizations" : {
         "fr" : {

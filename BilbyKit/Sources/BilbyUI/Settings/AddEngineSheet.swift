@@ -60,10 +60,16 @@ struct AddEngineSheet: View {
 
     private var baseURL: URL? {
         if let preset, service != .network { return preset.baseURL }
-        guard let url = URL(string: address.trimmingCharacters(in: .whitespaces)),
-            ["http", "https"].contains(url.scheme?.lowercased()), url.host()?.isEmpty == false
-        else { return nil }
-        return url
+        return EngineAddress(address).url
+    }
+
+    private var addressProblem: String? {
+        guard !address.isEmpty else { return nil }
+        return switch EngineAddress(address) {
+        case .usable: nil
+        case .incomplete: localized("Enter the full address, starting with https:// or http://.")
+        case .holdsPassword: localized("Remove the name and password from the address: they would not be kept secret.")
+        }
     }
 
     private var existingAccounts: [Account] {
@@ -151,11 +157,10 @@ struct AddEngineSheet: View {
     }
 
     private var addressField: some View {
-        let isInvalid = !address.isEmpty && baseURL == nil
-        return InputField(
+        InputField(
             label: localized("Address"), text: $address,
             prompt: service == .network ? "http://192.168.1.40:8000/v1" : "https://api.example.com/v1",
-            problem: isInvalid ? localized("Enter the full address, starting with https:// or http://.") : nil
+            problem: addressProblem
         )
         .focused($focus, equals: .address)
     }

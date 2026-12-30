@@ -3,9 +3,21 @@ import Foundation
 import os
 
 public struct EngineClient: Sendable {
+    static let privateSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        configuration.urlCredentialStorage = nil
+        return URLSession(configuration: configuration)
+    }()
+
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    public init() {
+        self.init(session: Self.privateSession)
+    }
+
+    public init(session: URLSession) {
         self.session = session
     }
 

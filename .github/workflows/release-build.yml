@@ -7,6 +7,8 @@ on:
     paths:
       - "scripts/release/**"
       - ".github/workflows/release*.yml"
+      - "scripts/ci/check-sparkle.sh"
+      - "Bilby.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
   schedule:
     - cron: "23 5 * * 1"
 
@@ -21,12 +23,27 @@ env:
   DERIVED_DATA: ${{ github.workspace }}/DerivedData
 
 jobs:
+  sparkle:
+    name: Sparkle security fixes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check that Sparkle has every published fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/ci/check-sparkle.sh
+
   build:
     name: Build and start
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
       - name: Build for Apple silicon and Intel
