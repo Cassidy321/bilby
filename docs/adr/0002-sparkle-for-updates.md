@@ -9,7 +9,7 @@ Bilby is distributed outside the App Store, as a notarized DMG on GitHub Release
 
 ## Decision
 
-Use Sparkle 2, pinned exactly (2.10.1 today), added with Swift Package Manager to the app target only. `BilbyKit` stays free of dependencies.
+Use Sparkle 2, pinned exactly (2.11.2 today), added with Swift Package Manager to the app target only. `BilbyKit` stays free of dependencies.
 
 - The update is the notarized DMG itself, signed with an EdDSA key. One file serves the download page, Sparkle and Homebrew.
 - The appcast is served by GitHub Pages at `https://cassidy321.github.io/bilby/appcast.xml`, so nothing depends on a domain.
@@ -26,4 +26,6 @@ Alternatives considered:
 - The app has `com.apple.security.network.client`, which the transcription engines need anyway, so Sparkle's Downloader service stays off.
 - `xcodebuild -exportArchive` with the `developer-id` method re-signs Sparkle's XPC services and helpers; nothing is signed by hand.
 - The EdDSA private key lives in the maintainer's login keychain and in the `release` environment. Losing it means every user has to reinstall by hand once.
+- `SUVerifyUpdateBeforeExtraction` checks the signature of the DMG before anything opens it.
+- GitHub's Dependabot alerts miss recent Sparkle advisories, so `scripts/ci/check-sparkle.sh` reads them from the Sparkle repository, on every push to `main` and every Monday.
 - Sparkle is bumped by hand, after reading its release notes, and checked in a release candidate.

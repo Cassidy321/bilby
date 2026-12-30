@@ -82,6 +82,36 @@ struct EngineClientTests {
         #expect(!EngineClient.mayCarryKey(URL(string: "http://192.168.1.40:8000/v1") ?? URL(filePath: "/")))
     }
 
+    @Test func nothingAboutAServiceIsKept() {
+        let configuration = EngineClient.privateSession.configuration
+        #expect(configuration.httpCookieStorage == nil)
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.urlCredentialStorage == nil)
+    }
+
+    @Test(arguments: [
+        ("https://api.example.com/v1", "https://api.example.com/v1"),
+        (" http://192.168.1.40:8000/v1\n", "http://192.168.1.40:8000/v1"),
+        ("HTTPS://api.example.com", "HTTPS://api.example.com"),
+    ])
+    func aFullAddressIsUsable(text: String, expected: String) {
+        #expect(EngineAddress(text).url?.absoluteString == expected)
+    }
+
+    @Test(arguments: ["", "api.example.com/v1", "ftp://api.example.com", "https://", "file:///v1"])
+    func anAddressWithoutAServerIsIncomplete(text: String) {
+        #expect(EngineAddress(text) == .incomplete)
+    }
+
+    @Test(arguments: [
+        "https://name:secret@api.example.com/v1", "http://name@192.168.1.40:8000/v1",
+        "https://:secret@api.example.com/v1",
+    ])
+    func anAddressWithAPasswordIsRefused(text: String) {
+        #expect(EngineAddress(text) == .holdsPassword)
+        #expect(EngineAddress(text).url == nil)
+    }
+
     @Test func aRedirectToAnotherHostIsNotFollowed() async throws {
         let elsewhere = "\(UUID().uuidString.lowercased()).test"
         StubProtocol.register(host: stub.host) { _ in

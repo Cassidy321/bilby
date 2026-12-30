@@ -98,6 +98,10 @@ struct StringTests {
         ("%@ free", "%@ libres"),
         ("Or drag an audio or video file into the window.", "Ou glisse un fichier audio ou vidéo dans la fenêtre."),
         (
+            "Remove the name and password from the address: they would not be kept secret.",
+            "Retire le nom et le mot de passe de l’adresse\u{00A0}: ils ne resteraient pas secrets."
+        ),
+        (
             "Voice names not saved: your Mac is out of space.",
             "Noms des voix non enregistrés\u{00A0}: il n’y a plus de place sur ton Mac."
         ),
